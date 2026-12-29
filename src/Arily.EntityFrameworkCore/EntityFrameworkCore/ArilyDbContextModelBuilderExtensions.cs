@@ -344,6 +344,17 @@ public static class ArilyDbContextModelBuilderExtensions
             b.HasIndex(x => new { x.TenantId, x.LotId }).HasDatabaseName("IX_LotLabTests_Tenant_Lot");
         });
 
+        builder.Entity<BusinessExpense>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "BusinessExpenses", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Amount).HasColumnType("numeric(18,0)");
+            b.Property(x => x.Category).HasConversion<int>();
+            b.Property(x => x.Note).HasMaxLength(BusinessExpense.MaxNoteLength);
+            b.Property(x => x.ReferenceNo).HasMaxLength(BusinessExpense.MaxReferenceNoLength);
+            b.HasIndex(x => new { x.TenantId, x.ExpenseDate }).HasDatabaseName("IX_BusinessExpenses_Tenant_Date");
+        });
+
         builder.Entity<Customer>(b =>
         {
             b.ToTable(ArilyConsts.DbTablePrefix + "Customers", ArilyConsts.DbSchema);

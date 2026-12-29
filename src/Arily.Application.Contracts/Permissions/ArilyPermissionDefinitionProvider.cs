@@ -64,6 +64,9 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         var qualityRules = g.AddPermission(ArilyPermissions.ProductQualityRules.Default, L("Permission:ProductQualityRules"));
         qualityRules.AddChild(ArilyPermissions.ProductQualityRules.Manage, L("Permission:ProductQualityRules.Manage"));
 
+        var businessLedger = g.AddPermission(ArilyPermissions.BusinessLedger.Default, L("Permission:BusinessLedger"));
+        businessLedger.AddChild(ArilyPermissions.BusinessLedger.ManageExpenses, L("Permission:BusinessLedger.ManageExpenses"));
+
         g.AddPermission(ArilyPermissions.FarmerDebtLedgers.Default, L("Permission:FarmerDebtLedgers"));
 
         // Sales

@@ -1,6 +1,7 @@
 using Arily.Disputes;
 using Arily.EInvoicing;
 using Arily.Finance;
+using Arily.Finance.BusinessLedger;
 using Arily.Finance.FarmerDebtLedgers;
 using Arily.Finance.FarmerPayments;
 using Arily.Finance.LossAdjustmentOrders;
@@ -18,6 +19,7 @@ public class ArilyFinanceSalesMapperProfile : Profile
         CreateMap<LossAdjustmentOrder, LossAdjustmentOrderDto>();
         CreateMap<FarmerDebtLedger, FarmerDebtLedgerDto>();
         CreateMap<FarmerPayment, FarmerPaymentDto>();
+        CreateMap<BusinessExpense, BusinessExpenseDto>();
 
         CreateMap<Dispute, DisputeDto>().ForMember(d => d.Events, o => o.Ignore());
         CreateMap<DisputeEvent, DisputeEventDto>();

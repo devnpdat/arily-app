@@ -204,6 +204,17 @@
     "Arily:LotLabTest:Duplicate": "This lot already has a lab test with the same analyte and report number.",
     "Arily:LotLabTest:FieldInvalid": "The analyte, lab name (max 200), report number (max 100), sampling date, unit (max 20) or note (max 500) is invalid.",
     "Permission:Lots.LabTests": "Manage lot lab tests",
-    "Permission:Lots.Trace": "Manage lot traceability links"
+    "Permission:Lots.Trace": "Manage lot traceability links",
+    "Permission:Lots.Trace": "Manage lot traceability links",
+    "Permission:BusinessLedger": "Business ledger",
+    "Permission:BusinessLedger.ManageExpenses": "Manage business expenses",
+    "Arily:BusinessExpense:NotFound": "Business expense not found.",
+    "Arily:BusinessExpense:AmountInvalid": "The amount must be greater than 0 VND.",
+    "Arily:BusinessExpense:DateInvalid": "The expense date is required.",
+    "Arily:BusinessExpense:CategoryInvalid": "The expense category is invalid.",
+    "Arily:BusinessExpense:NoteTooLong": "The note must be at most 500 characters.",
+    "Arily:BusinessExpense:ReferenceNoTooLong": "The reference number must be at most 100 characters.",
+    "Arily:BusinessLedger:RangeInvalid": "The date range is invalid: the end date must not be before the start date and the range must be at most 366 days.",
+    "Arily:BusinessLedger:TooManyRows": "The export has more than 10,000 rows. Please choose a shorter date range."
   }
 }

@@ -205,6 +205,17 @@
     "Arily:LotLabTest:Duplicate": "Lô này đã có phiếu kiểm nghiệm cùng chất và cùng số phiếu.",
     "Arily:LotLabTest:FieldInvalid": "Chất kiểm nghiệm, tên phòng lab (tối đa 200), số phiếu (tối đa 100), ngày lấy mẫu, đơn vị (tối đa 20) hoặc ghi chú (tối đa 500) không hợp lệ.",
     "Permission:Lots.LabTests": "Quản lý kết quả kiểm nghiệm của lô",
-    "Permission:Lots.Trace": "Quản lý link truy xuất nguồn gốc của lô"
+    "Permission:Lots.Trace": "Quản lý link truy xuất nguồn gốc của lô",
+    "Permission:Lots.Trace": "Quản lý link truy xuất nguồn gốc của lô",
+    "Permission:BusinessLedger": "Sổ doanh thu hộ kinh doanh",
+    "Permission:BusinessLedger.ManageExpenses": "Quản lý chi phí kinh doanh",
+    "Arily:BusinessExpense:NotFound": "Không tìm thấy khoản chi phí.",
+    "Arily:BusinessExpense:AmountInvalid": "Số tiền phải lớn hơn 0 đồng.",
+    "Arily:BusinessExpense:DateInvalid": "Ngày chi phí là bắt buộc.",
+    "Arily:BusinessExpense:CategoryInvalid": "Nhóm chi phí không hợp lệ.",
+    "Arily:BusinessExpense:NoteTooLong": "Ghi chú tối đa 500 ký tự.",
+    "Arily:BusinessExpense:ReferenceNoTooLong": "Số chứng từ tối đa 100 ký tự.",
+    "Arily:BusinessLedger:RangeInvalid": "Khoảng ngày không hợp lệ: ngày kết thúc không được trước ngày bắt đầu và khoảng tối đa 366 ngày.",
+    "Arily:BusinessLedger:TooManyRows": "Dữ liệu xuất vượt quá 10.000 dòng. Vui lòng chọn khoảng ngày ngắn hơn."
   }
 }

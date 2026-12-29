@@ -154,6 +154,13 @@ public static class ArilyPermissions
         public const string Manage = Default + ".Manage";
     }
 
+    // Sổ doanh thu hộ kinh doanh (P2-03)
+    public static class BusinessLedger
+    {
+        public const string Default = GroupName + ".Finance.BusinessLedger";
+        public const string ManageExpenses = Default + ".ManageExpenses";
+    }
+
     public static class FarmerDebtLedgers
     {
         public const string Default = GroupName + ".FarmerDebtLedgers";

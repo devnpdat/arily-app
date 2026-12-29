@@ -95,6 +95,7 @@ public class ArilyDbContext :
     public DbSet<FarmerPayment> FarmerPayments { get; set; }
     public DbSet<FarmerBankAccount> FarmerBankAccounts { get; set; }
     public DbSet<FarmerPaymentIntent> FarmerPaymentIntents { get; set; }
+    public DbSet<BusinessExpense> BusinessExpenses { get; set; }
 
     #endregion
 

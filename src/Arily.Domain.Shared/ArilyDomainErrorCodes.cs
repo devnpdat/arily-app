@@ -179,4 +179,13 @@ public static class ArilyDomainErrorCodes
     public const string LotLabTestSampledDateInFuture = "Arily:LotLabTest:SampledDateInFuture";
     public const string LotLabTestDuplicate = "Arily:LotLabTest:Duplicate";
     public const string LotLabTestFieldInvalid = "Arily:LotLabTest:FieldInvalid";
+    // P2-03: sổ doanh thu hộ kinh doanh
+    public const string BusinessExpenseNotFound = "Arily:BusinessExpense:NotFound";
+    public const string BusinessExpenseAmountInvalid = "Arily:BusinessExpense:AmountInvalid";
+    public const string BusinessExpenseDateInvalid = "Arily:BusinessExpense:DateInvalid";
+    public const string BusinessExpenseCategoryInvalid = "Arily:BusinessExpense:CategoryInvalid";
+    public const string BusinessExpenseNoteTooLong = "Arily:BusinessExpense:NoteTooLong";
+    public const string BusinessExpenseReferenceNoTooLong = "Arily:BusinessExpense:ReferenceNoTooLong";
+    public const string BusinessLedgerRangeInvalid = "Arily:BusinessLedger:RangeInvalid";
+    public const string BusinessLedgerTooManyRows = "Arily:BusinessLedger:TooManyRows";
 }
