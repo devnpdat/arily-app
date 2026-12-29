@@ -3,6 +3,7 @@ using Arily.Collection;
 using Arily.Consents;
 using Arily.Crm;
 using Arily.Disputes;
+using Arily.Enums;
 using Arily.FarmerLinks;
 using Arily.Finance;
 using Arily.Inventory;
@@ -324,8 +325,11 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.DistrictCode).HasMaxLength(20);
             b.Property(x => x.Address).HasMaxLength(500);
             b.Property(x => x.Note).HasMaxLength(1000);
+            b.Property(x => x.TaxCode).HasMaxLength(Customer.TaxCodeMaxLength);
+            b.Property(x => x.LegalName).HasMaxLength(Customer.LegalNameMaxLength);
             b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
             b.HasIndex(x => new { x.TenantId, x.Status });
+            b.HasIndex(x => new { x.TenantId, x.TaxCode });
         });
     }
 
@@ -602,13 +606,29 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.OrderNo).IsRequired().HasMaxLength(50);
             b.Property(x => x.TotalAmount).HasColumnType("numeric(18,2)");
             b.Property(x => x.DiscountAmount).HasColumnType("numeric(18,2)");
+            b.Property(x => x.VatAmount).HasColumnType("numeric(18,2)");
             b.Property(x => x.NetAmount).HasColumnType("numeric(18,2)");
             b.Property(x => x.PaidAmount).HasColumnType("numeric(18,2)");
             b.Property(x => x.DebtAmount).HasColumnType("numeric(18,2)");
+            b.Property(x => x.PaymentMethod).HasDefaultValue(SalesPaymentMethod.Cash);
             b.Property(x => x.Note).HasMaxLength(1000);
             b.HasIndex(x => new { x.TenantId, x.OrderNo }).IsUnique();
             b.HasIndex(x => new { x.TenantId, x.CustomerId });
             b.HasIndex(x => new { x.TenantId, x.Status });
+            b.HasMany(x => x.Details).WithOne().HasForeignKey(x => x.SalesOrderId).IsRequired();
+        });
+
+        builder.Entity<SalesOrderDetail>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "SalesOrderDetails", ArilyConsts.DbSchema);
+            b.HasKey(x => x.Id);
+            b.Property(x => x.QuantityKg).HasColumnType("numeric(18,3)");
+            b.Property(x => x.UnitPrice).HasColumnType("numeric(18,2)");
+            b.Property(x => x.VatRate).HasColumnType("numeric(5,2)");
+            b.Property(x => x.LineAmount).HasColumnType("numeric(18,2)");
+            b.Property(x => x.DiscountAllocated).HasColumnType("numeric(18,2)");
+            b.Property(x => x.VatAmount).HasColumnType("numeric(18,2)");
+            b.HasIndex(x => new { x.TenantId, x.SalesOrderId });
         });
 
         builder.Entity<CustomerDebtLedger>(b =>

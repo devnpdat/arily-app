@@ -97,6 +97,7 @@ public class ArilyDbContext :
     #region Sales
 
     public DbSet<SalesOrder> SalesOrders { get; set; }
+    public DbSet<SalesOrderDetail> SalesOrderDetails { get; set; }
     public DbSet<CustomerDebtLedger> CustomerDebtLedgers { get; set; }
 
     #endregion

@@ -16,4 +16,6 @@ public class CustomerDto : FullAuditedEntityDto<Guid>
     public string? Address { get; set; }
     public string? Note { get; set; }
     public CommonStatus Status { get; set; }
+    public string? TaxCode { get; set; }
+    public string? LegalName { get; set; }
 }

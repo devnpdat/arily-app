@@ -79,8 +79,10 @@ public class CustomerAppService : ArilyAppService, ICustomerAppService
             DistrictCode = input.DistrictCode,
             Address = input.Address,
             Note = input.Note,
-            Status = input.Status
+            Status = input.Status,
+            LegalName = input.LegalName
         };
+        entity.SetTaxCode(input.TaxCode);
         await _repository.InsertAsync(entity);
         var dto = ObjectMapper.Map<Customer, CustomerDto>(entity);
 
@@ -102,6 +104,8 @@ public class CustomerAppService : ArilyAppService, ICustomerAppService
         entity.Address = input.Address;
         entity.Note = input.Note;
         entity.Status = input.Status;
+        entity.LegalName = input.LegalName;
+        entity.SetTaxCode(input.TaxCode);
         await _repository.UpdateAsync(entity);
         var dto = ObjectMapper.Map<Customer, CustomerDto>(entity);
 

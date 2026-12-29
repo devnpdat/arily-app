@@ -153,6 +153,18 @@
     "Arily:GardenBoundary:NotClosed": "Ranh giới vườn chưa khép kín: điểm cuối phải trùng điểm đầu.",
     "Arily:GardenBoundary:CoordinateOutOfRange": "Có toạ độ ngoài phạm vi cho phép (kinh độ -180 đến 180, vĩ độ -90 đến 90).",
     "Arily:GardenBoundary:AreaOutOfRange": "Diện tích ranh giới vườn phải lớn hơn 0 và không quá 1000 ha.",
-    "Arily:GardenBoundary:SelfIntersecting": "Ranh giới vườn tự cắt nhau. Vui lòng vẽ lại, các cạnh không được giao nhau."
+    "Arily:GardenBoundary:SelfIntersecting": "Ranh giới vườn tự cắt nhau. Vui lòng vẽ lại, các cạnh không được giao nhau.",
+    "Arily:SalesOrder:NotDraft": "Chỉ có thể chỉnh sửa đơn bán hàng ở trạng thái Nháp.",
+    "Arily:SalesOrder:NoDetails": "Đơn bán hàng phải có ít nhất một dòng hàng.",
+    "Arily:SalesOrder:DiscountInvalid": "Chiết khấu phải từ 0 đến tổng tiền hàng của đơn.",
+    "Arily:SalesOrder:DetailQuantityInvalid": "Số lượng (kg) của dòng hàng phải lớn hơn 0.",
+    "Arily:SalesOrder:DetailUnitPriceInvalid": "Đơn giá của dòng hàng không được âm.",
+    "Arily:SalesOrder:VatRateInvalid": "Thuế suất VAT chỉ nhận 0, 5, 8 hoặc 10 (%).",
+    "Arily:SalesOrder:NetBelowPaid": "Số phải thu mới thấp hơn số tiền đã thanh toán.",
+    "Arily:SalesOrder:CustomerNotFound": "Khách hàng không tồn tại.",
+    "Arily:SalesOrder:ProductNotFound": "Có sản phẩm trong đơn không tồn tại.",
+    "Arily:SalesOrder:LotNotFound": "Có lô hàng trong đơn không tồn tại.",
+    "Arily:SalesOrder:LotProductMismatch": "Có lô hàng trong đơn không thuộc sản phẩm đã chọn.",
+    "Arily:Customer:TaxCodeInvalid": "Mã số thuế phải gồm 10 chữ số, hoặc 10 chữ số kèm \"-\" và 3 chữ số."
   }
 }

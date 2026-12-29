@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Arily.Enums;
 using Volo.Abp.Application.Dtos;
 
@@ -13,9 +14,12 @@ public class SalesOrderDto : FullAuditedEntityDto<Guid>
     public DateTime? DeliveryDate { get; set; }
     public decimal TotalAmount { get; set; }
     public decimal DiscountAmount { get; set; }
+    public decimal VatAmount { get; set; }
     public decimal NetAmount { get; set; }
     public decimal PaidAmount { get; set; }
     public decimal DebtAmount { get; set; }
     public SalesOrderStatus Status { get; set; }
+    public SalesPaymentMethod PaymentMethod { get; set; }
     public string? Note { get; set; }
+    public List<SalesOrderDetailDto> Details { get; set; } = new();
 }

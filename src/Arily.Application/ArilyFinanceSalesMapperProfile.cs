@@ -23,6 +23,7 @@ public class ArilyFinanceSalesMapperProfile : Profile
         CreateMap<DeductionReason, DeductionReasonDto>();
         CreateMap<WeighingDeductionLine, WeighingDeductionLineDto>();
 
+        CreateMap<SalesOrderDetail, SalesOrderDetailDto>();
         CreateMap<SalesOrder, SalesOrderDto>();
         CreateMap<CustomerDebtLedger, CustomerDebtLedgerDto>();
     }

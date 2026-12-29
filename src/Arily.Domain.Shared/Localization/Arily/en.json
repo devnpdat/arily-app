@@ -152,6 +152,18 @@
     "Arily:GardenBoundary:NotClosed": "The garden boundary is not closed: the last point must equal the first point.",
     "Arily:GardenBoundary:CoordinateOutOfRange": "A boundary coordinate is out of range (longitude -180 to 180, latitude -90 to 90).",
     "Arily:GardenBoundary:AreaOutOfRange": "The garden boundary area must be greater than 0 and at most 1000 hectares.",
-    "Arily:GardenBoundary:SelfIntersecting": "The garden boundary crosses itself. Please redraw it without crossing edges."
+    "Arily:GardenBoundary:SelfIntersecting": "The garden boundary crosses itself. Please redraw it without crossing edges.",
+    "Arily:SalesOrder:NotDraft": "Only a sales order in Draft status can be edited.",
+    "Arily:SalesOrder:NoDetails": "A sales order must have at least one line.",
+    "Arily:SalesOrder:DiscountInvalid": "Discount must be between 0 and the order total.",
+    "Arily:SalesOrder:DetailQuantityInvalid": "Line quantity (kg) must be greater than 0.",
+    "Arily:SalesOrder:DetailUnitPriceInvalid": "Line unit price must not be negative.",
+    "Arily:SalesOrder:VatRateInvalid": "VAT rate must be 0, 5, 8 or 10 (%).",
+    "Arily:SalesOrder:NetBelowPaid": "The new payable amount is lower than the amount already paid.",
+    "Arily:SalesOrder:CustomerNotFound": "Customer does not exist.",
+    "Arily:SalesOrder:ProductNotFound": "A product on the order does not exist.",
+    "Arily:SalesOrder:LotNotFound": "A lot on the order does not exist.",
+    "Arily:SalesOrder:LotProductMismatch": "A lot on the order does not belong to the selected product.",
+    "Arily:Customer:TaxCodeInvalid": "Tax code must be 10 digits, or 10 digits followed by \"-\" and 3 digits."
   }
 }

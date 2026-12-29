@@ -122,6 +122,43 @@ public class CustomerAppServiceTests : ArilyEntityFrameworkCoreTestBase
         created.CustomerType.ShouldBe("Siêu thị");
     }
 
+    [Fact]
+    public async Task CreateAsync_With_TaxCode_And_LegalName_Should_Persist()
+    {
+        var created = await _customerAppService.CreateAsync(new CreateUpdateCustomerDto
+        {
+            Code = "KH100",
+            FullName = "Bình Điền",
+            TaxCode = "0312345678-001",
+            LegalName = "Công ty TNHH Bình Điền Xanh"
+        });
+
+        created.TaxCode.ShouldBe("0312345678-001");
+        created.LegalName.ShouldBe("Công ty TNHH Bình Điền Xanh");
+    }
+
+    [Fact]
+    public async Task CreateAsync_With_Invalid_TaxCode_Should_Throw()
+    {
+        var ex = await Should.ThrowAsync<Volo.Abp.BusinessException>(() =>
+            _customerAppService.CreateAsync(new CreateUpdateCustomerDto
+            {
+                Code = "KH101",
+                FullName = "Sai MST",
+                TaxCode = "12345"
+            }));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.CustomerTaxCodeInvalid);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_With_Invalid_TaxCode_Should_Throw()
+    {
+        var ex = await Should.ThrowAsync<Volo.Abp.BusinessException>(() =>
+            _customerAppService.UpdateAsync(ArilyCrmTestDataSeedContributor.CustomerDnId,
+                new CreateUpdateCustomerDto { Code = "KH002", FullName = "X", TaxCode = "abc" }));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.CustomerTaxCodeInvalid);
+    }
+
     // ── UPDATE ─────────────────────────────────────────────────────────────────
 
     [Fact]

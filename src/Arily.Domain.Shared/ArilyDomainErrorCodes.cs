@@ -127,4 +127,18 @@ public static class ArilyDomainErrorCodes
     public const string ScaleCapacityMustBePositive = "Arily:Scale:CapacityMustBePositive";
     public const string ScaleDivisionMustBePositive = "Arily:Scale:DivisionMustBePositive";
     public const string ScaleVerificationDatesInvalid = "Arily:Scale:VerificationDatesInvalid";
+
+    // P2-05: đơn bán hàng theo dòng chi tiết, MST khách hàng
+    public const string SalesOrderNotDraft = "Arily:SalesOrder:NotDraft";
+    public const string SalesOrderNoDetails = "Arily:SalesOrder:NoDetails";
+    public const string SalesOrderDiscountInvalid = "Arily:SalesOrder:DiscountInvalid";
+    public const string SalesOrderDetailQuantityInvalid = "Arily:SalesOrder:DetailQuantityInvalid";
+    public const string SalesOrderDetailUnitPriceInvalid = "Arily:SalesOrder:DetailUnitPriceInvalid";
+    public const string SalesOrderVatRateInvalid = "Arily:SalesOrder:VatRateInvalid";
+    public const string SalesOrderNetBelowPaid = "Arily:SalesOrder:NetBelowPaid";
+    public const string SalesOrderCustomerNotFound = "Arily:SalesOrder:CustomerNotFound";
+    public const string SalesOrderProductNotFound = "Arily:SalesOrder:ProductNotFound";
+    public const string SalesOrderLotNotFound = "Arily:SalesOrder:LotNotFound";
+    public const string SalesOrderLotProductMismatch = "Arily:SalesOrder:LotProductMismatch";
+    public const string CustomerTaxCodeInvalid ="Arily:Customer:TaxCodeInvalid";
 }

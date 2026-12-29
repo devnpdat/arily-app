@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using Arily.Enums;
 
 namespace Arily.Sales.SalesOrders;
 
@@ -17,11 +19,13 @@ public class CreateUpdateSalesOrderDto
 
     public DateTime? DeliveryDate { get; set; }
 
-    [Range(0, 100000000000)]
-    public decimal TotalAmount { get; set; }
-
+    /// <summary>Server tự tính mọi tổng từ Details; client không gửi TotalAmount.</summary>
     [Range(0, 100000000000)]
     public decimal DiscountAmount { get; set; }
+
+    public SalesPaymentMethod PaymentMethod { get; set; } = SalesPaymentMethod.Cash;
+
+    public List<CreateUpdateSalesOrderDetailDto> Details { get; set; } = new();
 
     [StringLength(1000)]
     public string? Note { get; set; }

@@ -36,4 +36,11 @@ public class CreateUpdateCustomerDto
     public string? Note { get; set; }
 
     public CommonStatus Status { get; set; } = CommonStatus.Active;
+
+    /// <summary>MST: 10 chữ số hoặc 10 chữ số-3 chữ số (domain kiểm tra).</summary>
+    [StringLength(14)]
+    public string? TaxCode { get; set; }
+
+    [StringLength(256)]
+    public string? LegalName { get; set; }
 }

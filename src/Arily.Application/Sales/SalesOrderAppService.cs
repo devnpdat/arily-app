@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Arily.Catalog;
+using Arily.Crm;
 using Arily.Enums;
+using Arily.Inventory;
 using Arily.Sales.SalesOrders;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
@@ -14,16 +17,88 @@ namespace Arily.Sales;
 public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
 {
     private readonly IRepository<SalesOrder, Guid> _repository;
+    private readonly IRepository<Customer, Guid> _customerRepository;
+    private readonly IRepository<Product, Guid> _productRepository;
+    private readonly IRepository<Lot, Guid> _lotRepository;
 
-    public SalesOrderAppService(IRepository<SalesOrder, Guid> repository)
+    public SalesOrderAppService(
+        IRepository<SalesOrder, Guid> repository,
+        IRepository<Customer, Guid> customerRepository,
+        IRepository<Product, Guid> productRepository,
+        IRepository<Lot, Guid> lotRepository)
     {
         _repository = repository;
+        _customerRepository = customerRepository;
+        _productRepository = productRepository;
+        _lotRepository = lotRepository;
+    }
+
+    /// <summary>
+    /// Kiểm khách hàng, sản phẩm, lô tồn tại trong tenant hiện tại (repository đã lọc theo tenant và xoá mềm)
+    /// và lô thuộc đúng sản phẩm. Mỗi loại một truy vấn cho toàn bộ dòng.
+    /// </summary>
+    private async Task ValidateReferencesAsync(CreateUpdateSalesOrderDto input)
+    {
+        var customerQuery = await _customerRepository.GetQueryableAsync();
+        var customerId = input.CustomerId;
+        if (!await AsyncExecuter.AnyAsync(customerQuery.Where(x => x.Id == customerId)))
+            throw new BusinessException(ArilyDomainErrorCodes.SalesOrderCustomerNotFound);
+
+        var productIds = input.Details.Select(d => d.ProductId).Distinct().ToList();
+        var productQuery = await _productRepository.GetQueryableAsync();
+        var foundProducts = await AsyncExecuter.ToListAsync(
+            productQuery.Where(x => productIds.Contains(x.Id)).Select(x => x.Id));
+        if (foundProducts.Count != productIds.Count)
+            throw new BusinessException(ArilyDomainErrorCodes.SalesOrderProductNotFound);
+
+        var lotIds = input.Details.Where(d => d.LotId.HasValue).Select(d => d.LotId!.Value).Distinct().ToList();
+        if (lotIds.Count == 0) return;
+
+        var lotQuery = await _lotRepository.GetQueryableAsync();
+        var lots = await AsyncExecuter.ToListAsync(
+            lotQuery.Where(x => lotIds.Contains(x.Id)).Select(x => new { x.Id, x.ProductId }));
+        var lotProduct = lots.ToDictionary(x => x.Id, x => x.ProductId);
+
+        foreach (var d in input.Details.Where(d => d.LotId.HasValue))
+        {
+            if (!lotProduct.TryGetValue(d.LotId!.Value, out var productId))
+                throw new BusinessException(ArilyDomainErrorCodes.SalesOrderLotNotFound);
+            if (productId != d.ProductId)
+                throw new BusinessException(ArilyDomainErrorCodes.SalesOrderLotProductMismatch);
+        }
     }
 
     public async Task<SalesOrderDto> GetAsync(Guid id)
     {
-        var entity = await _repository.GetAsync(id);
+        var entity = await GetWithDetailsAsync(id);
         return ObjectMapper.Map<SalesOrder, SalesOrderDto>(entity);
+    }
+
+    private async Task<SalesOrder> GetWithDetailsAsync(Guid id)
+    {
+        var query = await _repository.WithDetailsAsync(x => x.Details);
+        var entity = await AsyncExecuter.FirstOrDefaultAsync(query.Where(x => x.Id == id));
+        if (entity == null)
+            throw new Volo.Abp.Domain.Entities.EntityNotFoundException(typeof(SalesOrder), id);
+        return entity;
+    }
+
+    private List<SalesOrderDetail> BuildDetails(SalesOrder order, CreateUpdateSalesOrderDto input)
+    {
+        if (input.Details == null || input.Details.Count == 0)
+            throw new BusinessException(ArilyDomainErrorCodes.SalesOrderNoDetails);
+
+        return input.Details
+            .Select(d => new SalesOrderDetail(
+                GuidGenerator.Create(),
+                order.TenantId,
+                order.Id,
+                d.ProductId,
+                d.LotId,
+                d.QuantityKg,
+                d.UnitPrice,
+                d.VatRate))
+            .ToList();
     }
 
     public async Task<PagedResultDto<SalesOrderDto>> GetListAsync(GetSalesOrderListInput input)
@@ -40,13 +115,13 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
             .WhereIf(input.OrderDateFrom.HasValue, x => x.OrderDate >= input.OrderDateFrom!.Value)
             .WhereIf(input.OrderDateTo.HasValue, x => x.OrderDate <= input.OrderDateTo!.Value);
 
-        var totalCount = query.Count();
+        var totalCount = await AsyncExecuter.CountAsync(query);
 
-        var items = query
-            .OrderByDescending(x => x.OrderDate)
-            .Skip(input.SkipCount)
-            .Take(input.MaxResultCount)
-            .ToList();
+        var items = await AsyncExecuter.ToListAsync(
+            query
+                .OrderByDescending(x => x.OrderDate)
+                .Skip(input.SkipCount)
+                .Take(input.MaxResultCount));
 
         return new PagedResultDto<SalesOrderDto>(
             totalCount,
@@ -65,8 +140,11 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
         );
 
         entity.DeliveryDate = input.DeliveryDate;
-        entity.SetAmounts(input.TotalAmount, input.DiscountAmount);
+        entity.PaymentMethod = input.PaymentMethod;
         entity.Note = input.Note;
+        var details = BuildDetails(entity, input);
+        await ValidateReferencesAsync(input);
+        entity.RecalculateFromDetails(details, input.DiscountAmount);
 
         await _repository.InsertAsync(entity);
 
@@ -75,16 +153,21 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
 
     public async Task<SalesOrderDto> UpdateAsync(Guid id, CreateUpdateSalesOrderDto input)
     {
-        var entity = await _repository.GetAsync(id);
+        var entity = await GetWithDetailsAsync(id);
 
         if (entity.Status != SalesOrderStatus.Draft)
-            throw new UserFriendlyException("Chỉ có thể chỉnh sửa đơn hàng ở trạng thái Draft.");
+            throw new BusinessException(ArilyDomainErrorCodes.SalesOrderNotDraft);
+
+        // Tính trước khi gán: lỗi dòng/chiết khấu thì không đổi gì trên entity.
+        var details = BuildDetails(entity, input);
+        await ValidateReferencesAsync(input);
+        entity.RecalculateFromDetails(details, input.DiscountAmount);
 
         entity.OrderNo = input.OrderNo;
         entity.CustomerId = input.CustomerId;
         entity.OrderDate = input.OrderDate;
         entity.DeliveryDate = input.DeliveryDate;
-        entity.SetAmounts(input.TotalAmount, input.DiscountAmount);
+        entity.PaymentMethod = input.PaymentMethod;
         entity.Note = input.Note;
 
         await _repository.UpdateAsync(entity);
