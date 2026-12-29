@@ -72,6 +72,26 @@
     "Permission:Consents.Manage": "Ghi nhận và rút đồng ý",
     "Permission:PrivacyPolicies": "Chính sách bảo mật",
     "Permission:PrivacyPolicies.Manage": "Quản lý phiên bản chính sách bảo mật",
-    "Permission:Pii.ViewFullPhone": "Xem đầy đủ số điện thoại"
+    "Permission:Pii.ViewFullPhone": "Xem đầy đủ số điện thoại",
+    "Permission:FarmerBankAccounts": "Tài khoản ngân hàng nông dân",
+    "Permission:FarmerBankAccounts.Manage": "Quản lý tài khoản ngân hàng nông dân",
+    "Permission:FarmerPaymentIntents": "Trả tiền nông dân bằng QR",
+    "Permission:FarmerPaymentIntents.Create": "Tạo / huỷ lệnh trả tiền QR",
+    "Permission:FarmerPaymentIntents.Confirm": "Xác nhận đã trả tiền QR",
+    "Permission:FarmerPaymentIntents.Cancel": "Huỷ lệnh trả tiền QR",
+    "Arily:FarmerBankAccount:BinInvalid": "Ngân hàng không được hỗ trợ.",
+    "Arily:FarmerBankAccount:NumberInvalid": "Số tài khoản phải gồm 6-19 chữ số.",
+    "Arily:FarmerBankAccount:HolderInvalid": "Cần nhập tên chủ tài khoản (tối đa 100 ký tự).",
+    "Arily:FarmerBankAccount:Inactive": "Tài khoản ngân hàng này đã ngừng sử dụng.",
+    "Arily:FarmerBankAccount:Required": "Nông dân chưa có tài khoản ngân hàng đang dùng.",
+    "Arily:PaymentIntent:AmountMustBePositive": "Số tiền phải lớn hơn 0.",
+    "Arily:PaymentIntent:AmountExceedsDebt": "Số tiền vượt quá số nợ còn phải trả nông dân.",
+    "Arily:PaymentIntent:InvalidStatus": "Lệnh trả tiền không ở trạng thái cho phép thao tác này.",
+    "Arily:PaymentIntent:Expired": "Lệnh trả tiền đã hết hạn.",
+    "Arily:PaymentIntent:NotConfirmed": "Lệnh trả tiền chưa được xác nhận.",
+    "Arily:PaymentIntent:BankReferenceTooLong": "Mã giao dịch ngân hàng quá dài (tối đa 100 ký tự).",
+    "Arily:PaymentIntent:ClientRequestConflict": "Mã yêu cầu này đã được dùng cho một lệnh trả tiền khác.",
+    "Arily:VietQr:InvalidInput": "Không tạo được mã QR: dữ liệu không hợp lệ.",
+    "Permission:DeductionReasons.Edit": "Sửa lý do trừ"
   }
 }

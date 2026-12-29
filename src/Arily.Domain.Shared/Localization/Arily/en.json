@@ -72,6 +72,25 @@
     "Permission:Consents.Manage": "Record and withdraw consents",
     "Permission:PrivacyPolicies": "Privacy policies",
     "Permission:PrivacyPolicies.Manage": "Manage privacy policy versions",
-    "Permission:Pii.ViewFullPhone": "View full phone numbers"
+    "Permission:Pii.ViewFullPhone": "View full phone numbers",
+    "Permission:FarmerBankAccounts": "Farmer bank accounts",
+    "Permission:FarmerBankAccounts.Manage": "Manage farmer bank accounts",
+    "Permission:FarmerPaymentIntents": "Farmer QR payments",
+    "Permission:FarmerPaymentIntents.Create": "Create / cancel QR payment",
+    "Permission:FarmerPaymentIntents.Confirm": "Confirm QR payment as paid",
+    "Permission:FarmerPaymentIntents.Cancel": "Cancel QR payment",
+    "Arily:FarmerBankAccount:BinInvalid": "Unsupported bank code.",
+    "Arily:FarmerBankAccount:NumberInvalid": "Account number must be 6-19 digits.",
+    "Arily:FarmerBankAccount:HolderInvalid": "Account holder name is required (max 100 characters).",
+    "Arily:FarmerBankAccount:Inactive": "This bank account is inactive.",
+    "Arily:FarmerBankAccount:Required": "The farmer has no active bank account.",
+    "Arily:PaymentIntent:AmountMustBePositive": "Amount must be greater than 0.",
+    "Arily:PaymentIntent:AmountExceedsDebt": "Amount exceeds the outstanding debt to the farmer.",
+    "Arily:PaymentIntent:InvalidStatus": "The payment request is not in a valid status for this action.",
+    "Arily:PaymentIntent:Expired": "The payment request has expired.",
+    "Arily:PaymentIntent:NotConfirmed": "The payment request has not been confirmed yet.",
+    "Arily:PaymentIntent:BankReferenceTooLong": "Bank reference is too long (max 100 characters).",
+    "Arily:PaymentIntent:ClientRequestConflict": "This request ID was already used for a different payment request.",
+    "Arily:VietQr:InvalidInput": "Cannot generate QR: invalid input."
   }
 }

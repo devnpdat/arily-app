@@ -49,6 +49,14 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         farmerPayments.AddChild(ArilyPermissions.FarmerPayments.Create, L("Permission:FarmerPayments.Create"));
         farmerPayments.AddChild(ArilyPermissions.FarmerPayments.Delete, L("Permission:FarmerPayments.Delete"));
 
+        var bankAccounts = g.AddPermission(ArilyPermissions.FarmerBankAccounts.Default, L("Permission:FarmerBankAccounts"));
+        bankAccounts.AddChild(ArilyPermissions.FarmerBankAccounts.Manage, L("Permission:FarmerBankAccounts.Manage"));
+
+        var paymentIntents = g.AddPermission(ArilyPermissions.FarmerPaymentIntents.Default, L("Permission:FarmerPaymentIntents"));
+        paymentIntents.AddChild(ArilyPermissions.FarmerPaymentIntents.Create, L("Permission:FarmerPaymentIntents.Create"));
+        paymentIntents.AddChild(ArilyPermissions.FarmerPaymentIntents.Confirm, L("Permission:FarmerPaymentIntents.Confirm"));
+        paymentIntents.AddChild(ArilyPermissions.FarmerPaymentIntents.Cancel, L("Permission:FarmerPaymentIntents.Cancel"));
+
         var qualityRules = g.AddPermission(ArilyPermissions.ProductQualityRules.Default, L("Permission:ProductQualityRules"));
         qualityRules.AddChild(ArilyPermissions.ProductQualityRules.Manage, L("Permission:ProductQualityRules.Manage"));
 

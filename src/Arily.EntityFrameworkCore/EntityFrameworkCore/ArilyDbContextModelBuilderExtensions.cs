@@ -417,6 +417,47 @@ public static class ArilyDbContextModelBuilderExtensions
                 .HasDatabaseName("UX_FarmerPayments_ClientRequestId");
             b.HasIndex(x => new { x.TenantId, x.FarmerId });
         });
+
+        builder.Entity<FarmerBankAccount>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "FarmerBankAccounts", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.BankBin).IsRequired().HasMaxLength(6);
+            b.Property(x => x.AccountNumber).IsRequired().HasMaxLength(64);
+            b.Property(x => x.AccountNumberLast4).IsRequired().HasMaxLength(4);
+            b.Property(x => x.AccountHolderName).IsRequired().HasMaxLength(FarmerBankAccount.MaxAccountHolderNameLength);
+            b.HasIndex(x => new { x.TenantId, x.FarmerId });
+            b.HasIndex(x => new { x.TenantId, x.FarmerId })
+                .IsUnique()
+                .HasFilter("\"IsDefault\" = true AND \"IsDeleted\" = false")
+                .HasDatabaseName("UX_FarmerBankAccounts_Default");
+        });
+
+        builder.Entity<FarmerPaymentIntent>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "FarmerPaymentIntents", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Amount).HasColumnType("numeric(18,2)");
+            b.Property(x => x.PaidAmount).HasColumnType("numeric(18,2)");
+            b.Property(x => x.PaymentRef).IsRequired().HasMaxLength(FarmerPaymentIntent.MaxPaymentRefLength);
+            b.Property(x => x.Status).HasConversion<int>();
+            b.Property(x => x.AccountSnapshotJson).IsRequired().HasMaxLength(FarmerPaymentIntent.MaxAccountSnapshotLength);
+            b.Property(x => x.BankReference).HasMaxLength(FarmerPaymentIntent.MaxBankReferenceLength);
+            b.Property(x => x.ClientRequestId).IsRequired().HasMaxLength(FarmerPaymentIntent.MaxClientRequestIdLength);
+            b.HasIndex(x => new { x.TenantId, x.PaymentRef })
+                .IsUnique()
+                .HasFilter("\"IsDeleted\" = false")
+                .HasDatabaseName("UX_FarmerPaymentIntents_PaymentRef");
+            b.HasIndex(x => new { x.TenantId, x.ClientRequestId })
+                .IsUnique()
+                .HasFilter("\"IsDeleted\" = false")
+                .HasDatabaseName("UX_FarmerPaymentIntents_ClientRequestId");
+            b.HasIndex(x => x.FarmerPaymentId)
+                .IsUnique()
+                .HasFilter("\"FarmerPaymentId\" IS NOT NULL AND \"IsDeleted\" = false")
+                .HasDatabaseName("UX_FarmerPaymentIntents_FarmerPaymentId");
+            b.HasIndex(x => new { x.TenantId, x.FarmerId, x.Status });
+        });
     }
 
     // ──────────────────────────────────────────────

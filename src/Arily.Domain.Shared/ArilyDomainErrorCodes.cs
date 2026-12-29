@@ -57,4 +57,18 @@ public static class ArilyDomainErrorCodes
     public const string ConsentLockBusy = "Arily:Consent:Busy";
     public const string PrivacyPolicyInvalid = "Arily:PrivacyPolicy:Invalid";
     public const string PrivacyPolicyNotFound = "Arily:PrivacyPolicy:NotFound";
+
+    public const string FarmerBankAccountBinInvalid = "Arily:FarmerBankAccount:BinInvalid";
+    public const string FarmerBankAccountNumberInvalid = "Arily:FarmerBankAccount:NumberInvalid";
+    public const string FarmerBankAccountHolderInvalid = "Arily:FarmerBankAccount:HolderInvalid";
+    public const string FarmerBankAccountInactive = "Arily:FarmerBankAccount:Inactive";
+    public const string FarmerBankAccountRequired = "Arily:FarmerBankAccount:Required";
+    public const string PaymentIntentAmountMustBePositive = "Arily:PaymentIntent:AmountMustBePositive";
+    public const string PaymentIntentAmountExceedsDebt = "Arily:PaymentIntent:AmountExceedsDebt";
+    public const string PaymentIntentInvalidStatus = "Arily:PaymentIntent:InvalidStatus";
+    public const string PaymentIntentExpired = "Arily:PaymentIntent:Expired";
+    public const string PaymentIntentNotConfirmed = "Arily:PaymentIntent:NotConfirmed";
+    public const string PaymentIntentBankReferenceTooLong = "Arily:PaymentIntent:BankReferenceTooLong";
+    public const string PaymentIntentClientRequestConflict = "Arily:PaymentIntent:ClientRequestConflict";
+    public const string VietQrInvalidInput = "Arily:VietQr:InvalidInput";
 }
