@@ -202,4 +202,8 @@ public static class ArilyDomainErrorCodes
     public const string PriceCommitmentNumberGenerationFailed = "Arily:PriceCommitment:NumberGenerationFailed";
     public const string PriceCommitmentFarmerNotFound = "Arily:PriceCommitment:FarmerNotFound";
     public const string PriceCommitmentProductNotFound = "Arily:PriceCommitment:ProductNotFound";
+    public const string DeforestationEvidenceRequired = "Arily:Deforestation:EvidenceRequired";
+    public const string DeforestationEvidenceTooLong = "Arily:Deforestation:EvidenceTooLong";
+    public const string DeforestationDeclaredAtInvalid = "Arily:Deforestation:DeclaredAtInvalid";
+    public const string DeforestationSourceInvalid = "Arily:Deforestation:SourceInvalid";
 }

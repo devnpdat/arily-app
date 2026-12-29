@@ -117,6 +117,9 @@ public static class ArilyPermissions
         public const string Delete = Default + ".Delete";
         public const string Trace = Default + ".Trace";
         public const string LabTests = Default + ".LabTests";
+
+        /// <summary>Xuất hồ sơ địa lý EUDR (GeoJSON) của lô (P3-03).</summary>
+        public const string EudrExport = Default + ".EudrExport";
     }
 
     // Finance

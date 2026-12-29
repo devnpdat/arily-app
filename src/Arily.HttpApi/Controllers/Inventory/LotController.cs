@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Volo.Abp.Application.Dtos;
+using Volo.Abp.Content;
 
 namespace Arily.Controllers.Inventory;
 
@@ -38,6 +39,28 @@ public class LotController : ArilyController
         _logger.LogInformation("GetLotList: warehouseId={WarehouseId} productId={ProductId} status={Status}",
             input.WarehouseId, input.ProductId, input.Status);
         return await _lotAppService.GetListAsync(input);
+    }
+
+    [HttpGet("{id:guid}/eudr-readiness")]
+    public async Task<EudrReadinessDto> GetEudrReadinessAsync(Guid id)
+    {
+        _logger.LogInformation("GetLotEudrReadiness: id={Id}", id);
+        return await _lotAppService.GetEudrReadinessAsync(id);
+    }
+
+    [HttpGet("{id:guid}/eudr-geojson")]
+    [Authorize(ArilyPermissions.Lots.EudrExport)]
+    public async Task<IRemoteStreamContent> GetEudrGeoJsonAsync(Guid id)
+    {
+        _logger.LogInformation("GetLotEudrGeoJson: id={Id}", id);
+        return await _lotAppService.GetEudrGeoJsonAsync(id);
+    }
+
+    [HttpGet("eudr-not-ready")]
+    public async Task<PagedResultDto<LotDto>> GetEudrNotReadyListAsync([FromQuery] GetEudrNotReadyLotsInput input)
+    {
+        _logger.LogInformation("GetEudrNotReadyLots: skip={Skip} max={Max}", input.SkipCount, input.MaxResultCount);
+        return await _lotAppService.GetEudrNotReadyListAsync(input);
     }
 
     [HttpPost]

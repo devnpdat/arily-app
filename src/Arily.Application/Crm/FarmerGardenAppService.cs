@@ -121,6 +121,27 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
         return dto;
     }
 
+    public async Task<FarmerGardenDto> SetDeforestationDeclarationAsync(Guid id, SetDeforestationDeclarationDto input)
+    {
+        var entity = await _gardenRepository.GetAsync(id);
+        if (input.Clear)
+        {
+            entity.ClearDeforestationDeclaration();
+        }
+        else
+        {
+            if (!input.Source.HasValue)
+                throw new BusinessException(ArilyDomainErrorCodes.DeforestationSourceInvalid);
+            entity.SetDeforestationDeclaration(input.Source.Value, input.EvidenceRef, input.DeclaredAt, Clock.Now);
+        }
+        await _gardenRepository.UpdateAsync(entity);
+        var dto = ObjectMapper.Map<FarmerGarden, FarmerGardenDto>(entity);
+
+        await _redis.StringSetAsync(RedisKeys.FarmerGarden(CurrentTenant.Id, id), dto, RedisTtl.MasterData);
+        await _redis.HashSetAsync(RedisKeys.FarmerGardenList(CurrentTenant.Id, entity.FarmerId), id.ToString(), dto, RedisTtl.MasterData);
+        return dto;
+    }
+
     public async Task<PagedResultDto<FarmerGardenDto>> GetFilteredListAsync(GetFarmerGardensInput input)
     {
         var query = await _gardenRepository.GetQueryableAsync();

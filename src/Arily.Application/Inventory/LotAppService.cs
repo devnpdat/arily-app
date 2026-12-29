@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Arily.Catalog;
 using Arily.Crm;
 using Arily.Enums;
 using Arily.Inventory.Lots;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
+using Volo.Abp.Content;
 using Volo.Abp.Data;
 using Volo.Abp.Domain.Repositories;
 
@@ -24,15 +26,102 @@ public class LotAppService : ArilyAppService, ILotAppService
     private readonly IRepository<Lot, Guid> _lotRepository;
     private readonly IRepository<GardenCertification, Guid> _certificationRepository;
     private readonly IRepository<LotLabTest, Guid> _labTestRepository;
+    private readonly IRepository<FarmerGarden, Guid> _gardenRepository;
+    private readonly IRepository<Product, Guid> _productRepository;
 
     public LotAppService(
         IRepository<Lot, Guid> lotRepository,
         IRepository<GardenCertification, Guid> certificationRepository,
-        IRepository<LotLabTest, Guid> labTestRepository)
+        IRepository<LotLabTest, Guid> labTestRepository,
+        IRepository<FarmerGarden, Guid> gardenRepository,
+        IRepository<Product, Guid> productRepository)
     {
         _lotRepository = lotRepository;
         _certificationRepository = certificationRepository;
         _labTestRepository = labTestRepository;
+        _gardenRepository = gardenRepository;
+        _productRepository = productRepository;
+    }
+
+    private const string EuMarket = "EU";
+
+    public async Task<EudrReadinessDto> GetEudrReadinessAsync(Guid id)
+    {
+        var lot = await _lotRepository.GetAsync(id);
+        var garden = await FindGardenAsync(lot);
+        var issues = EudrReadinessEvaluator.Evaluate(lot, garden);
+        return new EudrReadinessDto
+        {
+            LotId = lot.Id,
+            LotCode = lot.LotCode,
+            DestinationMarket = lot.DestinationMarket,
+            IsReady = issues.All(i => i.Severity != EudrIssueSeverity.Blocker),
+            Issues = issues.Select(i => new EudrIssueDto
+            {
+                Code = i.Code,
+                Severity = i.Severity,
+                Message = L["Arily:Eudr:" + i.Code],
+                GardenId = i.GardenId
+            }).ToArray()
+        };
+    }
+
+    public async Task<IRemoteStreamContent> GetEudrGeoJsonAsync(Guid id)
+    {
+        var lot = await _lotRepository.GetAsync(id);
+        var garden = await FindGardenAsync(lot);
+        var issues = EudrReadinessEvaluator.Evaluate(lot, garden);
+
+        var products = await _productRepository.GetQueryableAsync();
+        var productName = await AsyncExecuter.FirstOrDefaultAsync(
+            products.Where(p => p.Id == lot.ProductId).Select(p => p.Name));
+
+        // Product chưa có HS code nên hsCode luôn null cho tới khi thêm trường này.
+        var json = EudrGeoJsonBuilder.Build(lot, productName, null, garden, issues);
+        return new RemoteStreamContent(
+            new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)),
+            EudrGeoJsonBuilder.FileName(lot.LotCode),
+            "application/geo+json");
+    }
+
+    /// <summary>
+    /// Điều kiện Blocker được dịch sang SQL (join vườn bằng subquery), phân trang trên DB; MaxResultCount tối đa
+    /// <see cref="GetEudrNotReadyLotsInput.MaxPageSize"/>. Phải khớp <see cref="EudrReadinessEvaluator"/>;
+    /// riêng "có polygon" ở SQL coi chuỗi rỗng như không có (dữ liệu đã chuẩn hoá nên không khác biệt thực tế).
+    /// </summary>
+    public async Task<PagedResultDto<LotDto>> GetEudrNotReadyListAsync(GetEudrNotReadyLotsInput input)
+    {
+        var take = Math.Clamp(input.MaxResultCount, 1, GetEudrNotReadyLotsInput.MaxPageSize);
+        var skip = Math.Max(input.SkipCount, 0);
+        var threshold = EudrReadinessEvaluator.PolygonRequiredAboveHectare;
+
+        var gardens = await _gardenRepository.GetQueryableAsync();
+        var query = (await _lotRepository.GetQueryableAsync())
+            .Where(l => l.DestinationMarket == EuMarket)
+            .Where(l => l.HarvestDate == null
+                || l.ReceivedQuantityKg <= 0
+                || l.GardenId == null
+                || !gardens.Any(g => g.Id == l.GardenId)
+                || gardens.Any(g => g.Id == l.GardenId
+                    && (g.BoundaryGeoJson == null || g.BoundaryGeoJson == "")
+                    && ((g.Latitude == null || g.Longitude == null)
+                        || (g.BoundaryAreaHectare ?? g.AreaHectare) > threshold)));
+
+        var total = await AsyncExecuter.CountAsync(query);
+        var lots = await AsyncExecuter.ToListAsync(
+            query.OrderByDescending(x => x.ReceivedAt).ThenBy(x => x.Id).Skip(skip).Take(take));
+
+        var dtos = ObjectMapper.Map<List<Lot>, List<LotDto>>(lots);
+        await FillComplianceWarningsAsync(lots, dtos);
+        return new PagedResultDto<LotDto>(total, dtos);
+    }
+
+    private async Task<FarmerGarden?> FindGardenAsync(Lot lot)
+    {
+        if (!lot.GardenId.HasValue) return null;
+        var gardenId = lot.GardenId.Value;
+        var q = await _gardenRepository.GetQueryableAsync();
+        return await AsyncExecuter.FirstOrDefaultAsync(q.Where(g => g.Id == gardenId));
     }
 
     public async Task<LotDto> GetAsync(Guid id)
@@ -155,6 +244,16 @@ public class LotAppService : ArilyAppService, ILotAppService
             }
         }
 
+        // EudrNotReady: 1 query vườn cho các lô EU của trang.
+        var euGardenIds = lots.Where(l => l.DestinationMarket == EuMarket && l.GardenId.HasValue)
+            .Select(l => l.GardenId!.Value).Distinct().ToList();
+        var euGardens = new Dictionary<Guid, FarmerGarden>();
+        if (euGardenIds.Count > 0)
+        {
+            var gq = (await _gardenRepository.GetQueryableAsync()).Where(g => euGardenIds.Contains(g.Id));
+            euGardens = (await AsyncExecuter.ToListAsync(gq)).ToDictionary(g => g.Id);
+        }
+
         // Một query phiếu kiểm nghiệm cho cả trang (theo tập lô của trang), không N+1.
         var lotIds = lots.Select(l => l.Id).ToList();
         var labTests = new Dictionary<Guid, List<(LabAnalyte Analyte, LabTestResult Result, DateOnly SampledDate)>>();
@@ -197,6 +296,14 @@ public class LotAppService : ArilyAppService, ILotAppService
                     warnings.Add(LotComplianceWarnings.MissingLabTestCadmium);
                 if (!HasPass(tests, LabAnalyte.AuramineO))
                     warnings.Add(LotComplianceWarnings.MissingLabTestAuramineO);
+            }
+
+            if (lot.DestinationMarket == EuMarket)
+            {
+                FarmerGarden? euGarden = null;
+                if (lot.GardenId.HasValue) euGardens.TryGetValue(lot.GardenId.Value, out euGarden);
+                if (EudrReadinessEvaluator.HasBlocker(lot, euGarden))
+                    warnings.Add(LotComplianceWarnings.EudrNotReady);
             }
 
             dtos[i].ComplianceWarnings = warnings.ToArray();

@@ -10,4 +10,7 @@ public static class LotComplianceWarnings
     public const string LabTestFailed = "LabTestFailed";
     public const string MissingLabTestCadmium = "MissingLabTestCadmium";
     public const string MissingLabTestAuramineO = "MissingLabTestAuramineO";
+
+    /// <summary>Lô bán vào EU (DestinationMarket = EU) còn vấn đề mức Blocker về hồ sơ địa lý EUDR (P3-03).</summary>
+    public const string EudrNotReady = "EudrNotReady";
 }

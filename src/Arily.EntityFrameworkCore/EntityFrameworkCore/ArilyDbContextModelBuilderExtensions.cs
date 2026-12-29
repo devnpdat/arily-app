@@ -311,6 +311,8 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.BoundaryGeoJson).HasColumnType("text");
             b.Property(x => x.BoundaryAreaHectare).HasColumnType("numeric(18,4)");
             b.Property(x => x.GrowingAreaCode).HasMaxLength(50);
+            b.Property(x => x.DeforestationFreeDeclarationSource).HasConversion<int?>();
+            b.Property(x => x.DeforestationFreeEvidenceRef).HasMaxLength(FarmerGarden.MaxEvidenceRefLength);
             b.HasIndex(x => new { x.TenantId, x.FarmerId });
             // Không unique: nhiều hộ có thể chung một vùng trồng.
             b.HasIndex(x => new { x.TenantId, x.GrowingAreaCode }).HasDatabaseName("IX_FarmerGardens_Tenant_GrowingAreaCode");

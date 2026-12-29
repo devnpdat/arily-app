@@ -34,7 +34,10 @@ public class ArilyApplicationAutoMapperProfile : Profile
             .Ignore(x => x.FarmerId)
             .Ignore(x => x.BoundaryGeoJson)
             .Ignore(x => x.BoundaryAreaHectare)
-            .Ignore(x => x.GrowingAreaCode);
+            .Ignore(x => x.GrowingAreaCode)
+            .Ignore(x => x.DeforestationFreeDeclaredAt)
+            .Ignore(x => x.DeforestationFreeDeclarationSource)
+            .Ignore(x => x.DeforestationFreeEvidenceRef);
 
         CreateMap<GardenCertification, GardenCertificationDto>();
         CreateMap<LotLabTest, LotLabTestDto>();

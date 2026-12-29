@@ -43,6 +43,51 @@ public class FarmerGarden : FullAuditedAggregateRoot<Guid>, IMultiTenant
         GrowingAreaCode = ExportCodeNormalizer.NormalizeGrowingAreaCode(code);
     }
 
+    /// <summary>
+    /// Thời điểm vườn tự khai "không chuyển đổi rừng sau 31/12/2020" (UTC). null = chưa khai.
+    /// Đây chỉ là tự khai được lưu lại, hệ thống KHÔNG tự kết luận lô không phá rừng. Chỉ đặt qua <see cref="SetDeforestationDeclaration"/>.
+    /// </summary>
+    public DateTime? DeforestationFreeDeclaredAt { get; private set; }
+
+    public DeforestationDeclarationSource? DeforestationFreeDeclarationSource { get; private set; }
+
+    /// <summary>Mã tham chiếu bằng chứng (số phiếu, tên file...). Bắt buộc khi khai bằng giấy hoặc bằng lời.</summary>
+    public string? DeforestationFreeEvidenceRef { get; private set; }
+
+    public const int MaxEvidenceRefLength = 200;
+
+    /// <summary>
+    /// Ghi tự khai không chuyển đổi rừng. Giấy/miệng bắt buộc có EvidenceRef (cùng ý với consent).
+    /// Kiểm tra hết rồi mới gán nên lỗi không để vườn nửa vời. Không được ở tương lai (dung sai 5 phút).
+    /// </summary>
+    public void SetDeforestationDeclaration(
+        DeforestationDeclarationSource source, string? evidenceRef, DateTime? declaredAt, DateTime now)
+    {
+        if (!Enum.IsDefined(source))
+            throw new BusinessException(ArilyDomainErrorCodes.DeforestationSourceInvalid);
+
+        var evidence = string.IsNullOrWhiteSpace(evidenceRef) ? null : evidenceRef.Trim();
+        if (evidence != null && evidence.Length > MaxEvidenceRefLength)
+            throw new BusinessException(ArilyDomainErrorCodes.DeforestationEvidenceTooLong);
+        if (evidence == null && source != DeforestationDeclarationSource.App)
+            throw new BusinessException(ArilyDomainErrorCodes.DeforestationEvidenceRequired);
+
+        var at = declaredAt ?? now;
+        if (at > now.AddMinutes(5))
+            throw new BusinessException(ArilyDomainErrorCodes.DeforestationDeclaredAtInvalid);
+
+        DeforestationFreeDeclaredAt = at;
+        DeforestationFreeDeclarationSource = source;
+        DeforestationFreeEvidenceRef = evidence;
+    }
+
+    public void ClearDeforestationDeclaration()
+    {
+        DeforestationFreeDeclaredAt = null;
+        DeforestationFreeDeclarationSource = null;
+        DeforestationFreeEvidenceRef = null;
+    }
+
     public const int MaxBoundaryBytes = 64 * 1024;
     public const int MinBoundaryPoints = 4;
     public const int MaxBoundaryPoints = 500;

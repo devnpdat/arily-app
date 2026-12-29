@@ -75,6 +75,14 @@ public class FarmerGardenController : ArilyController
         return await _farmerGardenAppService.UpdateAsync(farmerId, id, input);
     }
 
+    [HttpPut("~/api/app/farmer-gardens/{id:guid}/deforestation-declaration")]
+    [Authorize(ArilyPermissions.FarmerGardens.Edit)]
+    public async Task<FarmerGardenDto> SetDeforestationDeclarationAsync(Guid id, [FromBody] SetDeforestationDeclarationDto input)
+    {
+        _logger.LogInformation("SetDeforestationDeclaration: id={Id} clear={Clear}", id, input.Clear);
+        return await _farmerGardenAppService.SetDeforestationDeclarationAsync(id, input);
+    }
+
     [HttpDelete("{id:guid}")]
     [Authorize(ArilyPermissions.FarmerGardens.Delete)]
     public async Task DeleteAsync(Guid farmerId, Guid id)
