@@ -2942,6 +2942,11 @@ namespace Arily.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("LastModifierId");
 
+                    b.Property<bool>("PriceAlertEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<int>("RetentionMonthsLog")
                         .HasColumnType("integer");
 
@@ -2961,6 +2966,10 @@ namespace Arily.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.Property<string>("ZnsTemplateIdDisputeResult")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ZnsTemplateIdPriceAlert")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
