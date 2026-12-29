@@ -9,9 +9,9 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 |---|---|---|---|---|---|
 | 0 – Nền tiền và cân | 29/12/2026 → 15/01/2027 | 8 | 1 | 0 | 7 |
 | 1 – MVP thương lái + nông dân | 18/01 → 31/03/2027 | 12 | 2 | 0 | 10 |
-| 2 – Offline và tuân thủ thuế | 01/04 → 30/06/2027 | 8 | 4 | 1 | 3 |
-| 3 – Truy xuất, EUDR, hợp đồng | 01/07 → 31/12/2027 | 9 | 8 | 1 | 0 |
-| **Tổng** | | **37** | **15** | **2** | **20** |
+| 2 – Offline và tuân thủ thuế | 01/04 → 30/06/2027 | 8 | 4 | 0 | 4 |
+| 3 – Truy xuất, EUDR, hợp đồng | 01/07 → 31/12/2027 | 9 | 6 | 0 | 3 |
+| **Tổng** | | **37** | **13** | **0** | **24** |
 
 ## Bảng hạng mục
 
@@ -40,19 +40,20 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | P2-01 | Offline sync mobile | 2 | Cao | ☐ Chưa | | | Cần P0-05. Client = Flutter (anh chốt 29/12) |
 | P2-02 | Bảng kê mua hàng nông sản (01/TNDN) | 2 | Cao | ☐ Chưa | | | Cần P0-08, P1-09, P1-11 |
 | P2-03 | Sổ doanh thu/chi phí hộ KD + cảnh báo ngưỡng | 2 | Cao | ☐ Chưa | | | Ngưỡng cần đối chiếu văn bản gốc |
-| P2-04 | Tích hợp HĐĐT (`IEInvoiceProvider`) | 2 | Trung bình | ◐ Đang | Kiro | | Bản khung: interface + provider giả, chưa nối VNPT/Viettel/MISA |
+| P2-04 | Tích hợp HĐĐT (`IEInvoiceProvider`) | 2 | Trung bình | ☑ Xong | Kiro | commit 0759bab + 4823d60 (migration AddEInvoices); em tự chạy test 228/228 + 294/294 (30/12) | Bản khung: interface + provider giả, CHƯA nối VNPT/Viettel/MISA. Mỗi đơn chỉ 1 hoá đơn còn hiệu lực (unique có lọc), khoá idempotency `{đơn}-{lần}` gửi sang nhà cung cấp để thử lại không phát hành trùng. Đơn đã có hoá đơn thì không huỷ được. Thử lại khi tổng đơn đã đổi thì ghi lỗi ORDER_CHANGED, không phát hành sai số tiền. Còn: worker thử lại chạy nền, thông tin người bán theo tenant, kiểm rollback trên Postgres thật |
 | P2-05 | `SalesOrderDetail`, server tính tổng/thuế, MST khách | 2 | Trung bình | ☑ Xong | Kiro | e20b65f, 14d5bbf | Chiết khấu phân bổ trước thuế, VAT null = KCT, chặn nợ âm, kiểm tham chiếu khách/hàng/lô; test 228/228 + 267/267 |
 | P2-06 | Nối thu mua → kho/lô, `Lot.GardenId` | 2 | Trung bình | ☑ Xong | Kiro | commit 62ec77a + 273e819 (migration AddLotSourceAndGarden); em tự chạy test 154/154 + 241/241 (30/12) | Đơn mua hoàn tất tự tạo lô `LOT-{số đơn}`, trùng mã lô tay thì thêm -2, -3…; số kg = tổng kg tính tiền; mỗi đơn chỉ 1 lô (unique theo SourcePurchaseOrderId). Lô ghi vườn gốc, vườn phải đúng của nông dân. Xuất kho có khoá, không cho tồn âm. Còn: đơn bán chưa trừ kho, lô vào kho active sớm nhất, huỷ sau Hoàn tất không áp dụng |
+| P2-06b | Đơn bán giao hàng thì trừ tồn lô | 2 | Trung bình | ☑ Xong | Kiro | commit c91d56c + bf1e843 (migration AddSalesOrderStockIssuedAt); em tự chạy test 228/228 + 316/316 (30/12) | Ngoài roadmap, nối tiếp P2-06. Giao đơn: khoá đơn, khoá mọi lô theo thứ tự, kiểm đủ tồn tất cả lô rồi mới trừ (không trừ dở dang), không cho tồn âm. Đơn đã giao thì không sửa/xoá. Còn: dòng không gắn lô thì không trừ kho, chưa test hai lần giao song song |
 | P2-07 | Thu toạ độ/polygon vườn sơ bộ | 2 | Trung bình | ☑ Xong | Kiro | bf5c110, 0731876 | Polygon GeoJSON, server tính diện tích, chặn tự cắt; danh sách + CSV vườn thiếu toạ độ; test 191/191 + 251/251. Có điều kiện: khách xuất khẩu; hạn EUDR DN nhỏ 30/06/2027 |
 | P2-08 | Export và ẩn danh hoá dữ liệu chủ thể | 2 | Trung bình | ☐ Chưa | | | |
-| P3-01 | Truy xuất QR tới hộ/vườn (không lộ PII) | 3 | Trung bình | ◐ Đang | Kiro | | |
-| P3-02 | Mã số vùng trồng + chứng nhận VietGAP/GlobalGAP | 3 | Trung bình | ☐ Chưa | | | |
+| P3-01 | Truy xuất QR tới hộ/vườn (không lộ PII) | 3 | Trung bình | ☑ Xong | Kiro | commit 12a8168 + cfce1f4 (migration AddLotTraceLinks); em tự chạy test 228/228 + 280/280 (30/12) | Link `/t/{token}` công khai: chỉ hiện sản phẩm, ngày, vùng (mã tỉnh/huyện), diện tích vườn (đo hay khai báo), tên thương lái; không có tên/SĐT nông dân. Thông tin vườn chỉ hiện khi nông dân đồng ý. Mỗi lô 1 link còn hiệu lực (unique ở DB + khoá). Còn: cấu hình `App:LotTraceUrl` mỗi môi trường, rate limit đang chung với /f/, tạo trùng đồng thời trả 500 thay vì lỗi nghiệp vụ, tên tỉnh/huyện |
+| P3-02 | Mã số vùng trồng + chứng nhận VietGAP/GlobalGAP | 3 | Trung bình | ☑ Xong | Kiro | commit 04b2aaf + 9423b64 (migration AddGrowingAreaAndCertifications); em tự chạy test 228/228 + 311/311 (30/12) | Vườn có mã vùng trồng; chứng nhận VietGAP/GlobalGAP/Hữu cơ có số, ngày cấp, hạn, danh sách sắp hết hạn. Lô ghi mã vùng trồng, mã cơ sở đóng gói, ngày thu hoạch, thị trường đích; lô thiếu mã khi xuất TQ hoặc chứng nhận hết hạn thì hiện cảnh báo (không chặn). Còn: sửa nguồn gốc lô đang dùng quyền Lots.Create |
 | P3-03 | Polygon đầy đủ + báo cáo thẩm định EUDR | 3 | Cao | ☐ Chưa | | | Cà phê, cao su |
 | P3-04 | Hợp đồng bao tiêu (nhẹ: xác nhận giá hẹn) | 3 | Thấp | ☐ Chưa | | | Bản đầy đủ chờ P3-09 |
 | P3-05 | Nhật ký canh tác ảnh + giọng nói | 3 | Thấp | ☐ Chưa | | | |
 | P3-06 | Lịch thu hoạch/dự báo sản lượng | 3 | Thấp | ☐ Chưa | | | Cần đủ nông dân dùng P1-02 |
 | P3-07 | Xuất sổ giao dịch có chữ ký cho tín dụng | 3 | Thấp | ☐ Chưa | | | Chờ P3-09, không tự chấm điểm |
-| P3-08 | Kết quả kiểm Cd/vàng O gắn `Lot` | 3 | Trung bình | ☐ Chưa | | | Chỉ sầu riêng xuất TQ |
+| P3-08 | Kết quả kiểm Cd/vàng O gắn `Lot` | 3 | Trung bình | ☑ Xong | Kiro | commit c2a23e3 + 3da5941 (migration AddLotLabTests); em tự chạy test 228/228 + 326/326 (30/12) | Phiếu kiểm nghiệm theo lô (cadimi, vàng O, dư lượng thuốc BVTV): có giá trị đo và ngưỡng thì tự tính Đạt/Không đạt. Lô xuất TQ thiếu kết quả cadimi/vàng O, hoặc có chỉ tiêu không đạt, thì hiện cảnh báo. Còn: cảnh báo thiếu kết quả đang áp cho mọi sản phẩm xuất TQ, chưa riêng sầu riêng |
 | P3-09 | Tư vấn pháp lý: HĐ điện tử, dữ liệu tín dụng, chuyển dữ liệu | 3 | Cao | ☐ Chưa | | | Việc phi code; nên làm sớm hơn nếu quyết định làm P3-04/P3-07 |
 
 ## Nhật ký
@@ -82,3 +83,4 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | 30/12/2026 | P1-03c (báo kết quả khiếu nại) và P1-05b (báo giá Zalo; vòng 2: không in phiếu cho báo giá, chặn gửi lại tay, test giới hạn 500 và lỗi handler) gộp kèm 2 migration, test 145/145 + 222/222. P1-03d (vá bảo mật trang nông dân) đạt vòng 1, gộp, test 145/145 + 233/233. |
 | 30/12/2026 | P2-06 (thu mua → lô, vườn gốc; vòng 2: mã lô trùng thì thêm hậu tố) gộp, migration AddLotSourceAndGarden áp lên Postgres local, đã kiểm index, test 154/154 + 241/241. Đang chạy: P2-05 (dòng đơn bán, server tính tổng/VAT, MST khách) và P2-07 (ranh giới vườn + danh sách vườn thiếu toạ độ). |
 | 30/12/2026 | P2-07 (ranh giới vườn; vòng 2: không mất ranh giới khi sửa, chặn đa giác tự cắt, xuất CSV) và P2-05 (dòng đơn bán; vòng 2: chiết khấu trước thuế, KCT, chặn nợ âm, kiểm tham chiếu) gộp kèm migration AddGardenBoundary, AddSalesOrderDetailsAndCustomerTax, test 228/228 + 267/267. Đang chạy: P3-01 (QR truy xuất lô, không lộ PII) và P2-04 (khung HĐĐT, provider giả). |
+| 30/12/2026 | P3-01 (QR truy xuất lô; vòng 2: 1 link còn hiệu lực mỗi lô, diện tích đo/khai báo), P2-04 (khung HĐĐT; vòng 2: khoá idempotency theo lần phát hành, chặn huỷ đơn đã có hoá đơn), P3-02 (mã vùng trồng, chứng nhận vườn), trừ tồn lô khi giao đơn bán (P2-06b) và P3-08 (kiểm nghiệm cadimi/vàng O theo lô) gộp kèm 5 migration đã áp lên Postgres local. Em tự chạy test 228/228 + 326/326. Đang chạy: P2-03 (sổ doanh thu/chi phí hộ KD) và đợt vá lỗi còn mở. |
