@@ -1309,6 +1309,12 @@ namespace Arily.Migrations
                     b.Property<decimal?>("AreaHectare")
                         .HasColumnType("numeric(10,4)");
 
+                    b.Property<decimal?>("BoundaryAreaHectare")
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("BoundaryGeoJson")
+                        .HasColumnType("text");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .IsRequired()
