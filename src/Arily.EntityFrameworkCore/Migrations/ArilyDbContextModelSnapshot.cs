@@ -2951,6 +2951,10 @@ namespace Arily.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("ZnsTemplateIdDebtLink")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("ZnsTemplateIdTicket")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
