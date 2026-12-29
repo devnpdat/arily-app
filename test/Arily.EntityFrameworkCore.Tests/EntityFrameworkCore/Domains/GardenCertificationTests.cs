@@ -314,7 +314,10 @@ public class GardenCertificationTests : ArilyEntityFrameworkCoreTestBase
         {
             LotComplianceWarnings.MissingGrowingAreaCode,
             LotComplianceWarnings.MissingPackingHouseCode,
-            LotComplianceWarnings.MissingHarvestDate
+            LotComplianceWarnings.MissingHarvestDate,
+            // P3-08: lô đi CN chưa có phiếu kiểm nghiệm đạt.
+            LotComplianceWarnings.MissingLabTestCadmium,
+            LotComplianceWarnings.MissingLabTestAuramineO
         });
         (await WarningsAsync(exportFull)).ShouldBeEmpty();
         (await WarningsAsync(exportNoHarvest)).ShouldBe(new[] { LotComplianceWarnings.MissingHarvestDate });

@@ -193,6 +193,13 @@
     "Arily:GardenCertification:DatesInvalid": "The expiry date is required and must be after the issued date.",
     "Arily:GardenCertification:Duplicate": "This garden already has a certification with the same type and certificate number.",
     "Arily:GardenCertification:WithinDaysInvalid": "The number of days must be between 1 and 365.",
+    "Arily:LotLabTest:NotFound": "The lab test was not found.",
+    "Arily:LotLabTest:ResultRequired": "A result (pass/fail) is required when the measured value or the limit is missing.",
+    "Arily:LotLabTest:ValueInvalid": "The measured value and the limit must not be negative, with at most 6 decimal places.",
+    "Arily:LotLabTest:SampledDateInFuture": "The sampling date must not be in the future.",
+    "Arily:LotLabTest:Duplicate": "This lot already has a lab test with the same analyte and report number.",
+    "Arily:LotLabTest:FieldInvalid": "The analyte, lab name (max 200), report number (max 100), sampling date, unit (max 20) or note (max 500) is invalid.",
+    "Permission:Lots.LabTests": "Manage lot lab tests",
     "Permission:Lots.Trace": "Manage lot traceability links"
   }
 }

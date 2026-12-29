@@ -24,7 +24,8 @@ public class ArilyInventoryCollectionMapperProfile : Profile
 
         CreateMap<Warehouse, WarehouseDto>();
         CreateMap<Lot, LotDto>()
-            .ForMember(d => d.ComplianceWarnings, o => o.Ignore());
+            .ForMember(d => d.ComplianceWarnings, o => o.Ignore())
+            .ForMember(d => d.LabTestSummary, o => o.Ignore());
         CreateMap<InventoryLot, InventoryLotDto>();
     }
 }

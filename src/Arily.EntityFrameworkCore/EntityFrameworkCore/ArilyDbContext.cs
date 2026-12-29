@@ -83,6 +83,7 @@ public class ArilyDbContext :
     public DbSet<Warehouse> Warehouses { get; set; }
     public DbSet<Lot> Lots { get; set; }
     public DbSet<LotTraceLink> LotTraceLinks { get; set; }
+    public DbSet<LotLabTest> LotLabTests { get; set; }
     public DbSet<InventoryLot> InventoryLots { get; set; }
 
     #endregion

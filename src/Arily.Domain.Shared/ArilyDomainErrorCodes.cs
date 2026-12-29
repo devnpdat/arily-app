@@ -167,4 +167,12 @@ public static class ArilyDomainErrorCodes
     public const string GardenCertificationDuplicate = "Arily:GardenCertification:Duplicate";
     public const string GardenCertificationWithinDaysInvalid = "Arily:GardenCertification:WithinDaysInvalid";
     public const string SalesOrderAlreadyDelivered = "Arily:SalesOrder:AlreadyDelivered";
+
+    // P3-08: kết quả kiểm nghiệm của lô
+    public const string LotLabTestNotFound = "Arily:LotLabTest:NotFound";
+    public const string LotLabTestResultRequired = "Arily:LotLabTest:ResultRequired";
+    public const string LotLabTestValueInvalid = "Arily:LotLabTest:ValueInvalid";
+    public const string LotLabTestSampledDateInFuture = "Arily:LotLabTest:SampledDateInFuture";
+    public const string LotLabTestDuplicate = "Arily:LotLabTest:Duplicate";
+    public const string LotLabTestFieldInvalid = "Arily:LotLabTest:FieldInvalid";
 }

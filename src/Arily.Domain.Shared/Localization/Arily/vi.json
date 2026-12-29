@@ -194,6 +194,13 @@
     "Arily:GardenCertification:DatesInvalid": "Ngày hết hạn là bắt buộc và phải sau ngày cấp.",
     "Arily:GardenCertification:Duplicate": "Vườn này đã có chứng nhận cùng loại và cùng số chứng nhận.",
     "Arily:GardenCertification:WithinDaysInvalid": "Số ngày phải từ 1 đến 365.",
+    "Arily:LotLabTest:NotFound": "Không tìm thấy phiếu kiểm nghiệm.",
+    "Arily:LotLabTest:ResultRequired": "Cần nhập kết quả (đạt/không đạt) khi thiếu giá trị đo hoặc ngưỡng giới hạn.",
+    "Arily:LotLabTest:ValueInvalid": "Giá trị đo và ngưỡng giới hạn không được âm, tối đa 6 chữ số thập phân.",
+    "Arily:LotLabTest:SampledDateInFuture": "Ngày lấy mẫu không được ở tương lai.",
+    "Arily:LotLabTest:Duplicate": "Lô này đã có phiếu kiểm nghiệm cùng chất và cùng số phiếu.",
+    "Arily:LotLabTest:FieldInvalid": "Chất kiểm nghiệm, tên phòng lab (tối đa 200), số phiếu (tối đa 100), ngày lấy mẫu, đơn vị (tối đa 20) hoặc ghi chú (tối đa 500) không hợp lệ.",
+    "Permission:Lots.LabTests": "Quản lý kết quả kiểm nghiệm của lô",
     "Permission:Lots.Trace": "Quản lý link truy xuất nguồn gốc của lô"
   }
 }

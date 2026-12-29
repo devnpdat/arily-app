@@ -25,4 +25,7 @@ public class LotDto : FullAuditedEntityDto<Guid>
 
     /// <summary>Cảnh báo tuân thủ xuất khẩu, tính lúc đọc, không lưu. Xem <see cref="LotComplianceWarnings"/>.</summary>
     public string[] ComplianceWarnings { get; set; } = Array.Empty<string>();
+
+    /// <summary>Kết quả kiểm nghiệm mới nhất của mỗi chất (theo ngày lấy mẫu). Tính lúc đọc, không lưu.</summary>
+    public LotLabTestSummaryDto[] LabTestSummary { get; set; } = Array.Empty<LotLabTestSummaryDto>();
 }

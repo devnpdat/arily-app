@@ -328,6 +328,22 @@ public static class ArilyDbContextModelBuilderExtensions
             b.HasIndex(x => new { x.TenantId, x.ExpiryDate }).HasDatabaseName("IX_GardenCertifications_Tenant_Expiry");
         });
 
+        builder.Entity<LotLabTest>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "LotLabTests", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.LabName).IsRequired().HasMaxLength(LotLabTest.MaxLabNameLength);
+            b.Property(x => x.ReportNo).IsRequired().HasMaxLength(LotLabTest.MaxReportNoLength);
+            b.Property(x => x.Unit).HasMaxLength(LotLabTest.MaxUnitLength);
+            b.Property(x => x.Note).HasMaxLength(LotLabTest.MaxNoteLength);
+            b.Property(x => x.ResultValue).HasColumnType("numeric(18,6)");
+            b.Property(x => x.LimitValue).HasColumnType("numeric(18,6)");
+            b.HasIndex(x => new { x.TenantId, x.LotId, x.Analyte, x.ReportNo }).IsUnique()
+                .HasFilter("\"IsDeleted\" = false")
+                .HasDatabaseName("UX_LotLabTests_Tenant_Lot_Analyte_ReportNo");
+            b.HasIndex(x => new { x.TenantId, x.LotId }).HasDatabaseName("IX_LotLabTests_Tenant_Lot");
+        });
+
         builder.Entity<Customer>(b =>
         {
             b.ToTable(ArilyConsts.DbTablePrefix + "Customers", ArilyConsts.DbSchema);

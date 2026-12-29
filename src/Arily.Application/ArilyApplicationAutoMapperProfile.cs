@@ -5,6 +5,8 @@ using Arily.Crm;
 using Arily.Crm.Customers;
 using Arily.Crm.FarmerGardens;
 using Arily.Crm.Farmers;
+using Arily.Inventory;
+using Arily.Inventory.Lots;
 using AutoMapper;
 using Volo.Abp.AutoMapper;
 
@@ -35,6 +37,7 @@ public class ArilyApplicationAutoMapperProfile : Profile
             .Ignore(x => x.GrowingAreaCode);
 
         CreateMap<GardenCertification, GardenCertificationDto>();
+        CreateMap<LotLabTest, LotLabTestDto>();
 
         CreateMap<CollectionSession, CollectionSessionDto>();
         CreateMap<PurchaseOrder, PurchaseOrderDto>();

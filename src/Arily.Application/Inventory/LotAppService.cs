@@ -15,16 +15,23 @@ namespace Arily.Inventory;
 public class LotAppService : ArilyAppService, ILotAppService
 {
     private const string DomesticMarket = "VN";
+    private const string ChinaMarket = "CN";
+
+    private static bool HasPass(List<(LabAnalyte Analyte, LabTestResult Result, DateOnly SampledDate)>? tests, LabAnalyte analyte) =>
+        tests != null && tests.Any(t => t.Analyte == analyte && t.Result == LabTestResult.Pass);
 
     private readonly IRepository<Lot, Guid> _lotRepository;
     private readonly IRepository<GardenCertification, Guid> _certificationRepository;
+    private readonly IRepository<LotLabTest, Guid> _labTestRepository;
 
     public LotAppService(
         IRepository<Lot, Guid> lotRepository,
-        IRepository<GardenCertification, Guid> certificationRepository)
+        IRepository<GardenCertification, Guid> certificationRepository,
+        IRepository<LotLabTest, Guid> labTestRepository)
     {
         _lotRepository = lotRepository;
         _certificationRepository = certificationRepository;
+        _labTestRepository = labTestRepository;
     }
 
     public async Task<LotDto> GetAsync(Guid id)
@@ -137,10 +144,23 @@ public class LotAppService : ArilyAppService, ILotAppService
             }
         }
 
+        // Một query phiếu kiểm nghiệm cho cả trang (theo tập lô của trang), không N+1.
+        var lotIds = lots.Select(l => l.Id).ToList();
+        var labTests = new Dictionary<Guid, List<(LabAnalyte Analyte, LabTestResult Result, DateOnly SampledDate)>>();
+        if (lotIds.Count > 0)
+        {
+            var labQuery = (await _labTestRepository.GetQueryableAsync())
+                .Where(t => lotIds.Contains(t.LotId))
+                .Select(t => new { t.LotId, t.Analyte, t.Result, t.SampledDate });
+            foreach (var g in (await AsyncExecuter.ToListAsync(labQuery)).GroupBy(t => t.LotId))
+                labTests[g.Key] = g.Select(t => (t.Analyte, t.Result, t.SampledDate)).ToList();
+        }
+
         for (var i = 0; i < lots.Count; i++)
         {
             var lot = lots[i];
             var warnings = new List<string>();
+            var tests = labTests.TryGetValue(lot.Id, out var found) ? found : null;
 
             var isExport = lot.DestinationMarket != null && lot.DestinationMarket != DomesticMarket;
             if (isExport)
@@ -157,7 +177,26 @@ public class LotAppService : ArilyAppService, ILotAppService
                 && expiredByGarden.TryGetValue(lot.GardenId.Value, out var expired) && expired)
                 warnings.Add(LotComplianceWarnings.GardenCertificationExpired);
 
+            if (tests != null && tests.Any(t => t.Result == LabTestResult.Fail))
+                warnings.Add(LotComplianceWarnings.LabTestFailed);
+
+            if (lot.DestinationMarket == ChinaMarket)
+            {
+                if (!HasPass(tests, LabAnalyte.Cadmium))
+                    warnings.Add(LotComplianceWarnings.MissingLabTestCadmium);
+                if (!HasPass(tests, LabAnalyte.AuramineO))
+                    warnings.Add(LotComplianceWarnings.MissingLabTestAuramineO);
+            }
+
             dtos[i].ComplianceWarnings = warnings.ToArray();
+            // Mới nhất mỗi chất theo ngày lấy mẫu (hoà ngày thì ưu tiên Fail để không che kết quả xấu).
+            dtos[i].LabTestSummary = tests == null
+                ? Array.Empty<LotLabTestSummaryDto>()
+                : tests.GroupBy(t => t.Analyte)
+                    .Select(g => g.OrderByDescending(t => t.SampledDate).ThenByDescending(t => t.Result).First())
+                    .OrderBy(t => t.Analyte)
+                    .Select(t => new LotLabTestSummaryDto { Analyte = t.Analyte, Result = t.Result, SampledDate = t.SampledDate })
+                    .ToArray();
         }
     }
 }

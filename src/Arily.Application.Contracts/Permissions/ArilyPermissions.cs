@@ -116,6 +116,7 @@ public static class ArilyPermissions
         public const string Create = Default + ".Create";
         public const string Delete = Default + ".Delete";
         public const string Trace = Default + ".Trace";
+        public const string LabTests = Default + ".LabTests";
     }
 
     // Finance
