@@ -1154,6 +1154,10 @@ namespace Arily.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("LastModifierId");
 
+                    b.Property<string>("LegalName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
                     b.Property<string>("Note")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -1169,6 +1173,10 @@ namespace Arily.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<string>("TaxCode")
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("TenantId");
@@ -1179,6 +1187,8 @@ namespace Arily.Migrations
                         .IsUnique();
 
                     b.HasIndex("TenantId", "Status");
+
+                    b.HasIndex("TenantId", "TaxCode");
 
                     b.ToTable("AppCustomers", (string)null);
                 });
@@ -3243,6 +3253,11 @@ namespace Arily.Migrations
                     b.Property<decimal>("PaidAmount")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<int>("PaymentMethod")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -3251,6 +3266,9 @@ namespace Arily.Migrations
                         .HasColumnName("TenantId");
 
                     b.Property<decimal>("TotalAmount")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("VatAmount")
                         .HasColumnType("numeric(18,2)");
 
                     b.HasKey("Id");
@@ -3263,6 +3281,51 @@ namespace Arily.Migrations
                     b.HasIndex("TenantId", "Status");
 
                     b.ToTable("AppSalesOrders", (string)null);
+                });
+
+            modelBuilder.Entity("Arily.Sales.SalesOrderDetail", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("DiscountAllocated")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("LineAmount")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("LotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("QuantityKg")
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<Guid>("SalesOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("TenantId");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("VatAmount")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("VatRate")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SalesOrderId");
+
+                    b.HasIndex("TenantId", "SalesOrderId");
+
+                    b.ToTable("AppSalesOrderDetails", (string)null);
                 });
 
             modelBuilder.Entity("Arily.Scales.Scale", b =>
@@ -5116,6 +5179,15 @@ namespace Arily.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Arily.Sales.SalesOrderDetail", b =>
+                {
+                    b.HasOne("Arily.Sales.SalesOrder", null)
+                        .WithMany("Details")
+                        .HasForeignKey("SalesOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Volo.Abp.AuditLogging.AuditLogAction", b =>
                 {
                     b.HasOne("Volo.Abp.AuditLogging.AuditLog", null)
@@ -5259,6 +5331,11 @@ namespace Arily.Migrations
                 });
 
             modelBuilder.Entity("Arily.Collection.PurchaseOrder", b =>
+                {
+                    b.Navigation("Details");
+                });
+
+            modelBuilder.Entity("Arily.Sales.SalesOrder", b =>
                 {
                     b.Navigation("Details");
                 });
