@@ -137,7 +137,11 @@ public class PriceBoardManager : DomainService
             TenantId = CurrentTenant.Id,
             ProductId = productId,
             EntryId = entry.Id,
-            EffectiveDate = date
+            EffectiveDate = date,
+            Grade = normalizedGrade,
+            UnitPricePerKg = pricePerKg,
+            Version = entry.Version,
+            SupersedesId = entry.SupersedesId
         });
 
         return entry;

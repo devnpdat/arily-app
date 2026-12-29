@@ -24,6 +24,8 @@ public class NotificationOutbox : AuditedAggregateRoot<Guid>, IMultiTenant
     public const string TemplateDebtLinkV1 = "DEBT_LINK_V1";
     public const string SubjectDisputeResult = "DisputeResult";
     public const string TemplateDisputeResultV1 = "DISPUTE_RESULT_V1";
+    public const string SubjectPriceAlert = "PriceAlert";
+    public const string TemplatePriceAlertV1 = "PRICE_ALERT_V1";
     public const string ScrubbedPayload = "{}";
 
     public Guid? TenantId { get; private set; }

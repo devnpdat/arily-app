@@ -53,7 +53,9 @@ public class NotificationAppService : ArilyAppService, INotificationAppService
         var source = await FindAsync(id);
 
         // Link công nợ: token đã bị xoá khỏi payload, gửi lại phải cấp link mới (P1-02b).
-        if (source.SubjectType == NotificationOutbox.SubjectDebtLink)
+        // Báo giá: giá đã cũ, không gửi lại.
+        if (source.SubjectType == NotificationOutbox.SubjectDebtLink
+            || source.SubjectType == NotificationOutbox.SubjectPriceAlert)
             throw new BusinessException(ArilyDomainErrorCodes.NotificationResendNotAllowed);
 
         if (source.Status == NotificationStatus.Pending || source.Status == NotificationStatus.Sending)
@@ -141,7 +143,8 @@ public class NotificationSettingAppService : ArilyAppService, INotificationSetti
         setting ??= new TenantNotificationSetting(GuidGenerator.Create(), CurrentTenant.Id);
 
         setting.Update(input.EnabledChannelsOrder.Trim(), input.ZnsOaId, input.ZnsTemplateIdTicket,
-            input.RetentionMonthsLog, input.IsEnabled, input.ZnsTemplateIdDebtLink, input.ZnsTemplateIdDisputeResult);
+            input.RetentionMonthsLog, input.IsEnabled, input.ZnsTemplateIdDebtLink, input.ZnsTemplateIdDisputeResult,
+            input.PriceAlertEnabled, input.ZnsTemplateIdPriceAlert);
         if (!string.IsNullOrWhiteSpace(input.ZnsAccessToken))
             setting.SetZnsAccessTokenEncrypted(_encryption.Encrypt(input.ZnsAccessToken.Trim())!);
 
@@ -170,6 +173,8 @@ public class NotificationSettingAppService : ArilyAppService, INotificationSetti
         ZnsTemplateIdTicket = x.ZnsTemplateIdTicket,
         ZnsTemplateIdDebtLink = x.ZnsTemplateIdDebtLink,
         ZnsTemplateIdDisputeResult = x.ZnsTemplateIdDisputeResult,
+        ZnsTemplateIdPriceAlert = x.ZnsTemplateIdPriceAlert,
+        PriceAlertEnabled = x.PriceAlertEnabled,
         HasZnsAccessToken = x.HasZnsAccessToken,
         RetentionMonthsLog = x.RetentionMonthsLog,
         IsEnabled = x.IsEnabled

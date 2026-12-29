@@ -26,6 +26,13 @@ public class TenantNotificationSetting : AuditedAggregateRoot<Guid>, IMultiTenan
 
     /// <summary>Mẫu ZNS riêng cho kết quả khiếu nại (P1-03c). Chưa cấu hình thì tin kết quả không đi qua ZNS.</summary>
     public string? ZnsTemplateIdDisputeResult { get; private set; }
+    /// <summary>Mẫu ZNS riêng cho tin báo giá (P1-05b). Chưa cấu hình thì tin báo giá không đi qua ZNS.</summary>
+    public string? ZnsTemplateIdPriceAlert { get; private set; }
+
+    /// <summary>
+    /// Thương lái phải chủ động bật báo giá (mặc định tắt): Zalo có thể coi tin giá là tin quảng bá.
+    /// </summary>
+    public bool PriceAlertEnabled { get; private set; }
     public string? ZnsAccessTokenEncrypted { get; private set; }
     public int RetentionMonthsLog { get; private set; } = DefaultRetentionMonths;
     public bool IsEnabled { get; private set; }
@@ -46,8 +53,12 @@ public class TenantNotificationSetting : AuditedAggregateRoot<Guid>, IMultiTenan
         int retentionMonthsLog,
         bool isEnabled,
         string? znsTemplateIdDebtLink = null,
-        string? znsTemplateIdDisputeResult = null)
+        string? znsTemplateIdDisputeResult = null,
+        bool priceAlertEnabled = false,
+        string? znsTemplateIdPriceAlert = null)
     {
+        PriceAlertEnabled = priceAlertEnabled;
+        ZnsTemplateIdPriceAlert = string.IsNullOrWhiteSpace(znsTemplateIdPriceAlert) ? null : znsTemplateIdPriceAlert.Trim();
         ZnsTemplateIdDebtLink = string.IsNullOrWhiteSpace(znsTemplateIdDebtLink) ? null : znsTemplateIdDebtLink.Trim();
         ZnsTemplateIdDisputeResult = string.IsNullOrWhiteSpace(znsTemplateIdDisputeResult) ? null : znsTemplateIdDisputeResult.Trim();
         EnabledChannelsOrder = enabledChannelsOrder;
@@ -71,6 +82,7 @@ public class TenantNotificationSetting : AuditedAggregateRoot<Guid>, IMultiTenan
         {
             NotificationOutbox.TemplateDebtLinkV1 => ZnsTemplateIdDebtLink,
             NotificationOutbox.TemplateDisputeResultV1 => ZnsTemplateIdDisputeResult,
+            NotificationOutbox.TemplatePriceAlertV1 => ZnsTemplateIdPriceAlert,
             _ => ZnsTemplateIdTicket
         };
 

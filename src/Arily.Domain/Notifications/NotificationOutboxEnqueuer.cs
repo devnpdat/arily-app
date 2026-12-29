@@ -19,6 +19,16 @@ using Volo.Abp.Timing;
 
 namespace Arily.Notifications;
 
+public enum PriceAlertEnqueueStatus
+{
+    Enqueued = 0,
+    AlreadyEnqueued = 1,
+    InvalidPhone = 2,
+    NoConsent = 3,
+    /// <summary>Có consent nhưng không kênh nào dùng được. Không xếp PrintOnly vì in tờ giá cũ vô ích.</summary>
+    NoChannel = 4
+}
+
 /// <summary>
 /// Xếp thông báo vào outbox trong cùng UoW với nghiệp vụ gốc. Không gọi mạng.
 /// Chọn kênh đầu tiên trong thứ tự của tenant mà nông dân có consent và SĐT hợp lệ; không có thì xếp PrintOnly.
@@ -281,6 +291,79 @@ public class NotificationOutboxEnqueuer : ITransientDependency
         return (DebtLinkEnqueueStatus.Enqueued, outbox);
     }
 
+    public static string BuildPriceAlertIdempotencyKey(Guid productId, DateOnly vnDate, Guid farmerId)
+        => $"pricealert:{productId:N}:{vnDate.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture)}:{farmerId:N}";
+
+    /// <summary>
+    /// Xếp tin báo giá cho 1 nông dân (P1-05b). Người gọi đã lọc: tenant bật PriceAlertEnabled, nông dân Active.
+    /// Chọn kênh đầu tiên trong thứ tự của tenant mà nông dân có consent PriceAlert đúng kênh và kênh dùng được
+    /// (ZNS cần mẫu báo giá). Có consent nhưng không kênh nào dùng được: không xếp (NoChannel), không dùng PrintOnly.
+    /// Không consent kênh nào: không xếp (NoConsent). Khoá idempotency theo sản phẩm/ngày VN/nông dân nên tối đa 1 tin mỗi ngày.
+    /// Không log SĐT.
+    /// </summary>
+    public async Task<PriceAlertEnqueueStatus> EnqueuePriceAlertAsync(
+        TenantNotificationSetting setting, Farmer farmer, Guid productId, DateOnly vnDate, PriceAlertMessageModel model)
+    {
+        var key = BuildPriceAlertIdempotencyKey(productId, vnDate, farmer.Id);
+        if (await ExistsAsync(key))
+            return PriceAlertEnqueueStatus.AlreadyEnqueued;
+
+        if (!PhoneNumberNormalizer.TryNormalize(farmer.PhoneNumber, out var e164))
+            return PriceAlertEnqueueStatus.InvalidPhone;
+
+        var anyConsent = false;
+        NotificationChannel? chosenChannel = null;
+
+        foreach (var channel in setting.GetChannels())
+        {
+            if (channel == NotificationChannel.PrintOnly)
+                break;
+
+            var consentChannel = ToConsentChannel(channel)!.Value;
+            if (!await _consentChecker.HasConsentAsync(farmer.Id, ConsentPurpose.PriceAlert, consentChannel))
+                continue;
+
+            anyConsent = true;
+
+            var sender = _senderResolver.Resolve(channel);
+            var znsReady = channel != NotificationChannel.ZaloZns
+                           || setting.IsZnsConfiguredFor(NotificationOutbox.TemplatePriceAlertV1);
+            if (sender == null || !await sender.IsAvailableAsync(_currentTenant.Id) || !znsReady)
+                continue;
+
+            chosenChannel = channel;
+            break;
+        }
+
+        if (!anyConsent)
+            return PriceAlertEnqueueStatus.NoConsent;
+        if (chosenChannel == null)
+            return PriceAlertEnqueueStatus.NoChannel;
+        var chosen = chosenChannel.Value;
+
+        var outbox = NotificationOutbox.Create(
+            _guidGenerator.Create(),
+            _currentTenant.Id,
+            _guidGenerator.Create(),
+            key,
+            chosen,
+            NotificationOutbox.TemplatePriceAlertV1,
+            1,
+            NotificationOutbox.SubjectPriceAlert,
+            productId,
+            farmer.Id,
+            _encryption.Encrypt(e164) ?? string.Empty,
+            _hasher.Hash(e164),
+            PiiMasker.MaskPhone(farmer.PhoneNumber) ?? string.Empty,
+            JsonSerializer.Serialize(TemplateRenderer.BuildPriceAlertZnsParams(model)),
+            chosen == NotificationChannel.PrintOnly ? 1 : NotificationBackoff.DefaultMaxAttempts,
+            _clock.Now);
+
+        await _outboxRepository.InsertAsync(outbox);
+
+        return PriceAlertEnqueueStatus.Enqueued;
+    }
+
     /// <summary>
     /// Khoá idempotency tin kết quả khiếu nại. resolutionVersion = số lần đã mở lại (ReopenCount) tại thời điểm kết thúc:
     /// kết thúc lần đầu = 0, mở lại rồi kết thúc lại = 1 (tin mới).
@@ -393,11 +476,18 @@ public class NotificationOutboxEnqueuer : ITransientDependency
         var channels = setting.GetChannels().ToList();
         // Kênh đã đi qua (kể cả kênh vừa lỗi) thì bỏ; PrintOnly luôn là điểm cuối nếu có trong danh sách.
         var isDebtLink = failed.SubjectType == NotificationOutbox.SubjectDebtLink;
+        var isPriceAlert = failed.SubjectType == NotificationOutbox.SubjectPriceAlert;
+        // Tin báo giá chỉ cần consent PriceAlert theo kênh; các loại khác dùng TicketNotification.
+        var channelPurpose = isPriceAlert ? ConsentPurpose.PriceAlert : ConsentPurpose.TicketNotification;
         var index = channels.IndexOf(failed.Channel);
         var remaining = index >= 0 ? channels.Skip(index + 1) : channels.Where(c => c > failed.Channel);
 
         foreach (var channel in remaining)
         {
+            // Báo giá không in giấy: giá đã cũ khi in.
+            if (isPriceAlert && channel == NotificationChannel.PrintOnly)
+                continue;
+
             if (channel != NotificationChannel.PrintOnly)
             {
                 var sender = _senderResolver.Resolve(channel);
@@ -405,7 +495,7 @@ public class NotificationOutboxEnqueuer : ITransientDependency
                     continue;
 
                 var consentChannel = ToConsentChannel(channel)!.Value;
-                if (!await _consentChecker.HasConsentAsync(failed.FarmerId, ConsentPurpose.TicketNotification, consentChannel))
+                if (!await _consentChecker.HasConsentAsync(failed.FarmerId, channelPurpose, consentChannel))
                     continue;
 
                 if (channel == NotificationChannel.ZaloZns && !setting.IsZnsConfiguredFor(failed.TemplateCode))
@@ -419,7 +509,7 @@ public class NotificationOutboxEnqueuer : ITransientDependency
             // Tin kết quả khiếu nại: lấy khoá gốc (có resolutionVersion) làm tiền tố để lần kết thúc sau không đụng khoá fallback cũ.
             var key = isDebtLink
                 ? $"{BuildDebtLinkIdempotencyKey(failed.SubjectId)}:{channel}"
-                : failed.SubjectType == NotificationOutbox.SubjectDisputeResult
+                : (isPriceAlert || failed.SubjectType == NotificationOutbox.SubjectDisputeResult)
                     ? $"{failed.IdempotencyKey}:{channel}"
                     : BuildIdempotencyKey(failed.TenantId, failed.SubjectId, channel);
             if (await ExistsAsync(key))

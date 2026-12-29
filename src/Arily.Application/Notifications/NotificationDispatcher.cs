@@ -124,8 +124,11 @@ public class NotificationDispatcher : ITransientDependency
 
         // Kiểm tra lại consent ngay trước khi gửi (rút consent khi đang chờ).
         var consentChannel = NotificationOutboxEnqueuer.ToConsentChannel(outbox.Channel);
+        // Tin báo giá kiểm consent PriceAlert theo kênh (không dùng TicketNotification).
+        var isPriceAlert = outbox.SubjectType == NotificationOutbox.SubjectPriceAlert;
+        var channelPurpose = isPriceAlert ? ConsentPurpose.PriceAlert : ConsentPurpose.TicketNotification;
         var channelConsentLost = consentChannel != null
-            && !await _consentChecker.HasConsentAsync(outbox.FarmerId, ConsentPurpose.TicketNotification, consentChannel.Value);
+            && !await _consentChecker.HasConsentAsync(outbox.FarmerId, channelPurpose, consentChannel.Value);
         // Link công nợ cần thêm consent DebtView (kể cả khi đi kênh PrintOnly).
         var debtViewLost = outbox.SubjectType == NotificationOutbox.SubjectDebtLink
             && !await _consentChecker.HasConsentAsync(outbox.FarmerId, ConsentPurpose.DebtView, ConsentChannel.WebLink);

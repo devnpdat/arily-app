@@ -39,6 +39,8 @@ public class TenantNotificationSettingDto
     public string? ZnsTemplateIdTicket { get; set; }
     public string? ZnsTemplateIdDebtLink { get; set; }
     public string? ZnsTemplateIdDisputeResult { get; set; }
+    public string? ZnsTemplateIdPriceAlert { get; set; }
+    public bool PriceAlertEnabled { get; set; }
 
     /// <summary>Token ghi một chiều: API chỉ báo đã có hay chưa.</summary>
     public bool HasZnsAccessToken { get; set; }
@@ -63,6 +65,10 @@ public class UpdateTenantNotificationSettingInput
 
     [StringLength(100)]
     public string? ZnsTemplateIdDisputeResult { get; set; }
+    public string? ZnsTemplateIdPriceAlert { get; set; }
+
+    /// <summary>Mặc định tắt: thương lái phải chủ động bật báo giá cho nông dân.</summary>
+    public bool PriceAlertEnabled { get; set; }
 
     /// <summary>null hoặc rỗng = giữ token cũ.</summary>
     [StringLength(2000)]

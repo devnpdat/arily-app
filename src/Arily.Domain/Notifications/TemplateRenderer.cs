@@ -33,6 +33,14 @@ public record DisputeResultMessageModel(
     string? Reason,
     string TraderDisplayName);
 
+/// <summary>Dữ liệu template báo giá (P1-05b). Grade có thể rỗng. Không chứa PII.</summary>
+public record PriceAlertMessageModel(
+    string TraderDisplayName,
+    string ProductName,
+    string Grade,
+    decimal PricePerKg,
+    DateOnly EffectiveDate);
+
 /// <summary>Định dạng nội dung thông báo (P1-01 §4.4): tiền 1.250.000đ, kg 1.234,5 kg, giờ HH:mm dd/MM/yyyy giờ Việt Nam.</summary>
 public static class TemplateRenderer
 {
@@ -94,6 +102,52 @@ public static class TemplateRenderer
         ["link"] = m.Url,
         ["expire_date"] = FormatDate(m.ExpiresAt)
     };
+
+    /// <summary>Giá kiểu vi-VN: "45.500 đ/kg".</summary>
+    public static string FormatPricePerKg(decimal price) => FormatNumber(VndMoney.Round(price), "#,##0") + " đ/kg";
+
+    public static string FormatDate(DateOnly date) => date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>Tham số ZNS báo giá. Tên khoá phải khớp mẫu đăng ký với Zalo (cần kiểm chứng). Hạng rỗng thì bỏ khoá "grade".</summary>
+    public static Dictionary<string, string> BuildPriceAlertZnsParams(PriceAlertMessageModel m)
+    {
+        var p = new Dictionary<string, string>
+        {
+            ["trader_name"] = m.TraderDisplayName,
+            ["product_name"] = m.ProductName,
+            ["price"] = FormatPricePerKg(m.PricePerKg),
+            ["effective_date"] = FormatDate(m.EffectiveDate)
+        };
+        if (!string.IsNullOrWhiteSpace(m.Grade))
+            p["grade"] = m.Grade;
+        return p;
+    }
+
+    /// <summary>SMS không dấu, tối đa 160 ký tự, giá dạng "45.500 d/kg". Cắt tên hàng rồi tên thương lái nếu dài.</summary>
+    public static string RenderPriceAlertSms(PriceAlertMessageModel m)
+    {
+        var trader = RemoveDiacritics(m.TraderDisplayName).Trim();
+        var product = RemoveDiacritics(m.ProductName).Trim();
+        var grade = RemoveDiacritics(m.Grade).Trim();
+        var price = FormatNumber(VndMoney.Round(m.PricePerKg), "#,##0") + " d/kg";
+        var date = m.EffectiveDate.ToString("dd/MM", CultureInfo.InvariantCulture);
+
+        string Build() =>
+            $"{trader}: gia {product}{(grade.Length == 0 ? "" : " " + grade)} ngay {date} la {price}";
+
+        var text = Build();
+        if (text.Length > SmsMaxLength)
+        {
+            product = Shrink(product, text.Length - SmsMaxLength);
+            text = Build();
+        }
+        if (text.Length > SmsMaxLength)
+        {
+            trader = Shrink(trader, text.Length - SmsMaxLength);
+            text = Build();
+        }
+        return text.Length > SmsMaxLength ? text[..SmsMaxLength] : text;
+    }
 
     /// <summary>Nội dung có dấu (ZNS xem trước, bản in).</summary>
     public static string RenderDebtLinkText(DebtLinkMessageModel m)
