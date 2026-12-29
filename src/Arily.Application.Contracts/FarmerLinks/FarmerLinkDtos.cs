@@ -53,6 +53,9 @@ public class PortalLedgerRow
     public FarmerDebtLedgerType Kind { get; set; }
     public string KindLabel { get; set; } = null!;
     public string? Ref { get; set; }
+
+    /// <summary>Có khi dòng sổ là của phiếu cân (ReferenceNo "WT-{id:N}"): dùng để link sang trang chi tiết phiếu.</summary>
+    public Guid? TicketId { get; set; }
     public decimal AmountVnd { get; set; }
     public decimal BalanceAfterVnd { get; set; }
 }
@@ -94,4 +97,106 @@ public class FarmerPortalResult
 
     /// <summary>Chỉ có khi Status = Ok.</summary>
     public FarmerPortalViewModel? Model { get; set; }
+}
+
+/// <summary>Kết quả nghiệp vụ của các thao tác POST trên trang nông dân (khi link hợp lệ).</summary>
+public enum FarmerPortalOutcome
+{
+    Ok = 0,
+    NotFound = 1,
+    TooManyDisputes = 2,
+    ReopenNotAllowed = 3,
+    InvalidInput = 4
+}
+
+/// <summary>
+/// Status ≠ Ok: link bị từ chối, hoặc đối tượng không thuộc nông dân (Status = NotFound, cùng trang với token sai).
+/// </summary>
+public class FarmerPortalActionResult
+{
+    public FarmerLinkAccessResult Status { get; set; }
+    public FarmerPortalOutcome Outcome { get; set; }
+
+    /// <summary>Mã KN-… của khiếu nại vừa tạo / đã có / vừa phản hồi.</summary>
+    public string? DisputeNo { get; set; }
+
+    /// <summary>true khi không tạo mới vì đã có khiếu nại cùng đối tượng đang xử lý hoặc gửi lặp cùng ClientRequestId.</summary>
+    public bool AlreadyExisted { get; set; }
+}
+
+public class CreateFarmerDisputeInput
+{
+    public Guid TicketId { get; set; }
+    public DisputeReasonQuick QuickReason { get; set; }
+
+    /// <summary>Ghi chú tự do, tối đa 500 ký tự (service tự làm sạch và cắt).</summary>
+    public string? Note { get; set; }
+
+    public Guid ClientRequestId { get; set; }
+}
+
+public class PortalDeductionLine
+{
+    public string Label { get; set; } = null!;
+    public string Explanation { get; set; } = null!;
+}
+
+public class FarmerTicketModel
+{
+    public Guid TicketId { get; set; }
+    public string TicketNo { get; set; } = null!;
+    public DateTime Date { get; set; }
+    public string ProductName { get; set; } = null!;
+    public decimal GrossWeightKg { get; set; }
+    public decimal TareWeightKg { get; set; }
+    public decimal NetWeightKg { get; set; }
+    public decimal PayableWeightKg { get; set; }
+    public decimal UnitPriceVnd { get; set; }
+    public decimal TotalAmountVnd { get; set; }
+    public List<PortalDeductionLine> Deductions { get; set; } = new();
+    public bool Acknowledged { get; set; }
+
+    /// <summary>Đã có khiếu nại đang xử lý cho phiếu này (nếu có thì không hiện form tạo mới).</summary>
+    public string? ActiveDisputeNo { get; set; }
+
+    /// <summary>Sinh khi render, đặt trong input hidden của form khiếu nại.</summary>
+    public Guid NewClientRequestId { get; set; }
+}
+
+public class FarmerTicketResult
+{
+    public FarmerLinkAccessResult Status { get; set; }
+    public FarmerTicketModel? Ticket { get; set; }
+}
+
+/// <summary>Sự kiện công khai của khiếu nại: không có ghi chú nội bộ, không có tên/ID nhân viên.</summary>
+public class PortalDisputeEvent
+{
+    public DateTime At { get; set; }
+    public string Label { get; set; } = null!;
+}
+
+public class FarmerDisputeModel
+{
+    public string DisputeNo { get; set; } = null!;
+    public Guid SubjectId { get; set; }
+    public DisputeStatus Status { get; set; }
+    public string StatusLabel { get; set; } = null!;
+    public DateTime OpenedAt { get; set; }
+    public DateTime DueAt { get; set; }
+    public bool IsResolved { get; set; }
+    public string? OutcomeLabel { get; set; }
+    public string? Explanation { get; set; }
+    public DisputeFarmerFeedback? Feedback { get; set; }
+
+    /// <summary>Đã Resolved và nông dân chưa phản hồi → hiện 2 nút "Đã rõ" / "Chưa đồng ý".</summary>
+    public bool CanGiveFeedback { get; set; }
+
+    public List<PortalDisputeEvent> Events { get; set; } = new();
+}
+
+public class FarmerDisputeResult
+{
+    public FarmerLinkAccessResult Status { get; set; }
+    public FarmerDisputeModel? Dispute { get; set; }
 }

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
+using Arily.Enums;
 
 namespace Arily.FarmerLinks;
 
@@ -44,6 +45,9 @@ public static class FarmerPortalHtmlRenderer
                 sb.Append("<tr><td>").Append(Enc(FormatDate(r.Date))).Append("<br>").Append(Enc(r.KindLabel));
                 if (!string.IsNullOrWhiteSpace(r.Ref))
                     sb.Append(" <span class=\"m\">").Append(Enc(r.Ref)).Append("</span>");
+                if (r.TicketId != null)
+                    sb.Append("<br><a href=\"").Append(Base(token)).Append("/tickets/").Append(r.TicketId.Value.ToString())
+                      .Append("\">Xem phiếu cân</a>");
                 sb.Append("</td><td class=\"r\">").Append(Enc(FormatSigned(r.AmountVnd)))
                   .Append("<br><span class=\"m\">Dư: ")
                   .Append(Enc(BalanceText(FarmerPortalViewModel.DirectionOf(r.BalanceAfterVnd), r.BalanceAfterVnd, long_: false)))
@@ -59,6 +63,131 @@ public static class FarmerPortalHtmlRenderer
         }
 
         sb.Append("</body></html>");
+        return sb.ToString();
+    }
+
+    private static string Base(string token) => "/f/" + UrlEncoder.Default.Encode(token);
+
+    private static string Kg(decimal v) => v.ToString("0.##", CultureInfo.GetCultureInfo("vi-VN")) + " kg";
+
+    private const string ExtraCss =
+        "<style>button{display:block;width:100%;font-size:22px;padding:14px;margin:12px 0}" +
+        "select,textarea{width:100%;font-size:20px;margin:6px 0;box-sizing:border-box}</style>";
+
+    public static string RenderTicket(FarmerTicketModel t, string token)
+    {
+        var sb = new StringBuilder(8 * 1024);
+        Head(sb, "Phiếu cân");
+        sb.Append(ExtraCss);
+        sb.Append("<h1>Phiếu cân ").Append(Enc(t.TicketNo)).Append("</h1>");
+        sb.Append("<div class=\"m\">Ngày ").Append(Enc(FormatDate(t.Date))).Append(" · ").Append(Enc(t.ProductName)).Append("</div>");
+        sb.Append("<table>");
+        Row(sb, "Cân tổng", Kg(t.GrossWeightKg));
+        Row(sb, "Trừ bì", Kg(t.TareWeightKg));
+        Row(sb, "Cân tịnh", Kg(t.NetWeightKg));
+        Row(sb, "Khối lượng tính tiền", Kg(t.PayableWeightKg));
+        Row(sb, "Đơn giá", FormatMoney(t.UnitPriceVnd) + "/kg");
+        sb.Append("</table>");
+        sb.Append("<div class=\"b\">Thành tiền: ").Append(Enc(FormatMoney(t.TotalAmountVnd))).Append("</div>");
+
+        if (t.Deductions.Count > 0)
+        {
+            sb.Append("<h2>Các khoản trừ</h2>");
+            foreach (var d in t.Deductions)
+                sb.Append("<p><b>").Append(Enc(d.Label)).Append("</b><br>").Append(Enc(d.Explanation)).Append("</p>");
+        }
+
+        var b = Base(token);
+        if (t.ActiveDisputeNo != null)
+        {
+            sb.Append("<p>Bác đã gửi khiếu nại cho phiếu này.</p><a href=\"").Append(b).Append("/disputes/")
+              .Append(UrlEncoder.Default.Encode(t.ActiveDisputeNo)).Append("\">Xem khiếu nại ").Append(Enc(t.ActiveDisputeNo)).Append("</a>");
+        }
+        else
+        {
+            if (t.Acknowledged)
+            {
+                sb.Append("<p>Bác đã xem phiếu này.</p>");
+            }
+            else
+            {
+                sb.Append("<form method=\"post\" action=\"").Append(b).Append("/tickets/").Append(t.TicketId.ToString())
+                  .Append("/ack\"><button type=\"submit\">Tôi đã xem phiếu</button></form>");
+            }
+
+            sb.Append("<h2>Tôi thấy sai</h2><form method=\"post\" action=\"").Append(b).Append("/disputes\">")
+              .Append("<input type=\"hidden\" name=\"TicketId\" value=\"").Append(t.TicketId.ToString()).Append("\">")
+              .Append("<input type=\"hidden\" name=\"ClientRequestId\" value=\"").Append(t.NewClientRequestId.ToString()).Append("\">")
+              .Append("<label>Sai ở đâu?<select name=\"QuickReason\">")
+              .Append("<option value=\"1\">Cân sai</option><option value=\"2\">Giá sai</option>")
+              .Append("<option value=\"3\">Trừ sai</option><option value=\"4\">Thiếu tiền</option>")
+              .Append("<option value=\"9\">Khác</option></select></label>")
+              .Append("<label>Ghi chú (không bắt buộc)<textarea name=\"Note\" rows=\"4\" maxlength=\"500\"></textarea></label>")
+              .Append("<button type=\"submit\">Gửi khiếu nại</button></form>");
+        }
+
+        sb.Append("<a href=\"").Append(b).Append("\">Về sổ nợ</a></body></html>");
+        return sb.ToString();
+    }
+
+    private static void Row(StringBuilder sb, string label, string value)
+        => sb.Append("<tr><td>").Append(Enc(label)).Append("</td><td class=\"r\">").Append(Enc(value)).Append("</td></tr>");
+
+    public static string RenderAckThanks(string token)
+        => RenderNotice("Cảm ơn bác đã xem phiếu", token);
+
+    public static string RenderNotice(string message, string token)
+    {
+        var sb = new StringBuilder(1024);
+        Head(sb, "Sổ công nợ");
+        sb.Append("<p>").Append(Enc(message)).Append("</p><a href=\"").Append(Base(token)).Append("\">Về sổ nợ</a></body></html>");
+        return sb.ToString();
+    }
+
+    public static string RenderDispute(FarmerDisputeModel d, string token, bool reopenNotAllowed = false)
+    {
+        var sb = new StringBuilder(8 * 1024);
+        Head(sb, "Khiếu nại");
+        sb.Append(ExtraCss);
+        sb.Append("<h1>Khiếu nại ").Append(Enc(d.DisputeNo)).Append("</h1>");
+        sb.Append("<div class=\"b\">").Append(Enc(d.StatusLabel)).Append("</div>");
+        sb.Append("<div class=\"m\">Gửi ngày ").Append(Enc(FormatDate(d.OpenedAt))).Append("</div>");
+        if (!d.IsResolved && d.Status != DisputeStatus.Withdrawn)
+            sb.Append("<div class=\"m\">Thương lái sẽ trả lời trước ngày ").Append(Enc(FormatDate(d.DueAt))).Append("</div>");
+
+        if (d.IsResolved)
+        {
+            sb.Append("<h2>Kết quả</h2><p>").Append(Enc(d.OutcomeLabel ?? string.Empty)).Append("</p>");
+            if (!string.IsNullOrWhiteSpace(d.Explanation))
+                sb.Append("<p>").Append(Enc(d.Explanation!)).Append("</p>");
+        }
+
+        if (reopenNotAllowed)
+            sb.Append("<p>Thương lái sẽ liên hệ lại với bác.</p>");
+
+        if (d.CanGiveFeedback)
+        {
+            var action = Base(token) + "/disputes/" + UrlEncoder.Default.Encode(d.DisputeNo) + "/feedback";
+            sb.Append("<form method=\"post\" action=\"").Append(action)
+              .Append("\"><input type=\"hidden\" name=\"Agree\" value=\"true\"><button type=\"submit\">Đã rõ</button></form>")
+              .Append("<form method=\"post\" action=\"").Append(action)
+              .Append("\"><input type=\"hidden\" name=\"Agree\" value=\"false\"><button type=\"submit\">Chưa đồng ý</button></form>");
+        }
+        else if (d.Feedback != null)
+        {
+            sb.Append("<p>Bác đã gửi phản hồi.</p>");
+        }
+
+        if (d.Events.Count > 0)
+        {
+            sb.Append("<h2>Diễn biến</h2><table>");
+            foreach (var e in d.Events)
+                sb.Append("<tr><td>").Append(Enc(FormatDate(e.At))).Append("</td><td>").Append(Enc(e.Label)).Append("</td></tr>");
+            sb.Append("</table>");
+        }
+
+        sb.Append("<a href=\"").Append(Base(token)).Append("/tickets/").Append(d.SubjectId.ToString())
+          .Append("\">Xem phiếu cân</a><a href=\"").Append(Base(token)).Append("\">Về sổ nợ</a></body></html>");
         return sb.ToString();
     }
 

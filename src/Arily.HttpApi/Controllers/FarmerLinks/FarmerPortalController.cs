@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Arily.Enums;
 using Arily.FarmerLinks;
@@ -32,6 +33,103 @@ public class FarmerPortalController : ArilyController
     [HttpGet("/f/{token}/more")]
     public Task<IActionResult> MoreAsync(string token, [FromQuery] string? cursor) => RenderAsync(token, cursor);
 
+    [HttpGet("/f/{token}/tickets/{ticketId:guid}")]
+    public async Task<IActionResult> TicketAsync(string token, Guid ticketId)
+    {
+        SetSecurityHeaders();
+        var result = await _appService.GetTicketAsync(token, ticketId, Ip(), UserAgent());
+        return result.Status == FarmerLinkAccessResult.Ok
+            ? Html(200, FarmerPortalHtmlRenderer.RenderTicket(result.Ticket!, token))
+            : Refused(result.Status);
+    }
+
+    // POST ẩn danh: không có cookie/phiên để CSRF lợi dụng, secret trong URL đóng vai trò chống CSRF
+    // (kẻ tấn công không biết URL thì không gửi được form). Vì vậy bỏ antiforgery token.
+    [HttpPost("/f/{token}/tickets/{ticketId:guid}/ack")]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> AckAsync(string token, Guid ticketId)
+    {
+        SetSecurityHeaders();
+        var result = await _appService.AcknowledgeTicketAsync(token, ticketId, Ip(), UserAgent());
+        if (result.Status != FarmerLinkAccessResult.Ok)
+            return Refused(result.Status);
+        return Html(200, FarmerPortalHtmlRenderer.RenderAckThanks(token));
+    }
+
+    // Secret trong URL đóng vai trò chống CSRF (xem ghi chú ở AckAsync).
+    [HttpPost("/f/{token}/disputes")]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> CreateDisputeAsync(string token, [FromForm] CreateFarmerDisputeInput input)
+    {
+        SetSecurityHeaders();
+        var result = await _appService.CreateDisputeAsync(token, input, Ip(), UserAgent());
+        if (result.Status != FarmerLinkAccessResult.Ok)
+            return Refused(result.Status);
+
+        switch (result.Outcome)
+        {
+            case FarmerPortalOutcome.Ok:
+                return SeeOther($"/f/{Uri.EscapeDataString(token)}/disputes/{Uri.EscapeDataString(result.DisputeNo!)}");
+            case FarmerPortalOutcome.TooManyDisputes:
+                return Html(429, FarmerPortalHtmlRenderer.RenderNotice(
+                    "Hôm nay bác đã gửi nhiều khiếu nại rồi. Bác hãy gọi thương lái hoặc thử lại vào ngày mai.", token));
+            default:
+                return Html(400, FarmerPortalHtmlRenderer.RenderNotice(
+                    "Chưa gửi được khiếu nại. Bác quay lại phiếu và thử lại.", token));
+        }
+    }
+
+    [HttpGet("/f/{token}/disputes/{no}")]
+    public async Task<IActionResult> DisputeAsync(string token, string no, [FromQuery] string? lienhe)
+    {
+        SetSecurityHeaders();
+        var result = await _appService.GetDisputeAsync(token, no, Ip(), UserAgent());
+        return result.Status == FarmerLinkAccessResult.Ok
+            ? Html(200, FarmerPortalHtmlRenderer.RenderDispute(result.Dispute!, token, lienhe == "1"))
+            : Refused(result.Status);
+    }
+
+    // Secret trong URL đóng vai trò chống CSRF (xem ghi chú ở AckAsync).
+    [HttpPost("/f/{token}/disputes/{no}/feedback")]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> FeedbackAsync(string token, string no, [FromForm] bool agree)
+    {
+        SetSecurityHeaders();
+        var result = await _appService.SubmitFeedbackAsync(token, no, agree, Ip(), UserAgent());
+        if (result.Status != FarmerLinkAccessResult.Ok)
+            return Refused(result.Status);
+
+        var url = $"/f/{Uri.EscapeDataString(token)}/disputes/{Uri.EscapeDataString(no)}";
+        if (result.Outcome == FarmerPortalOutcome.ReopenNotAllowed)
+            url += "?lienhe=1";
+        return SeeOther(url);
+    }
+
+    private string? Ip() => HttpContext.Connection.RemoteIpAddress?.ToString();
+
+    private string UserAgent() => Request.Headers.UserAgent.ToString();
+
+    private IActionResult SeeOther(string url)
+    {
+        Response.StatusCode = 303;
+        Response.Headers["Location"] = url;
+        return new EmptyResult();
+    }
+
+    private IActionResult Refused(FarmerLinkAccessResult status)
+    {
+        switch (status)
+        {
+            case FarmerLinkAccessResult.Expired:
+            case FarmerLinkAccessResult.Revoked:
+                return Html(410, FarmerPortalHtmlRenderer.RenderMessage("Link đã hết hạn, hãy hỏi thương lái."));
+            case FarmerLinkAccessResult.NoConsent:
+                return Html(403, FarmerPortalHtmlRenderer.RenderMessage("Hiện không xem được sổ nợ này. Hãy hỏi thương lái."));
+            default:
+                return Html(404, FarmerPortalHtmlRenderer.RenderMessage("Link không đúng hoặc không còn dùng được."));
+        }
+    }
+
     private async Task<IActionResult> RenderAsync(string token, string? cursor)
     {
         SetSecurityHeaders();
@@ -60,7 +158,7 @@ public class FarmerPortalController : ArilyController
         h["Cache-Control"] = "no-store";
         h["Referrer-Policy"] = "no-referrer";
         h["X-Robots-Tag"] = "noindex";
-        h["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'";
+        h["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'";
     }
 
     private static ContentResult Html(int status, string html) => new()

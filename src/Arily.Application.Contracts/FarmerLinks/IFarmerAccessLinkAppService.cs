@@ -21,4 +21,18 @@ public interface IFarmerPortalAppService : IApplicationService
     /// <param name="cursor">Con trỏ trang kế, null = trang đầu.</param>
     /// <param name="ip">IP người xem, chỉ dùng để băm.</param>
     Task<FarmerPortalResult> ViewAsync(string? token, string? cursor, string? ip, string? userAgent);
+
+    /// <summary>Chi tiết phiếu cân. Phiếu không thuộc nông dân của token (hoặc khác tenant) → Status = NotFound.</summary>
+    Task<FarmerTicketResult> GetTicketAsync(string? token, Guid ticketId, string? ip, string? userAgent);
+
+    /// <summary>"Tôi đã xem phiếu". Idempotent: bấm lại vẫn chỉ có 1 bản ghi.</summary>
+    Task<FarmerPortalActionResult> AcknowledgeTicketAsync(string? token, Guid ticketId, string? ip, string? userAgent);
+
+    /// <summary>Tạo khiếu nại. Idempotent theo ClientRequestId; trùng đối tượng đang mở thì trả bản cũ; tối đa 5/ngày (giờ VN).</summary>
+    Task<FarmerPortalActionResult> CreateDisputeAsync(string? token, CreateFarmerDisputeInput input, string? ip, string? userAgent);
+
+    Task<FarmerDisputeResult> GetDisputeAsync(string? token, string? disputeNo, string? ip, string? userAgent);
+
+    /// <summary>Phản hồi sau khi có kết quả. agree = false → mở lại nếu còn trong hạn.</summary>
+    Task<FarmerPortalActionResult> SubmitFeedbackAsync(string? token, string? disputeNo, bool agree, string? ip, string? userAgent);
 }

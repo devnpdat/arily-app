@@ -2,13 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Arily.Catalog;
+using Arily.Collection;
 using Arily.Consents;
 using Arily.Crm;
+using Arily.Disputes;
 using Arily.Enums;
 using Arily.Finance;
 using Arily.Privacy;
 using Volo.Abp;
 using Volo.Abp.Data;
+using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Uow;
 
@@ -30,6 +34,14 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
     private readonly IRepository<FarmerDebtLedger, Guid> _ledgerRepository;
     private readonly IConsentChecker _consentChecker;
     private readonly IpHasher _ipHasher;
+    private readonly DisputeManager _disputeManager;
+    private readonly IRepository<Dispute, Guid> _disputeRepository;
+    private readonly IRepository<DisputeEvent, Guid> _eventRepository;
+    private readonly IRepository<TicketAcknowledgement, Guid> _ackRepository;
+    private readonly IRepository<WeighingTicket, Guid> _ticketRepository;
+    private readonly IRepository<PurchaseOrder, Guid> _orderRepository;
+    private readonly IRepository<WeighingDeductionLine, Guid> _lineRepository;
+    private readonly IRepository<Product, Guid> _productRepository;
 
     public FarmerPortalAppService(
         FarmerAccessLinkManager linkManager,
@@ -38,8 +50,24 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         IRepository<Farmer, Guid> farmerRepository,
         IRepository<FarmerDebtLedger, Guid> ledgerRepository,
         IConsentChecker consentChecker,
-        IpHasher ipHasher)
+        IpHasher ipHasher,
+        DisputeManager disputeManager,
+        IRepository<Dispute, Guid> disputeRepository,
+        IRepository<DisputeEvent, Guid> eventRepository,
+        IRepository<TicketAcknowledgement, Guid> ackRepository,
+        IRepository<WeighingTicket, Guid> ticketRepository,
+        IRepository<PurchaseOrder, Guid> orderRepository,
+        IRepository<WeighingDeductionLine, Guid> lineRepository,
+        IRepository<Product, Guid> productRepository)
     {
+        _disputeManager = disputeManager;
+        _disputeRepository = disputeRepository;
+        _eventRepository = eventRepository;
+        _ackRepository = ackRepository;
+        _ticketRepository = ticketRepository;
+        _orderRepository = orderRepository;
+        _lineRepository = lineRepository;
+        _productRepository = productRepository;
         _linkManager = linkManager;
         _linkRepository = linkRepository;
         _logRepository = logRepository;
@@ -49,7 +77,20 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         _ipHasher = ipHasher;
     }
 
-    public async Task<FarmerPortalResult> ViewAsync(string? token, string? cursor, string? ip, string? userAgent)
+    public const int MaxDisputesPerDay = 5;
+
+    /// <summary>Link đã qua kiểm tra: còn hạn, chưa thu hồi, nông dân Active, còn consent. Đang chạy trong tenant của link.</summary>
+    private sealed record LinkContext(FarmerAccessLink Link, Farmer Farmer, DateTime Now);
+
+    /// <summary>
+    /// Bước xác thực link dùng chung cho mọi endpoint: tìm link → thu hồi/hết hạn → nông dân Active → consent.
+    /// Hợp lệ thì chạy <paramref name="onOk"/> trong CurrentTenant.Change(link.TenantId) rồi ghi FarmerLinkAccessLog (Ok);
+    /// từ chối thì ghi log lý do và trả <paramref name="onDeny"/>. Không log token.
+    /// </summary>
+    private async Task<T> WithValidLinkAsync<T>(
+        string? token, string? ip, string? userAgent,
+        Func<LinkContext, Task<T>> onOk,
+        Func<FarmerLinkAccessResult, T> onDeny)
     {
         var ipHash = _ipHasher.Hash(ip);
 
@@ -58,35 +99,420 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         if (link == null)
         {
             await LogAsync(null, null, FarmerLinkAccessResult.NotFound, ipHash, userAgent);
-            return new FarmerPortalResult { Status = FarmerLinkAccessResult.NotFound };
+            return onDeny(FarmerLinkAccessResult.NotFound);
         }
 
         using (CurrentTenant.Change(link.TenantId))
         {
             var now = Clock.Now;
 
+            async Task<T> DenyAsync(FarmerLinkAccessResult result)
+            {
+                await LogAsync(link.TenantId, link.Id, result, ipHash, userAgent);
+                return onDeny(result);
+            }
+
             if (link.IsRevoked)
-                return await DenyAsync(link, FarmerLinkAccessResult.Revoked, ipHash, userAgent);
+                return await DenyAsync(FarmerLinkAccessResult.Revoked);
             if (link.IsExpiredAt(now))
-                return await DenyAsync(link, FarmerLinkAccessResult.Expired, ipHash, userAgent);
+                return await DenyAsync(FarmerLinkAccessResult.Expired);
 
             var farmerQuery = (await _farmerRepository.GetQueryableAsync()).Where(x => x.Id == link.FarmerId);
             var farmer = await AsyncExecuter.FirstOrDefaultAsync(farmerQuery);
             // Nông dân không còn hoạt động hoặc đã bị xoá: coi như link không còn dùng được.
             if (farmer == null || farmer.Status != FarmerStatus.Active)
-                return await DenyAsync(link, FarmerLinkAccessResult.Revoked, ipHash, userAgent);
+                return await DenyAsync(FarmerLinkAccessResult.Revoked);
 
             // Mỗi lần mở đều kiểm lại consent (đã rút thì không xem được dù link còn hạn).
             if (!await _consentChecker.HasConsentAsync(link.FarmerId, ConsentPurpose.DebtView, ConsentChannel.WebLink))
-                return await DenyAsync(link, FarmerLinkAccessResult.NoConsent, ipHash, userAgent);
+                return await DenyAsync(FarmerLinkAccessResult.NoConsent);
 
-            var model = await BuildModelAsync(farmer, cursor, now);
+            var value = await onOk(new LinkContext(link, farmer, now));
 
-            await TryRecordAccessAsync(link.Id, now);
             await LogAsync(link.TenantId, link.Id, FarmerLinkAccessResult.Ok, ipHash, userAgent);
-
-            return new FarmerPortalResult { Status = FarmerLinkAccessResult.Ok, Model = model };
+            return value;
         }
+    }
+
+    public Task<FarmerPortalResult> ViewAsync(string? token, string? cursor, string? ip, string? userAgent)
+        => WithValidLinkAsync(token, ip, userAgent,
+            async ctx =>
+            {
+                var model = await BuildModelAsync(ctx.Farmer, cursor, ctx.Now);
+                await TryRecordAccessAsync(ctx.Link.Id, ctx.Now);
+                return new FarmerPortalResult { Status = FarmerLinkAccessResult.Ok, Model = model };
+            },
+            status => new FarmerPortalResult { Status = status });
+
+    public Task<FarmerTicketResult> GetTicketAsync(string? token, Guid ticketId, string? ip, string? userAgent)
+        => WithValidLinkAsync(token, ip, userAgent,
+            async ctx =>
+            {
+                var found = await FindTicketOfFarmerAsync(ctx.Farmer.Id, ticketId);
+                if (found == null)
+                    return new FarmerTicketResult { Status = FarmerLinkAccessResult.NotFound };
+                return new FarmerTicketResult
+                {
+                    Status = FarmerLinkAccessResult.Ok,
+                    Ticket = await BuildTicketModelAsync(ctx.Farmer.Id, found.Value.Ticket, found.Value.Order)
+                };
+            },
+            status => new FarmerTicketResult { Status = status });
+
+    public Task<FarmerPortalActionResult> AcknowledgeTicketAsync(string? token, Guid ticketId, string? ip, string? userAgent)
+        => WithValidLinkAsync(token, ip, userAgent,
+            async ctx =>
+            {
+                if (await FindTicketOfFarmerAsync(ctx.Farmer.Id, ticketId) == null)
+                    return NotFoundAction();
+
+                var query = (await _ackRepository.GetQueryableAsync())
+                    .Where(x => x.WeighingTicketId == ticketId && x.FarmerId == ctx.Farmer.Id);
+                var existed = await AsyncExecuter.AnyAsync(query);
+                if (!existed)
+                {
+                    await _ackRepository.InsertAsync(
+                        TicketAcknowledgement.Acknowledge(
+                            GuidGenerator.Create(), CurrentTenant.Id, ticketId, ctx.Farmer.Id, ctx.Now, ctx.Link.Id),
+                        autoSave: true);
+                }
+                return new FarmerPortalActionResult
+                {
+                    Status = FarmerLinkAccessResult.Ok,
+                    Outcome = FarmerPortalOutcome.Ok,
+                    AlreadyExisted = existed
+                };
+            },
+            DeniedAction);
+
+    public Task<FarmerPortalActionResult> CreateDisputeAsync(
+        string? token, CreateFarmerDisputeInput input, string? ip, string? userAgent)
+        => WithValidLinkAsync(token, ip, userAgent,
+            async ctx =>
+            {
+                if (input == null || input.ClientRequestId == Guid.Empty || !Enum.IsDefined(input.QuickReason))
+                    return ActionOutcome(FarmerPortalOutcome.InvalidInput);
+
+                if (await FindTicketOfFarmerAsync(ctx.Farmer.Id, input.TicketId) == null)
+                    return NotFoundAction();
+
+                var disputes = await _disputeRepository.GetQueryableAsync();
+
+                // 1) Gửi lặp cùng ClientRequestId: trả bản đã tạo (không tính vào giới hạn ngày).
+                var byRequest = await AsyncExecuter.FirstOrDefaultAsync(
+                    disputes.Where(x => x.ClientRequestId == input.ClientRequestId));
+                if (byRequest != null)
+                {
+                    return byRequest.FarmerId == ctx.Farmer.Id
+                        ? ExistingDispute(byRequest.DisputeNo)
+                        : NotFoundAction();
+                }
+
+                // 2) Đã có khiếu nại đang xử lý cho phiếu này (AC-05): chuyển sang bản đó.
+                var active = await AsyncExecuter.FirstOrDefaultAsync(
+                    disputes.Where(x => x.FarmerId == ctx.Farmer.Id
+                        && x.SubjectType == DisputeSubjectType.WeighingTicket
+                        && x.SubjectId == input.TicketId
+                        && (x.Status == DisputeStatus.Open
+                            || x.Status == DisputeStatus.InReview
+                            || x.Status == DisputeStatus.Reopened)));
+                if (active != null)
+                    return ExistingDispute(active.DisputeNo);
+
+                // 3) Giới hạn 5 khiếu nại mới mỗi nông dân mỗi ngày (ngày theo giờ VN).
+                var (dayStart, dayEnd) = VietnamDayRange(ctx.Now);
+                var todayCount = await AsyncExecuter.CountAsync(
+                    disputes.Where(x => x.FarmerId == ctx.Farmer.Id && x.OpenedAt >= dayStart && x.OpenedAt < dayEnd));
+                if (todayCount >= MaxDisputesPerDay)
+                    return ActionOutcome(FarmerPortalOutcome.TooManyDisputes);
+
+                try
+                {
+                    var dispute = await _disputeManager.CreateAsync(
+                        ctx.Farmer.Id,
+                        DisputeSubjectType.WeighingTicket,
+                        input.TicketId,
+                        input.QuickReason,
+                        SanitizeNote(input.Note),
+                        input.ClientRequestId,
+                        ctx.Link.Id,
+                        DisputeActorType.Farmer,
+                        null);
+                    return new FarmerPortalActionResult
+                    {
+                        Status = FarmerLinkAccessResult.Ok,
+                        Outcome = FarmerPortalOutcome.Ok,
+                        DisputeNo = dispute.DisputeNo
+                    };
+                }
+                catch (EntityNotFoundException)
+                {
+                    return NotFoundAction();
+                }
+            },
+            DeniedAction);
+
+    public Task<FarmerDisputeResult> GetDisputeAsync(string? token, string? disputeNo, string? ip, string? userAgent)
+        => WithValidLinkAsync(token, ip, userAgent,
+            async ctx =>
+            {
+                var dispute = await FindDisputeOfFarmerAsync(ctx.Farmer.Id, disputeNo);
+                if (dispute == null)
+                    return new FarmerDisputeResult { Status = FarmerLinkAccessResult.NotFound };
+                return new FarmerDisputeResult
+                {
+                    Status = FarmerLinkAccessResult.Ok,
+                    Dispute = await BuildDisputeModelAsync(dispute)
+                };
+            },
+            status => new FarmerDisputeResult { Status = status });
+
+    public Task<FarmerPortalActionResult> SubmitFeedbackAsync(
+        string? token, string? disputeNo, bool agree, string? ip, string? userAgent)
+        => WithValidLinkAsync(token, ip, userAgent,
+            async ctx =>
+            {
+                var dispute = await FindDisputeOfFarmerAsync(ctx.Farmer.Id, disputeNo);
+                if (dispute == null)
+                    return NotFoundAction();
+
+                // Đã phản hồi rồi: gửi lại không đổi gì.
+                if (dispute.FarmerFeedback != null)
+                    return ExistingDispute(dispute.DisputeNo);
+                if (dispute.Status != DisputeStatus.Resolved)
+                    return ActionOutcome(FarmerPortalOutcome.InvalidInput, dispute.DisputeNo);
+
+                var outcome = FarmerPortalOutcome.Ok;
+                var reopened = false;
+                if (!agree)
+                {
+                    try
+                    {
+                        // Luật mở lại (≤ 7 ngày, tối đa 1 lần) nằm trong Dispute.Reopen.
+                        await _disputeManager.ReopenAsync(dispute.Id, DisputeActorType.Farmer, null, null);
+                        reopened = true;
+                    }
+                    catch (BusinessException)
+                    {
+                        outcome = FarmerPortalOutcome.ReopenNotAllowed;
+                    }
+                }
+
+                // Mở lại thành công = vòng xử lý mới, để trống phản hồi cho lần Resolved kế tiếp.
+                // Không mở lại được thì ghi phản hồi để không hỏi lại.
+                dispute.FarmerFeedback = reopened ? null : agree ? DisputeFarmerFeedback.Ack : DisputeFarmerFeedback.NotAgree;
+                await _disputeRepository.UpdateAsync(dispute, autoSave: true);
+
+                return new FarmerPortalActionResult
+                {
+                    Status = FarmerLinkAccessResult.Ok,
+                    Outcome = outcome,
+                    DisputeNo = dispute.DisputeNo
+                };
+            },
+            DeniedAction);
+
+    private static FarmerPortalActionResult DeniedAction(FarmerLinkAccessResult status)
+        => new() { Status = status, Outcome = FarmerPortalOutcome.NotFound };
+
+    /// <summary>Đối tượng không thuộc nông dân: cùng kết quả với token sai (Status = NotFound).</summary>
+    private static FarmerPortalActionResult NotFoundAction()
+        => new() { Status = FarmerLinkAccessResult.NotFound, Outcome = FarmerPortalOutcome.NotFound };
+
+    private static FarmerPortalActionResult ActionOutcome(FarmerPortalOutcome outcome, string? disputeNo = null)
+        => new() { Status = FarmerLinkAccessResult.Ok, Outcome = outcome, DisputeNo = disputeNo };
+
+    private static FarmerPortalActionResult ExistingDispute(string disputeNo)
+        => new()
+        {
+            Status = FarmerLinkAccessResult.Ok,
+            Outcome = FarmerPortalOutcome.Ok,
+            DisputeNo = disputeNo,
+            AlreadyExisted = true
+        };
+
+    private async Task<(WeighingTicket Ticket, PurchaseOrder Order)?> FindTicketOfFarmerAsync(Guid farmerId, Guid ticketId)
+    {
+        // Đang trong tenant của link: phiếu khác tenant bị bộ lọc đa tenant loại, phiếu của nông dân khác bị điều kiện FarmerId loại.
+        var tickets = await _ticketRepository.GetQueryableAsync();
+        var orders = await _orderRepository.GetQueryableAsync();
+        var query = from t in tickets
+                    join o in orders on t.PurchaseOrderId equals o.Id
+                    where t.Id == ticketId && o.FarmerId == farmerId
+                    select new { Ticket = t, Order = o };
+        var row = await AsyncExecuter.FirstOrDefaultAsync(query);
+        return row == null ? null : (row.Ticket, row.Order);
+    }
+
+    private async Task<Dispute?> FindDisputeOfFarmerAsync(Guid farmerId, string? disputeNo)
+    {
+        if (string.IsNullOrWhiteSpace(disputeNo) || disputeNo.Length > Dispute.DisputeNoMaxLength)
+            return null;
+        var query = (await _disputeRepository.GetQueryableAsync())
+            .Where(x => x.FarmerId == farmerId && x.DisputeNo == disputeNo);
+        return await AsyncExecuter.FirstOrDefaultAsync(query);
+    }
+
+    private async Task<FarmerTicketModel> BuildTicketModelAsync(Guid farmerId, WeighingTicket ticket, PurchaseOrder order)
+    {
+        var productQuery = (await _productRepository.GetQueryableAsync()).Where(x => x.Id == order.ProductId).Select(x => x.Name);
+        var productName = await AsyncExecuter.FirstOrDefaultAsync(productQuery) ?? "Sản phẩm";
+
+        var lineQuery = (await _lineRepository.GetQueryableAsync())
+            .Where(x => x.WeighingTicketId == ticket.Id)
+            .OrderBy(x => x.CreationTime);
+        var lines = await AsyncExecuter.ToListAsync(lineQuery);
+
+        var deductions = new List<PortalDeductionLine>();
+        if (ticket.TareWeightKg > 0)
+            deductions.Add(FarmerPortalExplainer.Explain(DeductionType.Tare, ticket.TareWeightKg, null, null));
+        foreach (var l in lines.Where(x => x.Type != DeductionType.Tare))
+            deductions.Add(FarmerPortalExplainer.Explain(l.Type, l.QuantityKg, l.Percent, l.Note));
+        // Phiếu cũ chưa có dòng trừ nhưng đã có khối lượng trừ trên phiếu.
+        if (!lines.Any(x => x.Type == DeductionType.Impurity) && ticket.ImpurityKg > 0)
+            deductions.Add(FarmerPortalExplainer.Explain(DeductionType.Impurity, ticket.ImpurityKg, ticket.ImpurityPercent, null));
+        if (!lines.Any(x => x.Type == DeductionType.Moisture) && ticket.MoistureKg > 0)
+            deductions.Add(FarmerPortalExplainer.Explain(DeductionType.Moisture, ticket.MoistureKg, ticket.MoisturePercent, null));
+
+        var acked = await AsyncExecuter.AnyAsync(
+            (await _ackRepository.GetQueryableAsync()).Where(x => x.WeighingTicketId == ticket.Id && x.FarmerId == farmerId));
+        var activeNo = await AsyncExecuter.FirstOrDefaultAsync(
+            (await _disputeRepository.GetQueryableAsync())
+                .Where(x => x.FarmerId == farmerId
+                    && x.SubjectType == DisputeSubjectType.WeighingTicket
+                    && x.SubjectId == ticket.Id
+                    && (x.Status == DisputeStatus.Open
+                        || x.Status == DisputeStatus.InReview
+                        || x.Status == DisputeStatus.Reopened))
+                .Select(x => x.DisputeNo));
+
+        return new FarmerTicketModel
+        {
+            TicketId = ticket.Id,
+            TicketNo = ticket.TicketNo,
+            Date = ticket.WeighedAt,
+            ProductName = productName,
+            GrossWeightKg = ticket.GrossWeightKg,
+            TareWeightKg = ticket.TareWeightKg,
+            NetWeightKg = ticket.NetWeightKg,
+            PayableWeightKg = ticket.PayableWeightKg,
+            UnitPriceVnd = VndMoney.Round(order.UnitPrice),
+            // Cùng công thức với bút toán sổ nợ của phiếu cân (WeighingTicketAppService).
+            TotalAmountVnd = VndMoney.Round(ticket.PayableWeightKg * order.UnitPrice),
+            Deductions = deductions,
+            Acknowledged = acked,
+            ActiveDisputeNo = activeNo,
+            NewClientRequestId = GuidGenerator.Create()
+        };
+    }
+
+    private async Task<FarmerDisputeModel> BuildDisputeModelAsync(Dispute dispute)
+    {
+        // Chỉ sự kiện công khai. Không lấy Note nội bộ, không lấy ActorUserId.
+        var eventQuery = (await _eventRepository.GetQueryableAsync())
+            .Where(x => x.DisputeId == dispute.Id)
+            .OrderBy(x => x.CreationTime);
+        var events = await AsyncExecuter.ToListAsync(eventQuery);
+
+        var publicEvents = new List<PortalDisputeEvent>();
+        foreach (var e in events)
+        {
+            var label = e.EventType switch
+            {
+                DisputeEventType.Created => "Đã nhận khiếu nại của bác",
+                DisputeEventType.Assigned when e.FromStatus != e.ToStatus => "Thương lái đang xem xét",
+                DisputeEventType.StatusChanged when e.ToStatus == DisputeStatus.Withdrawn => "Khiếu nại đã được rút",
+                DisputeEventType.Resolved => "Đã có kết quả",
+                DisputeEventType.Reopened => "Bác chưa đồng ý, khiếu nại được xem xét lại",
+                _ => null
+            };
+            if (label != null)
+                publicEvents.Add(new PortalDisputeEvent { At = e.CreationTime, Label = label });
+        }
+
+        var resolved = dispute.Status == DisputeStatus.Resolved;
+        return new FarmerDisputeModel
+        {
+            DisputeNo = dispute.DisputeNo,
+            SubjectId = dispute.SubjectId,
+            Status = dispute.Status,
+            StatusLabel = DisputeStatusLabel(dispute.Status),
+            OpenedAt = dispute.OpenedAt,
+            DueAt = dispute.DueAt,
+            IsResolved = resolved,
+            OutcomeLabel = resolved ? DisputeOutcomeLabel(dispute.Outcome) : null,
+            Explanation = resolved ? dispute.ResolutionNote : null,
+            Feedback = dispute.FarmerFeedback,
+            CanGiveFeedback = resolved && dispute.FarmerFeedback == null,
+            Events = publicEvents
+        };
+    }
+
+    public static string DisputeStatusLabel(DisputeStatus status) => status switch
+    {
+        DisputeStatus.Open => "Đã nhận, đang chờ xử lý",
+        DisputeStatus.InReview => "Thương lái đang xem xét",
+        DisputeStatus.Resolved => "Đã có kết quả",
+        DisputeStatus.Reopened => "Đang xem xét lại",
+        DisputeStatus.Withdrawn => "Đã rút",
+        _ => "Đang xử lý"
+    };
+
+    public static string DisputeOutcomeLabel(DisputeOutcome outcome) => outcome switch
+    {
+        DisputeOutcome.Accepted => "Thương lái đồng ý điều chỉnh",
+        DisputeOutcome.PartiallyAccepted => "Thương lái điều chỉnh một phần",
+        DisputeOutcome.Rejected => "Giữ nguyên như phiếu",
+        _ => "Chưa có kết quả"
+    };
+
+    /// <summary>Làm sạch ghi chú: bỏ ký tự điều khiển (xuống dòng/tab đổi thành dấu cách), trim, tối đa 500 ký tự. Rỗng → null.</summary>
+    public static string? SanitizeNote(string? note)
+    {
+        if (string.IsNullOrEmpty(note))
+            return null;
+
+        var sb = new System.Text.StringBuilder(Math.Min(note.Length, Dispute.FarmerNoteMaxLength + 8));
+        foreach (var c in note)
+        {
+            if (c is '\r' or '\n' or '\t')
+            {
+                // Xuống dòng/tab thành 1 dấu cách, không để dư nhiều dấu cách liền nhau.
+                if (sb.Length > 0 && sb[^1] != ' ')
+                    sb.Append(' ');
+            }
+            else if (!char.IsControl(c))
+                sb.Append(c);
+        }
+
+        var text = sb.ToString().Trim();
+        if (text.Length > Dispute.FarmerNoteMaxLength)
+        {
+            var cut = Dispute.FarmerNoteMaxLength;
+            // Không cắt giữa cặp surrogate.
+            if (char.IsHighSurrogate(text[cut - 1]))
+                cut--;
+            text = text[..cut].TrimEnd();
+        }
+        return text.Length == 0 ? null : text;
+    }
+
+    /// <summary>Khoảng [đầu ngày, cuối ngày) theo giờ Việt Nam (UTC+7) của thời điểm now, trả về theo kind của Clock.</summary>
+    private (DateTime Start, DateTime End) VietnamDayRange(DateTime now)
+    {
+        var utc = now.Kind == DateTimeKind.Local ? now.ToUniversalTime() : DateTime.SpecifyKind(now, DateTimeKind.Utc);
+        var vnDayStart = utc.AddHours(7).Date;
+        var startUtc = DateTime.SpecifyKind(vnDayStart.AddHours(-7), DateTimeKind.Utc);
+        return (Clock.Normalize(startUtc), Clock.Normalize(startUtc.AddDays(1)));
+    }
+
+    /// <summary>Quy ước sổ nợ của phiếu cân: ReferenceNo = "WT-{ticketId:N}" (dòng Purchase).</summary>
+    public static Guid? TicketIdFromReference(FarmerDebtLedgerType type, string? referenceNo)
+    {
+        if (type != FarmerDebtLedgerType.Purchase || referenceNo == null
+            || referenceNo.Length != 35 || !referenceNo.StartsWith("WT-", StringComparison.Ordinal))
+            return null;
+        return Guid.TryParseExact(referenceNo.AsSpan(3), "N", out var id) ? id : null;
     }
 
     /// <summary>
@@ -111,13 +537,6 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         {
             // Bỏ qua: lượt đếm có thể thiếu 1, không ảnh hưởng người xem.
         }
-    }
-
-    private async Task<FarmerPortalResult> DenyAsync(
-        FarmerAccessLink link, FarmerLinkAccessResult result, string? ipHash, string? userAgent)
-    {
-        await LogAsync(link.TenantId, link.Id, result, ipHash, userAgent);
-        return new FarmerPortalResult { Status = result };
     }
 
     private async Task LogAsync(Guid? tenantId, Guid? linkId, FarmerLinkAccessResult result, string? ipHash, string? userAgent)
@@ -166,6 +585,7 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
                 Kind = x.LedgerType,
                 KindLabel = KindLabel(x.LedgerType),
                 Ref = x.ReferenceNo,
+                TicketId = TicketIdFromReference(x.LedgerType, x.ReferenceNo),
                 AmountVnd = VndMoney.Round(x.Amount),
                 BalanceAfterVnd = VndMoney.Round(x.RunningBalance)
             }).ToList(),
