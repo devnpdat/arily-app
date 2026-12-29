@@ -808,6 +808,11 @@ namespace Arily.Migrations
                     b.Property<decimal?>("ImpurityPercent")
                         .HasColumnType("numeric(5,2)");
 
+                    b.Property<int>("InputUnit")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
