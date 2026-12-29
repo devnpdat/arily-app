@@ -109,6 +109,18 @@
     "Permission:Notifications": "Farmer notifications",
     "Permission:Notifications.Resend": "Resend notifications",
     "Permission:Notifications.Settings": "Notification settings",
-    "Permission:Pii.ViewFullPhone": "View full phone numbers"
+    "Permission:Pii.ViewFullPhone": "View full phone numbers",
+    "Permission:PriceBoard": "Price board",
+    "Permission:PriceBoard.Publish": "Publish posted prices",
+    "Arily:PriceBoard:PriceOutOfRange": "Price must be greater than 0 and at most 10,000,000 VND/kg.",
+    "Arily:PriceBoard:LargeChangeNeedsConfirm": "The price changes by more than 50% from the previous one. Please confirm to publish.",
+    "Arily:PriceBoard:ProductNotFound": "Product not found.",
+    "Arily:PriceBoard:GradeTooLong": "Grade is too long (max 50 characters).",
+    "Arily:PriceBoard:NoteTooLong": "Note is too long (max 300 characters).",
+    "Arily:PriceBoard:SessionNoInvalid": "Session number must be at least 1.",
+    "Arily:PriceBoard:ClientRequestConflict": "This request ID was already used for a different product.",
+    "Arily:PriceBoard:InvalidRange": "The end date must not be before the start date.",
+    "Arily:PriceBoard:HistoryRangeTooLong": "The date range must not exceed 92 days.",
+    "Arily:PriceBoard:Busy": "The system is busy updating this product's price. Please try again."
   }
 }

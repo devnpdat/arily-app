@@ -110,6 +110,18 @@
     "Permission:Notifications": "Thông báo nông dân",
     "Permission:Notifications.Resend": "Gửi lại thông báo",
     "Permission:Notifications.Settings": "Cấu hình thông báo",
-    "Permission:Pii.ViewFullPhone": "Xem đầy đủ số điện thoại"
+    "Permission:Pii.ViewFullPhone": "Xem đầy đủ số điện thoại",
+    "Permission:PriceBoard": "Bảng giá niêm yết",
+    "Permission:PriceBoard.Publish": "Đăng giá niêm yết",
+    "Arily:PriceBoard:PriceOutOfRange": "Giá phải lớn hơn 0 và tối đa 10.000.000 đ/kg.",
+    "Arily:PriceBoard:LargeChangeNeedsConfirm": "Giá thay đổi hơn 50% so với bản trước. Vui lòng xác nhận để đăng.",
+    "Arily:PriceBoard:ProductNotFound": "Không tìm thấy sản phẩm.",
+    "Arily:PriceBoard:GradeTooLong": "Loại hàng quá dài (tối đa 50 ký tự).",
+    "Arily:PriceBoard:NoteTooLong": "Ghi chú quá dài (tối đa 300 ký tự).",
+    "Arily:PriceBoard:SessionNoInvalid": "Số phiên phải từ 1 trở lên.",
+    "Arily:PriceBoard:ClientRequestConflict": "Mã yêu cầu này đã dùng cho sản phẩm khác.",
+    "Arily:PriceBoard:InvalidRange": "Ngày kết thúc không được trước ngày bắt đầu.",
+    "Arily:PriceBoard:HistoryRangeTooLong": "Khoảng ngày tối đa 92 ngày.",
+    "Arily:PriceBoard:Busy": "Hệ thống đang cập nhật giá của sản phẩm này. Vui lòng thử lại."
   }
 }

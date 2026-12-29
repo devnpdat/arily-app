@@ -33,5 +33,8 @@ public class ArilyApplicationAutoMapperProfile : Profile
 
         CreateMap<CollectionSession, CollectionSessionDto>();
         CreateMap<PurchaseOrder, PurchaseOrderDto>();
+
+        CreateMap<Arily.PriceBoard.PriceBoardEntry, Arily.PriceBoard.PriceBoardEntryDto>();
+        CreateMap<Arily.PriceBoard.PriceBoardEntry, Arily.PriceBoard.TodayPriceDto>();
     }
 }

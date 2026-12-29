@@ -206,6 +206,12 @@ public static class ArilyPermissions
         public const string Settings = Default + ".Settings";
     }
 
+    public static class PriceBoard
+    {
+        public const string Default = GroupName + ".PriceBoard";
+        public const string Publish = Default + ".Publish";
+    }
+
     public static class Pii
     {
         public const string Default = GroupName + ".Pii";

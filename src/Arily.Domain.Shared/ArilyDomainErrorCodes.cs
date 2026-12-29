@@ -82,4 +82,16 @@ public static class ArilyDomainErrorCodes
     public const string NotificationResendNotAllowed = "Arily:Notification:ResendNotAllowed";
     public const string NotificationNoConsent = "Arily:Notification:NoConsent";
     public const string NotificationResendInProgress = "Arily:Notification:ResendInProgress";
+
+    // P1-05: bảng giá niêm yết
+    public const string PriceBoardPriceOutOfRange = "Arily:PriceBoard:PriceOutOfRange";
+    public const string PriceBoardLargeChangeNeedsConfirm = "Arily:PriceBoard:LargeChangeNeedsConfirm";
+    public const string PriceBoardProductNotFound = "Arily:PriceBoard:ProductNotFound";
+    public const string PriceBoardGradeTooLong = "Arily:PriceBoard:GradeTooLong";
+    public const string PriceBoardNoteTooLong = "Arily:PriceBoard:NoteTooLong";
+    public const string PriceBoardSessionNoInvalid = "Arily:PriceBoard:SessionNoInvalid";
+    public const string PriceBoardClientRequestConflict = "Arily:PriceBoard:ClientRequestConflict";
+    public const string PriceBoardInvalidRange = "Arily:PriceBoard:InvalidRange";
+    public const string PriceBoardHistoryRangeTooLong = "Arily:PriceBoard:HistoryRangeTooLong";
+    public const string PriceBoardBusy = "Arily:PriceBoard:Busy";
 }

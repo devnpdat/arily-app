@@ -23,4 +23,10 @@ public class PurchaseOrderDto : FullAuditedEntityDto<Guid>
 
     /// <summary>Số khiếu nại chưa Resolved/Withdrawn của đơn (không chặn Complete).</summary>
     public int OpenDisputeCount { get; set; }
+
+    /// <summary>P1-05: true khi UnitPrice thấp hơn giá niêm yết hiệu lực hôm đó quá 5%. Chỉ cảnh báo, không chặn. Null = chưa tính.</summary>
+    public bool? BelowPostedPrice { get; set; }
+
+    /// <summary>P1-05: giá niêm yết (đ/kg) dùng để so sánh; null nếu không có giá niêm yết.</summary>
+    public decimal? PostedPricePerKg { get; set; }
 }

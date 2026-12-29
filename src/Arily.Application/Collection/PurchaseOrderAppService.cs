@@ -21,6 +21,10 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
     private readonly IRepository<FarmerPayment, Guid> _paymentRepository;
     private readonly FarmerDebtLedgerManager _debtLedgerManager;
     private readonly Arily.Disputes.DisputeManager _disputeManager;
+    private readonly Arily.PriceBoard.PriceBoardManager _priceBoardManager;
+
+    /// <summary>Ngưỡng cảnh báo: UnitPrice thấp hơn giá niêm yết quá 5%.</summary>
+    private const decimal BelowPostedPriceRatio = 0.05m;
 
     public PurchaseOrderAppService(
         IRepository<PurchaseOrder, Guid> purchaseOrderRepository,
@@ -29,9 +33,11 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
         IRepository<PurchaseAdvance, Guid> advanceRepository,
         IRepository<FarmerPayment, Guid> paymentRepository,
         FarmerDebtLedgerManager debtLedgerManager,
-        Arily.Disputes.DisputeManager disputeManager)
+        Arily.Disputes.DisputeManager disputeManager,
+        Arily.PriceBoard.PriceBoardManager priceBoardManager)
     {
         _disputeManager = disputeManager;
+        _priceBoardManager = priceBoardManager;
         _purchaseOrderRepository = purchaseOrderRepository;
         _sessionRepository = sessionRepository;
         _ticketRepository = ticketRepository;
@@ -103,6 +109,7 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
         var order = await _purchaseOrderRepository.GetAsync(id);
         var dto = ObjectMapper.Map<PurchaseOrder, PurchaseOrderDto>(order);
         await FillOpenDisputeCountAsync(new List<PurchaseOrderDto> { dto });
+        await FillPostedPriceAsync(dto);
         return dto;
     }
 
@@ -162,7 +169,17 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
 
         await _purchaseOrderRepository.InsertAsync(order);
 
-        return ObjectMapper.Map<PurchaseOrder, PurchaseOrderDto>(order);
+        var dto = ObjectMapper.Map<PurchaseOrder, PurchaseOrderDto>(order);
+        await FillPostedPriceAsync(dto);
+        return dto;
+    }
+
+    /// <summary>P1-05: chỉ cảnh báo, không chặn. Đơn không có hạng nên so với giá niêm yết không hạng.</summary>
+    private async Task FillPostedPriceAsync(PurchaseOrderDto dto)
+    {
+        var posted = await _priceBoardManager.GetReferencePriceAsync(dto.ProductId, null, dto.PurchaseDate);
+        dto.PostedPricePerKg = posted;
+        dto.BelowPostedPrice = posted.HasValue && dto.UnitPrice < posted.Value * (1 - BelowPostedPriceRatio);
     }
 
     public async Task DeleteAsync(Guid id)

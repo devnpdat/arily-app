@@ -30,6 +30,29 @@ public static class ArilyDbContextModelBuilderExtensions
         builder.ConfigureConsents();
         builder.ConfigureFarmerLinks();
         builder.ConfigureNotifications();
+        builder.ConfigurePriceBoard();
+    }
+
+    // ──────────────────────────────────────────────
+    // PRICE BOARD (P1-05)
+    // ──────────────────────────────────────────────
+    public static void ConfigurePriceBoard(this ModelBuilder builder)
+    {
+        builder.Entity<Arily.PriceBoard.PriceBoardEntry>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "PriceBoardEntries", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Grade).IsRequired().HasMaxLength(Arily.PriceBoard.PriceBoardEntry.GradeMaxLength);
+            b.Property(x => x.Note).HasMaxLength(Arily.PriceBoard.PriceBoardEntry.NoteMaxLength);
+            b.Property(x => x.UnitPricePerKg).HasColumnType("numeric(18,0)");
+            b.HasIndex(x => new { x.TenantId, x.ProductId, x.EffectiveDate, x.SessionNo, x.Grade, x.Version })
+                .IsUnique()
+                .HasDatabaseName("UX_PriceBoardEntries_Key_Version");
+            b.HasIndex(x => new { x.TenantId, x.ClientRequestId })
+                .IsUnique()
+                .HasFilter("\"ClientRequestId\" IS NOT NULL")
+                .HasDatabaseName("UX_PriceBoardEntries_ClientRequestId");
+        });
     }
 
     // ──────────────────────────────────────────────

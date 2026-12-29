@@ -132,6 +132,12 @@ public class ArilyDbContext :
 
     #endregion
 
+    #region PriceBoard
+
+    public DbSet<Arily.PriceBoard.PriceBoardEntry> PriceBoardEntries { get; set; }
+
+    #endregion
+
     public ArilyDbContext(DbContextOptions<ArilyDbContext> options)
         : base(options)
     {

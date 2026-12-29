@@ -93,6 +93,10 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         var farmerLinks = g.AddPermission(ArilyPermissions.FarmerAccessLinks.Default, L("Permission:FarmerAccessLinks"));
         farmerLinks.AddChild(ArilyPermissions.FarmerAccessLinks.Issue, L("Permission:FarmerAccessLinks.Issue"));
         farmerLinks.AddChild(ArilyPermissions.FarmerAccessLinks.Revoke, L("Permission:FarmerAccessLinks.Revoke"));
+
+        // Bảng giá niêm yết (P1-05)
+        var priceBoard = g.AddPermission(ArilyPermissions.PriceBoard.Default, L("Permission:PriceBoard"));
+        priceBoard.AddChild(ArilyPermissions.PriceBoard.Publish, L("Permission:PriceBoard.Publish"));
     }
 
     private static void AddCrud(PermissionGroupDefinition g, string defaultPerm, string name)
