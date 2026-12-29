@@ -171,6 +171,7 @@
     "Arily:Customer:TaxCodeInvalid": "Tax code must be 10 digits, or 10 digits followed by \"-\" and 3 digits.",
     "Arily:LotTrace:LotNotFound": "The lot was not found.",
     "Arily:LotTrace:LinkNotFound": "This lot has no active traceability link.",
+    "Arily:LotTrace:LinkConflict": "A traceability link is being created for this lot in another session. Please try again.",
     "Permission:Lots.Trace": "Manage lot traceability links",
     "Arily:EInvoice:OrderStatusInvalid": "Only confirmed, delivered or completed orders can be invoiced.",
     "Arily:EInvoice:ProviderNotConfigured": "The e-invoice provider is not configured.",

@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Arily.Catalog;
 using Arily.Crm;
 using Arily.Crm.FarmerGardens;
 using Arily.Enums;
@@ -241,6 +242,11 @@ public class FarmerGardenMissingLocationTests : ArilyEntityFrameworkCoreTestBase
     {
         var farmer = await SeedFarmerAsync();
         var cat = Guid.NewGuid();
+        await WithUnitOfWorkAsync(async () =>
+        {
+            await GetRequiredService<IRepository<ProductCategory, Guid>>()
+                .InsertAsync(new ProductCategory(cat, null, "SR-" + cat.ToString("N")[..8], "Sau Rieng Ri6"));
+        });
         await SeedGardenAsync(farmer, cat, "Vuon, \"Sau Rieng\"", null, null, false);
         await SeedGardenAsync(farmer, cat, "=HYPERLINK(\"http://x\")", 10, 105, false);
         await SeedGardenAsync(farmer, cat, "Vuon day du", 10, 105, true);
@@ -255,7 +261,7 @@ public class FarmerGardenMissingLocationTests : ArilyEntityFrameworkCoreTestBase
 
         var body = text.TrimStart('﻿');
         var lines = body.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
-        lines[0].ShouldBe("Mã nông dân,Tên nông dân,Tên vườn,Danh mục (Id),Có điểm,Có ranh giới");
+        lines[0].ShouldBe("Mã nông dân,Tên nông dân,Tên vườn,Danh mục,Có điểm,Có ranh giới");
         lines.Length.ShouldBe(3); // header + 2 vườn thiếu (đủ dữ liệu và Inactive bị loại)
 
         body.ShouldContain("\"Vuon, \"\"Sau Rieng\"\"\"");           // escape dấu phẩy và ngoặc kép
@@ -263,6 +269,8 @@ public class FarmerGardenMissingLocationTests : ArilyEntityFrameworkCoreTestBase
         body.ShouldNotContain(",=HYPERLINK");
         body.ShouldNotContain("Vuon day du");
         body.ShouldNotContain("Vuon ngung");
+        body.ShouldContain(",Sau Rieng Ri6,");                        // in tên danh mục
+        body.ShouldNotContain(cat.ToString());                        // không in GUID
         body.ShouldContain(",Chưa,Chưa");
         body.ShouldContain(",Có,Chưa");
         body.ShouldNotContain(Phone);

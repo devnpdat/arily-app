@@ -47,7 +47,15 @@ public class LotTraceAppService : ArilyAppService, ILotTraceAppService
         var token = FarmerAccessLinkManager.GenerateSecret();
         var link = new LotTraceLink(
             GuidGenerator.Create(), CurrentTenant.Id, lotId, FarmerAccessLinkManager.ComputeHash(token));
-        await _linkRepository.InsertAsync(link, autoSave: true);
+        try
+        {
+            await _linkRepository.InsertAsync(link, autoSave: true);
+        }
+        catch (Exception ex) when (IsActiveLinkUniqueViolation(ex))
+        {
+            // Hai request đồng thời lọt qua khoá: unique index lọc UX_LotTraceLinks_Tenant_Lot_Active chặn request thua.
+            throw new BusinessException(ArilyDomainErrorCodes.LotTraceLinkConflict);
+        }
 
         return new CreateLotTraceLinkResult
         {
@@ -108,6 +116,26 @@ public class LotTraceAppService : ArilyAppService, ILotTraceAppService
             }
         }
         return count;
+    }
+
+    // Application không tham chiếu EF Core (csproj chỉ có Domain + Contracts) nên nhận diện theo tên kiểu trong chuỗi InnerException,
+    // cùng cách với FarmerPaymentIntentAppService. Chỉ coi là xung đột khi lỗi là vi phạm unique (tên index, "unique", hoặc SQLSTATE 23505).
+    private static bool IsActiveLinkUniqueViolation(Exception ex)
+    {
+        var isDbUpdate = false;
+        var isUnique = false;
+        for (var e = ex; e != null; e = e.InnerException)
+        {
+            if (e.GetType().Name == "DbUpdateException")
+                isDbUpdate = true;
+
+            var msg = e.Message ?? string.Empty;
+            if (msg.Contains("UX_LotTraceLinks_Tenant_Lot_Active", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains("unique", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains("23505", StringComparison.Ordinal))
+                isUnique = true;
+        }
+        return isDbUpdate && isUnique;
     }
 
     private string BuildUrl(string token)

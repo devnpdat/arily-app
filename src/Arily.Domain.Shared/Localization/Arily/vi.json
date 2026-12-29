@@ -172,6 +172,7 @@
     "Arily:Customer:TaxCodeInvalid": "Mã số thuế phải gồm 10 chữ số, hoặc 10 chữ số kèm \"-\" và 3 chữ số.",
     "Arily:LotTrace:LotNotFound": "Không tìm thấy lô hàng.",
     "Arily:LotTrace:LinkNotFound": "Lô này chưa có link truy xuất nguồn gốc đang dùng.",
+    "Arily:LotTrace:LinkConflict": "Lô đang được tạo link truy xuất ở phiên khác, vui lòng thử lại",
     "Permission:Lots.Trace": "Quản lý link truy xuất nguồn gốc của lô",
     "Arily:EInvoice:OrderStatusInvalid": "Chỉ đơn đã xác nhận, đã giao hoặc đã hoàn thành mới xuất được hoá đơn.",
     "Arily:EInvoice:ProviderNotConfigured": "Chưa cấu hình nhà cung cấp hoá đơn điện tử.",

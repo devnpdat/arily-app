@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Arily.Catalog;
 using Arily.Crm.FarmerGardens;
 using Arily.Enums;
 using Arily.Redis;
@@ -20,14 +21,17 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
     private readonly IRepository<FarmerGarden, Guid> _gardenRepository;
     private readonly IRepository<Farmer, Guid> _farmerRepository;
     private readonly IRepository<GardenCertification, Guid> _certificationRepository;
+    private readonly IRepository<ProductCategory, Guid> _categoryRepository;
     private readonly IRedisService _redis;
 
     public FarmerGardenAppService(
         IRepository<FarmerGarden, Guid> gardenRepository,
         IRepository<Farmer, Guid> farmerRepository,
         IRepository<GardenCertification, Guid> certificationRepository,
+        IRepository<ProductCategory, Guid> categoryRepository,
         IRedisService redis)
     {
+        _categoryRepository = categoryRepository;
         _certificationRepository = certificationRepository;
         _gardenRepository = gardenRepository;
         _farmerRepository = farmerRepository;
@@ -181,15 +185,25 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
         var query = await BuildMissingLocationQueryAsync(input.ProductCategoryId);
         var rows = await AsyncExecuter.ToListAsync(query.Take(MaxExportRows));
 
+        // Một query gộp lấy tên danh mục cho mọi dòng (không N+1); không tìm thấy thì để trống.
+        var categoryIds = rows.Select(r => r.ProductCategoryId).Distinct().ToList();
+        var categoryNames = categoryIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : (await AsyncExecuter.ToListAsync(
+                    (await _categoryRepository.GetQueryableAsync())
+                    .Where(c => categoryIds.Contains(c.Id))
+                    .Select(c => new { c.Id, c.Name })))
+                .ToDictionary(c => c.Id, c => c.Name);
+
         var sb = new StringBuilder();
-        sb.Append(string.Join(",", "Mã nông dân", "Tên nông dân", "Tên vườn", "Danh mục (Id)", "Có điểm", "Có ranh giới")).Append("\r\n");
+        sb.Append(string.Join(",", "Mã nông dân", "Tên nông dân", "Tên vườn", "Danh mục", "Có điểm", "Có ranh giới")).Append("\r\n");
         foreach (var r in rows)
         {
             sb.Append(string.Join(",",
                 CsvCell(r.FarmerCode),
                 CsvCell(r.FarmerName),
                 CsvCell(r.GardenName),
-                CsvCell(r.ProductCategoryId.ToString()),
+                CsvCell(categoryNames.TryGetValue(r.ProductCategoryId, out var categoryName) ? categoryName : null),
                 CsvCell(r.HasPoint ? "Có" : "Chưa"),
                 CsvCell(r.HasBoundary ? "Có" : "Chưa"))).Append("\r\n");
         }

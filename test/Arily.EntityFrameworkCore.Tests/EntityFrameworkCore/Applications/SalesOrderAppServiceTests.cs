@@ -190,6 +190,31 @@ public class SalesOrderAppServiceTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Update_Adding_Inactive_Product_Line_Should_Throw()
+    {
+        var active = await SeedProductAsync("SP-T12U-A");
+        var stopped = await SeedProductAsync("SP-T12U-B");
+        var created = await _service.CreateAsync(NewInput("SO-T12U", Line(active, 1m, 1_000m, 0m)));
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var product = await _products.GetAsync(stopped);
+            product.Status = CommonStatus.Inactive;
+            await _products.UpdateAsync(product, autoSave: true);
+        });
+
+        var ex = await Should.ThrowAsync<BusinessException>(() =>
+            _service.UpdateAsync(created.Id, NewInput("SO-T12U",
+                Line(active, 1m, 1_000m, 0m),
+                Line(stopped, 1m, 1_000m, 0m))));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.SalesOrderProductInactive);
+
+        // Đơn giữ nguyên 1 dòng
+        var loaded = await _service.GetAsync(created.Id);
+        loaded.Details.Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Create_With_Sold_Out_Lot_Should_Throw()
     {
         var p = await SeedProductAsync("SP-T13");

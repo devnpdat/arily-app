@@ -147,6 +147,7 @@ public static class ArilyDomainErrorCodes
     public const string CustomerTaxCodeInvalid = "Arily:Customer:TaxCodeInvalid";
     public const string LotTraceLotNotFound = "Arily:LotTrace:LotNotFound";
     public const string LotTraceLinkNotFound = "Arily:LotTrace:LinkNotFound";
+    public const string LotTraceLinkConflict = "Arily:LotTrace:LinkConflict";
     public const string EInvoiceOrderStatusInvalid = "Arily:EInvoice:OrderStatusInvalid";
     public const string EInvoiceProviderNotConfigured = "Arily:EInvoice:ProviderNotConfigured";
     public const string EInvoiceBusy = "Arily:EInvoice:Busy";
