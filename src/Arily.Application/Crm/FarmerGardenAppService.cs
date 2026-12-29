@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Arily.Catalog;
 using Arily.Crm.FarmerGardens;
 using Arily.Enums;
+using Arily.Finance;
 using Arily.Redis;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
@@ -200,12 +201,12 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
         foreach (var r in rows)
         {
             sb.Append(string.Join(",",
-                CsvCell(r.FarmerCode),
-                CsvCell(r.FarmerName),
-                CsvCell(r.GardenName),
-                CsvCell(categoryNames.TryGetValue(r.ProductCategoryId, out var categoryName) ? categoryName : null),
-                CsvCell(r.HasPoint ? "Có" : "Chưa"),
-                CsvCell(r.HasBoundary ? "Có" : "Chưa"))).Append("\r\n");
+                CsvSafe.Cell(r.FarmerCode),
+                CsvSafe.Cell(r.FarmerName),
+                CsvSafe.Cell(r.GardenName),
+                CsvSafe.Cell(categoryNames.TryGetValue(r.ProductCategoryId, out var categoryName) ? categoryName : null),
+                CsvSafe.Cell(r.HasPoint ? "Có" : "Chưa"),
+                CsvSafe.Cell(r.HasBoundary ? "Có" : "Chưa"))).Append("\r\n");
         }
 
         var utf8Bom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
@@ -219,17 +220,6 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
     }
 
     private const int MaxExportRows = 5000;
-
-    /// <summary>Escape CSV chuẩn (dấu phẩy, ngoặc kép, xuống dòng) và chặn CSV injection (= + - @, tab, CR đầu ô).</summary>
-    private static string CsvCell(string? value)
-    {
-        var v = value ?? string.Empty;
-        if (v.Length > 0 && (v[0] is '=' or '+' or '-' or '@' or '\t' or '\r'))
-            v = "'" + v;
-        if (v.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0)
-            v = "\"" + v.Replace("\"", "\"\"") + "\"";
-        return v;
-    }
 
     private async Task<IQueryable<MissingLocationGardenDto>> BuildMissingLocationQueryAsync(Guid? productCategoryId)
     {
