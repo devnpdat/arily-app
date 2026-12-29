@@ -103,6 +103,7 @@ public static class ArilyDomainErrorCodes
     public const string InventoryLotNotFound = "Arily:Inventory:LotNotFound";
     public const string InventoryBusy = "Arily:Inventory:Busy";
     public const string InventoryLotCodeConflict = "Arily:Inventory:LotCodeConflict";
+    public const string InventoryLotCodeDuplicate = "Arily:Inventory:LotCodeDuplicate";
     public const string PurchaseOrderGardenMismatch = "Arily:PurchaseOrder:GardenMismatch";
 
     // P2-07: ranh giới vườn
@@ -140,6 +141,9 @@ public static class ArilyDomainErrorCodes
     public const string SalesOrderProductNotFound = "Arily:SalesOrder:ProductNotFound";
     public const string SalesOrderLotNotFound = "Arily:SalesOrder:LotNotFound";
     public const string SalesOrderLotProductMismatch = "Arily:SalesOrder:LotProductMismatch";
+    public const string SalesOrderPaidAmountInvalid = "Arily:SalesOrder:PaidAmountInvalid";
+    public const string SalesOrderProductInactive = "Arily:SalesOrder:ProductInactive";
+    public const string SalesOrderLotNotSellable = "Arily:SalesOrder:LotNotSellable";
     public const string CustomerTaxCodeInvalid = "Arily:Customer:TaxCodeInvalid";
     public const string LotTraceLotNotFound = "Arily:LotTrace:LotNotFound";
     public const string LotTraceLinkNotFound = "Arily:LotTrace:LinkNotFound";

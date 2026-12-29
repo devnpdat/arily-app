@@ -7,6 +7,7 @@ using Arily.Enums;
 using Arily.Inventory.Lots;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
+using Volo.Abp.Data;
 using Volo.Abp.Domain.Repositories;
 
 namespace Arily.Inventory;
@@ -68,6 +69,16 @@ public class LotAppService : ArilyAppService, ILotAppService
 
     public async Task<LotDto> CreateAsync(CreateLotDto input)
     {
+        // Unique index (TenantId, LotCode) không lọc IsDeleted: kiểm cả lô đã xoá mềm để trả BusinessException thay vì lỗi DB.
+        var lotCode = input.LotCode;
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            var lots = await _lotRepository.GetQueryableAsync();
+            if (await AsyncExecuter.AnyAsync(lots.Where(x => x.LotCode == lotCode)))
+                throw new BusinessException(ArilyDomainErrorCodes.InventoryLotCodeDuplicate)
+                    .WithData("LotCode", lotCode);
+        }
+
         var lot = new Lot(
             GuidGenerator.Create(),
             CurrentTenant.Id,

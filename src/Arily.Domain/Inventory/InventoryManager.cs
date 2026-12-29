@@ -5,6 +5,7 @@ using Arily.Collection;
 using Arily.Crm;
 using Arily.Enums;
 using Volo.Abp;
+using Volo.Abp.Data;
 using Volo.Abp.DistributedLocking;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Domain.Services;
@@ -207,16 +208,21 @@ public class InventoryManager : DomainService
     private async Task<string> ResolveFreeLotCodeAsync(string orderNo)
     {
         var baseCode = LotCodePrefix + orderNo;
-        var lots = await _lotRepository.GetQueryableAsync();
 
-        for (var attempt = 1; attempt <= MaxLotCodeAttempts; attempt++)
+        // Unique index (TenantId, LotCode) không lọc IsDeleted: mã của lô đã xoá mềm cũng coi là đã dùng.
+        using (LazyServiceProvider.LazyGetRequiredService<IDataFilter>().Disable<ISoftDelete>())
         {
-            var suffix = attempt == 1 ? string.Empty : "-" + attempt;
-            var maxBase = LotCodeMaxLength - suffix.Length;
-            var candidate = (baseCode.Length <= maxBase ? baseCode : baseCode.Substring(0, maxBase)) + suffix;
+            var lots = await _lotRepository.GetQueryableAsync();
 
-            if (!await AsyncExecuter.AnyAsync(lots.Where(x => x.LotCode == candidate)))
-                return candidate;
+            for (var attempt = 1; attempt <= MaxLotCodeAttempts; attempt++)
+            {
+                var suffix = attempt == 1 ? string.Empty : "-" + attempt;
+                var maxBase = LotCodeMaxLength - suffix.Length;
+                var candidate = (baseCode.Length <= maxBase ? baseCode : baseCode.Substring(0, maxBase)) + suffix;
+
+                if (!await AsyncExecuter.AnyAsync(lots.Where(x => x.LotCode == candidate)))
+                    return candidate;
+            }
         }
 
         throw new BusinessException(ArilyDomainErrorCodes.InventoryLotCodeConflict).WithData("OrderNo", orderNo);

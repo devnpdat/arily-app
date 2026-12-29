@@ -174,6 +174,39 @@ public class SalesOrderAppServiceTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Create_With_Inactive_Product_Should_Throw()
+    {
+        var p = await SeedProductAsync("SP-T12");
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var product = await _products.GetAsync(p);
+            product.Status = CommonStatus.Inactive;
+            await _products.UpdateAsync(product, autoSave: true);
+        });
+
+        var ex = await Should.ThrowAsync<BusinessException>(() =>
+            _service.CreateAsync(NewInput("SO-T12", Line(p, 1m, 1_000m, 0m))));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.SalesOrderProductInactive);
+    }
+
+    [Fact]
+    public async Task Create_With_Sold_Out_Lot_Should_Throw()
+    {
+        var p = await SeedProductAsync("SP-T13");
+        var lot = await SeedLotAsync("LOT-T13", p);
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var l = await _lots.GetAsync(lot);
+            l.Issue(100m); // hết hàng -> Sold
+            await _lots.UpdateAsync(l, autoSave: true);
+        });
+
+        var ex = await Should.ThrowAsync<BusinessException>(() =>
+            _service.CreateAsync(NewInput("SO-T13", Line(p, 1m, 1_000m, 0m, lot))));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.SalesOrderLotNotSellable);
+    }
+
+    [Fact]
     public async Task Create_With_Valid_Lot_Should_Succeed()
     {
         var p = await SeedProductAsync("SP-T11");

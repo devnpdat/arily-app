@@ -58,24 +58,28 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
         var productIds = input.Details.Select(d => d.ProductId).Distinct().ToList();
         var productQuery = await _productRepository.GetQueryableAsync();
         var foundProducts = await AsyncExecuter.ToListAsync(
-            productQuery.Where(x => productIds.Contains(x.Id)).Select(x => x.Id));
+            productQuery.Where(x => productIds.Contains(x.Id)).Select(x => new { x.Id, x.Status }));
         if (foundProducts.Count != productIds.Count)
             throw new BusinessException(ArilyDomainErrorCodes.SalesOrderProductNotFound);
+        if (foundProducts.Any(x => x.Status != CommonStatus.Active))
+            throw new BusinessException(ArilyDomainErrorCodes.SalesOrderProductInactive);
 
         var lotIds = input.Details.Where(d => d.LotId.HasValue).Select(d => d.LotId!.Value).Distinct().ToList();
         if (lotIds.Count == 0) return;
 
         var lotQuery = await _lotRepository.GetQueryableAsync();
         var lots = await AsyncExecuter.ToListAsync(
-            lotQuery.Where(x => lotIds.Contains(x.Id)).Select(x => new { x.Id, x.ProductId }));
-        var lotProduct = lots.ToDictionary(x => x.Id, x => x.ProductId);
+            lotQuery.Where(x => lotIds.Contains(x.Id)).Select(x => new { x.Id, x.ProductId, x.Status }));
+        var lotInfo = lots.ToDictionary(x => x.Id);
 
         foreach (var d in input.Details.Where(d => d.LotId.HasValue))
         {
-            if (!lotProduct.TryGetValue(d.LotId!.Value, out var productId))
+            if (!lotInfo.TryGetValue(d.LotId!.Value, out var lot))
                 throw new BusinessException(ArilyDomainErrorCodes.SalesOrderLotNotFound);
-            if (productId != d.ProductId)
+            if (lot.ProductId != d.ProductId)
                 throw new BusinessException(ArilyDomainErrorCodes.SalesOrderLotProductMismatch);
+            if (lot.Status != LotStatus.InStock && lot.Status != LotStatus.PartialSold)
+                throw new BusinessException(ArilyDomainErrorCodes.SalesOrderLotNotSellable);
         }
     }
 

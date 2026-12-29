@@ -220,6 +220,36 @@ public class SalesOrderDetailTests
         kct.VatRate.ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(-0.6)]
+    [InlineData(1_001)]
+    public void SetPaidAmount_Out_Of_Range_Should_Throw_And_Keep_State(double paid)
+    {
+        var order = NewOrder();
+        order.RecalculateFromDetails(new[] { Line(1m, 1_000m, 0m) }, 0m);
+        order.SetPaidAmount(300m);
+
+        Should.Throw<BusinessException>(() => order.SetPaidAmount((decimal)paid))
+            .Code.ShouldBe(ArilyDomainErrorCodes.SalesOrderPaidAmountInvalid);
+
+        order.PaidAmount.ShouldBe(300m);
+        order.DebtAmount.ShouldBe(700m);
+    }
+
+    [Fact]
+    public void SetPaidAmount_Zero_And_Full_Net_Should_Be_Valid()
+    {
+        var order = NewOrder();
+        order.RecalculateFromDetails(new[] { Line(1m, 1_000m, 0m) }, 0m);
+
+        order.SetPaidAmount(0m);
+        order.DebtAmount.ShouldBe(1_000m);
+
+        order.SetPaidAmount(1_000m);
+        order.DebtAmount.ShouldBe(0m);
+    }
+
     [Fact]
     public void Net_Below_Paid_Should_Throw_And_Keep_State()
     {

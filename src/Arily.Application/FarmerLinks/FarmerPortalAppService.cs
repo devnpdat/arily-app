@@ -611,7 +611,7 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         return new FarmerPortalViewModel
         {
             DisplayName = FormatName(farmer.FullName),
-            MaskedPhone = PiiMasker.MaskPhone(farmer.PhoneNumber),
+            MaskedPhone = PiiMasker.MaskPhone(farmer.PhoneNumber) ?? string.Empty,
             BalanceVnd = balance,
             BalanceDirection = FarmerPortalViewModel.DirectionOf(balance),
             AsOf = now,

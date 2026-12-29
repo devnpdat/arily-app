@@ -117,7 +117,11 @@ public class SalesOrder : FullAuditedAggregateRoot<Guid>, IMultiTenant
     /// <summary>Đặt số đã thanh toán (làm tròn VND), tính lại DebtAmount.</summary>
     public void SetPaidAmount(decimal paidAmount)
     {
-        PaidAmount = VndMoney.Round(paidAmount);
+        var paid = VndMoney.Round(paidAmount);
+        if (paid < 0 || paid > NetAmount)
+            throw new BusinessException(ArilyDomainErrorCodes.SalesOrderPaidAmountInvalid);
+
+        PaidAmount = paid;
         DebtAmount = NetAmount - PaidAmount;
     }
 
