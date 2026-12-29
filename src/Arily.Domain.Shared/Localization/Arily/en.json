@@ -91,6 +91,13 @@
     "Arily:PaymentIntent:NotConfirmed": "The payment request has not been confirmed yet.",
     "Arily:PaymentIntent:BankReferenceTooLong": "Bank reference is too long (max 100 characters).",
     "Arily:PaymentIntent:ClientRequestConflict": "This request ID was already used for a different payment request.",
-    "Arily:VietQr:InvalidInput": "Cannot generate QR: invalid input."
+    "Arily:VietQr:InvalidInput": "Cannot generate QR: invalid input.",
+    "Permission:FarmerAccessLinks": "Farmer access links",
+    "Permission:FarmerAccessLinks.Issue": "Issue farmer access links",
+    "Permission:FarmerAccessLinks.Revoke": "Revoke farmer access links",
+    "Arily:FarmerLink:NoConsent": "The farmer has not consented to viewing debt via web link.",
+    "Arily:FarmerLink:InvalidValidDays": "Link validity must be between 1 and 30 days.",
+    "Arily:FarmerLink:FarmerInactive": "This farmer is not active.",
+    "Arily:FarmerLink:NotFound": "Link not found."
   }
 }

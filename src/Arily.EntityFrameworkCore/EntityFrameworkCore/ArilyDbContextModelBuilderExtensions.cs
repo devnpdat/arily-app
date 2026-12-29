@@ -3,6 +3,7 @@ using Arily.Collection;
 using Arily.Consents;
 using Arily.Crm;
 using Arily.Disputes;
+using Arily.FarmerLinks;
 using Arily.Finance;
 using Arily.Inventory;
 using Arily.Sales;
@@ -26,6 +27,35 @@ public static class ArilyDbContextModelBuilderExtensions
         builder.ConfigureSales();
         builder.ConfigureDisputes();
         builder.ConfigureConsents();
+        builder.ConfigureFarmerLinks();
+    }
+
+    // ──────────────────────────────────────────────
+    // FARMER LINKS (P1-02)
+    // ──────────────────────────────────────────────
+    public static void ConfigureFarmerLinks(this ModelBuilder builder)
+    {
+        builder.Entity<FarmerAccessLink>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "FarmerAccessLinks", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.TokenHash).IsRequired().HasMaxLength(FarmerAccessLink.TokenHashLength);
+            b.Property(x => x.TokenPrefix).IsRequired().HasMaxLength(FarmerAccessLink.TokenPrefixLength);
+            b.Property(x => x.RevokeReason).HasMaxLength(FarmerAccessLink.RevokeReasonMaxLength);
+            // Unique toàn cục (không kèm TenantId): tra link ẩn danh theo hash.
+            b.HasIndex(x => x.TokenHash).IsUnique().HasDatabaseName("UX_FarmerAccessLinks_TokenHash");
+            b.HasIndex(x => new { x.TenantId, x.ClientRequestId }).IsUnique().HasDatabaseName("UX_FarmerAccessLinks_ClientRequestId");
+            b.HasIndex(x => new { x.TenantId, x.FarmerId, x.ExpiresAt }).HasDatabaseName("IX_FarmerAccessLinks_Farmer_ExpiresAt");
+        });
+
+        builder.Entity<FarmerLinkAccessLog>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "FarmerLinkAccessLogs", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.IpHash).HasMaxLength(FarmerLinkAccessLog.IpHashMaxLength);
+            b.Property(x => x.UserAgent).HasMaxLength(FarmerLinkAccessLog.UserAgentMaxLength);
+            b.HasIndex(x => new { x.TenantId, x.LinkId, x.CreationTime }).HasDatabaseName("IX_FarmerLinkAccessLogs_Link_Time");
+        });
     }
 
     // ──────────────────────────────────────────────

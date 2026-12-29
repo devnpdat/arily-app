@@ -116,6 +116,13 @@ public class ArilyDbContext :
 
     #endregion
 
+    #region FarmerLinks
+
+    public DbSet<Arily.FarmerLinks.FarmerAccessLink> FarmerAccessLinks { get; set; }
+    public DbSet<Arily.FarmerLinks.FarmerLinkAccessLog> FarmerLinkAccessLogs { get; set; }
+
+    #endregion
+
     public ArilyDbContext(DbContextOptions<ArilyDbContext> options)
         : base(options)
     {

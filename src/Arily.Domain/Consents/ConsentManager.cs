@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Arily.Crm;
 using Arily.Enums;
+using Arily.FarmerLinks;
 using Arily.Finance;
 using Volo.Abp;
 using Volo.Abp.Domain.Entities;
@@ -27,6 +28,7 @@ public class ConsentManager : DomainService
     private readonly IConsentCache _cache;
     private readonly ICurrentUser _currentUser;
     private readonly IUnitOfWorkManager _uowManager;
+    private readonly FarmerAccessLinkManager _linkManager;
 
     public ConsentManager(
         IRepository<ConsentRecord, Guid> consentRepository,
@@ -35,8 +37,10 @@ public class ConsentManager : DomainService
         FarmerDebtLedgerManager debtLedgerManager,
         IConsentCache cache,
         ICurrentUser currentUser,
-        IUnitOfWorkManager uowManager)
+        IUnitOfWorkManager uowManager,
+        FarmerAccessLinkManager linkManager)
     {
+        _linkManager = linkManager;
         _currentUser = currentUser;
         _uowManager = uowManager;
         _consentRepository = consentRepository;
@@ -126,7 +130,13 @@ public class ConsentManager : DomainService
             ?? throw new EntityNotFoundException(typeof(ConsentRecord), consentId);
 
         if (record.Withdraw(Clock.Now, via, _currentUser.Id))
+        {
             await _consentRepository.UpdateAsync(record, autoSave: true);
+
+            // Rút đồng ý xem công nợ thì mọi link đã cấp mất hiệu lực, cùng UoW (P1-02).
+            if (record.Purpose == ConsentPurpose.DebtView)
+                await _linkManager.RevokeAllForFarmerAsync(farmerId, "ConsentWithdrawn");
+        }
 
         await InvalidateAsync(farmerId, record.Purpose, record.Channel);
         return record;

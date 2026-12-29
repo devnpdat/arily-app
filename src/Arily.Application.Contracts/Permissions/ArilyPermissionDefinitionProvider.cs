@@ -83,6 +83,11 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         policies.AddChild(ArilyPermissions.PrivacyPolicies.Manage, L("Permission:PrivacyPolicies.Manage"));
 
         g.AddPermission(ArilyPermissions.Pii.ViewFullPhone, L("Permission:Pii.ViewFullPhone"));
+
+        // Link xem công nợ cho nông dân (P1-02)
+        var farmerLinks = g.AddPermission(ArilyPermissions.FarmerAccessLinks.Default, L("Permission:FarmerAccessLinks"));
+        farmerLinks.AddChild(ArilyPermissions.FarmerAccessLinks.Issue, L("Permission:FarmerAccessLinks.Issue"));
+        farmerLinks.AddChild(ArilyPermissions.FarmerAccessLinks.Revoke, L("Permission:FarmerAccessLinks.Revoke"));
     }
 
     private static void AddCrud(PermissionGroupDefinition g, string defaultPerm, string name)

@@ -191,6 +191,13 @@ public static class ArilyPermissions
         public const string Manage = Default + ".Manage";
     }
 
+    public static class FarmerAccessLinks
+    {
+        public const string Default = GroupName + ".FarmerAccessLinks";
+        public const string Issue = Default + ".Issue";
+        public const string Revoke = Default + ".Revoke";
+    }
+
     public static class Pii
     {
         public const string Default = GroupName + ".Pii";

@@ -92,6 +92,13 @@
     "Arily:PaymentIntent:BankReferenceTooLong": "Mã giao dịch ngân hàng quá dài (tối đa 100 ký tự).",
     "Arily:PaymentIntent:ClientRequestConflict": "Mã yêu cầu này đã được dùng cho một lệnh trả tiền khác.",
     "Arily:VietQr:InvalidInput": "Không tạo được mã QR: dữ liệu không hợp lệ.",
-    "Permission:DeductionReasons.Edit": "Sửa lý do trừ"
+    "Permission:DeductionReasons.Edit": "Sửa lý do trừ",
+    "Permission:FarmerAccessLinks": "Link xem công nợ của nông dân",
+    "Permission:FarmerAccessLinks.Issue": "Cấp link xem công nợ",
+    "Permission:FarmerAccessLinks.Revoke": "Thu hồi link xem công nợ",
+    "Arily:FarmerLink:NoConsent": "Nông dân chưa đồng ý xem công nợ qua đường link.",
+    "Arily:FarmerLink:InvalidValidDays": "Thời hạn link phải từ 1 đến 30 ngày.",
+    "Arily:FarmerLink:FarmerInactive": "Nông dân này không còn hoạt động.",
+    "Arily:FarmerLink:NotFound": "Không tìm thấy link."
   }
 }

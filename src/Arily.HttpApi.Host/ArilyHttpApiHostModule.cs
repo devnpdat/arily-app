@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,6 +71,7 @@ public class ArilyHttpApiHostModule : AbpModule
         ConfigureAuditLogging(context, configuration);
         ConfigureRedis(context, configuration);
         ConfigureCors(context, configuration);
+        ConfigureRateLimiting(context, configuration);
         ConfigureSwaggerServices(context, configuration);
 
         context.Services.AddHttpClient();
@@ -142,6 +145,34 @@ public class ArilyHttpApiHostModule : AbpModule
             });
     }
 
+    /// <summary>Giới hạn req/phút theo IP (mặc định 120, cấu hình App:FarmerPortal:RateLimitPerMinute) cho trang ẩn danh /f/{token}; quá hạn mức trả 429.</summary>
+    private static void ConfigureRateLimiting(ServiceConfigurationContext context, IConfiguration configuration)
+    {
+        // Mạng di động VN dùng CGNAT nên nhiều nông dân chung 1 IP; token 256 bit không dò được nên hạn mức khá rộng.
+        var permitLimit = int.TryParse(configuration["App:FarmerPortal:RateLimitPerMinute"], out var configured) && configured > 0
+            ? configured
+            : 120;
+        context.Services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = Microsoft.AspNetCore.Http.StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(Arily.Controllers.FarmerLinks.FarmerPortalController.PolicyName, httpContext =>
+                System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = permitLimit,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
+            options.OnRejected = (ctx, _) =>
+            {
+                ctx.HttpContext.Response.Headers["Retry-After"] = "60";
+                ctx.HttpContext.Response.Headers["Cache-Control"] = "no-store";
+                return ValueTask.CompletedTask;
+            };
+        });
+    }
+
     private void ConfigureCors(ServiceConfigurationContext context, IConfiguration configuration)
     {
         context.Services.AddCors(options =>
@@ -174,7 +205,23 @@ public class ArilyHttpApiHostModule : AbpModule
 
         app.UseAbpRequestLocalization();
         app.UseCorrelationId();
+
+        // Chỉ bật khi chạy sau reverse proxy/ingress để lấy đúng IP client (rate limit, IpHash).
+        if (context.ServiceProvider.GetRequiredService<IConfiguration>().GetValue<bool>("App:ForwardedHeaders:Enabled"))
+        {
+            var forwardedOptions = new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions
+            {
+                ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                                   | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
+                ForwardLimit = 1
+            };
+            forwardedOptions.KnownNetworks.Clear();
+            forwardedOptions.KnownProxies.Clear();
+            app.UseForwardedHeaders(forwardedOptions);
+        }
+
         app.UseRouting();
+        app.UseRateLimiter();
         app.UseCors();
         app.UseAuthentication();
         app.UseAbpOpenIddictValidation();

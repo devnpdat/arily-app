@@ -71,4 +71,8 @@ public static class ArilyDomainErrorCodes
     public const string PaymentIntentBankReferenceTooLong = "Arily:PaymentIntent:BankReferenceTooLong";
     public const string PaymentIntentClientRequestConflict = "Arily:PaymentIntent:ClientRequestConflict";
     public const string VietQrInvalidInput = "Arily:VietQr:InvalidInput";
+    public const string FarmerLinkNoConsent = "Arily:FarmerLink:NoConsent";
+    public const string FarmerLinkInvalidValidDays = "Arily:FarmerLink:InvalidValidDays";
+    public const string FarmerLinkFarmerInactive = "Arily:FarmerLink:FarmerInactive";
+    public const string FarmerLinkNotFound = "Arily:FarmerLink:NotFound";
 }
