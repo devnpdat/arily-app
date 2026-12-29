@@ -143,6 +143,15 @@
     "Arily:Inventory:LotNotFound": "Lot not found.",
     "Arily:Inventory:Busy": "The system is busy updating this inventory. Please try again.",
     "Arily:Inventory:LotCodeConflict": "Could not generate a unique lot code for this purchase order.",
-    "Arily:PurchaseOrder:GardenMismatch": "The garden does not belong to this farmer."
+    "Arily:PurchaseOrder:GardenMismatch": "The garden does not belong to this farmer.",
+    "Arily:GardenBoundary:TooLarge": "The garden boundary data is too large (max 64 KB).",
+    "Arily:GardenBoundary:InvalidJson": "The garden boundary is not valid GeoJSON.",
+    "Arily:GardenBoundary:NotPolygon": "The garden boundary must be a GeoJSON geometry of type Polygon.",
+    "Arily:GardenBoundary:HolesNotSupported": "The garden boundary must have exactly one outer ring (holes are not supported).",
+    "Arily:GardenBoundary:PointCountInvalid": "The garden boundary must have between 4 and 500 points.",
+    "Arily:GardenBoundary:NotClosed": "The garden boundary is not closed: the last point must equal the first point.",
+    "Arily:GardenBoundary:CoordinateOutOfRange": "A boundary coordinate is out of range (longitude -180 to 180, latitude -90 to 90).",
+    "Arily:GardenBoundary:AreaOutOfRange": "The garden boundary area must be greater than 0 and at most 1000 hectares.",
+    "Arily:GardenBoundary:SelfIntersecting": "The garden boundary crosses itself. Please redraw it without crossing edges."
   }
 }

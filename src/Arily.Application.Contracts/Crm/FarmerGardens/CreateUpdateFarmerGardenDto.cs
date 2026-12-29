@@ -22,6 +22,16 @@ public class CreateUpdateFarmerGardenDto
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
 
+    /// <summary>
+    /// GeoJSON Polygon (chỉ geometry). Server tự tính diện tích.
+    /// Update: null/rỗng = GIỮ NGUYÊN ranh giới hiện có (muốn xoá phải đặt <see cref="ClearBoundary"/>).
+    /// </summary>
+    [StringLength(64 * 1024)]
+    public string? BoundaryGeoJson { get; set; }
+
+    /// <summary>Chỉ dùng khi Update: true = xoá ranh giới và diện tích (ưu tiên hơn BoundaryGeoJson).</summary>
+    public bool ClearBoundary { get; set; }
+
     [StringLength(500)]
     public string? Address { get; set; }
 

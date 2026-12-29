@@ -29,7 +29,9 @@ public class ArilyApplicationAutoMapperProfile : Profile
         CreateMap<CreateUpdateFarmerGardenDto, FarmerGarden>()
             .IgnoreFullAuditedObjectProperties()
             .Ignore(x => x.Id)
-            .Ignore(x => x.FarmerId);
+            .Ignore(x => x.FarmerId)
+            .Ignore(x => x.BoundaryGeoJson)
+            .Ignore(x => x.BoundaryAreaHectare);
 
         CreateMap<CollectionSession, CollectionSessionDto>();
         CreateMap<PurchaseOrder, PurchaseOrderDto>();

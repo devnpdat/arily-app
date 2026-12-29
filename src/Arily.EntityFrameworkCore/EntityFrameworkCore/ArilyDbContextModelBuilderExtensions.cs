@@ -306,6 +306,8 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.EstimatedYieldKg).HasColumnType("numeric(18,3)");
             b.Property(x => x.Address).HasMaxLength(500);
             b.Property(x => x.Note).HasMaxLength(1000);
+            b.Property(x => x.BoundaryGeoJson).HasColumnType("text");
+            b.Property(x => x.BoundaryAreaHectare).HasColumnType("numeric(18,4)");
             b.HasIndex(x => new { x.TenantId, x.FarmerId });
         });
 

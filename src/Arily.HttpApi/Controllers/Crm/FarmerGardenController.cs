@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Volo.Abp.Application.Dtos;
+using Volo.Abp.Content;
 
 namespace Arily.Controllers.Crm;
 
@@ -39,6 +40,23 @@ public class FarmerGardenController : ArilyController
     {
         _logger.LogInformation("GetFarmerGardenList: farmerId={FarmerId}", farmerId);
         return await _farmerGardenAppService.GetListAsync(farmerId);
+    }
+
+    [HttpGet("~/api/app/farmer-gardens/missing-location")]
+    [Authorize(ArilyPermissions.FarmerGardens.Default)]
+    public async Task<PagedResultDto<MissingLocationGardenDto>> GetMissingLocationListAsync([FromQuery] GetMissingLocationGardensInput input)
+    {
+        _logger.LogInformation("GetMissingLocationGardens: categoryId={CategoryId} skip={Skip} max={Max}",
+            input.ProductCategoryId, input.SkipCount, input.MaxResultCount);
+        return await _farmerGardenAppService.GetMissingLocationListAsync(input);
+    }
+
+    [HttpGet("~/api/app/farmer-gardens/missing-location/export")]
+    [Authorize(ArilyPermissions.FarmerGardens.Default)]
+    public async Task<IRemoteStreamContent> ExportMissingLocationCsvAsync([FromQuery] GetMissingLocationGardensInput input)
+    {
+        _logger.LogInformation("ExportMissingLocationGardens: categoryId={CategoryId}", input.ProductCategoryId);
+        return await _farmerGardenAppService.ExportMissingLocationCsvAsync(input);
     }
 
     [HttpPost]

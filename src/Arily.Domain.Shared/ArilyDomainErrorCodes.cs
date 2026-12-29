@@ -105,6 +105,17 @@ public static class ArilyDomainErrorCodes
     public const string InventoryLotCodeConflict = "Arily:Inventory:LotCodeConflict";
     public const string PurchaseOrderGardenMismatch = "Arily:PurchaseOrder:GardenMismatch";
 
+    // P2-07: ranh giới vườn
+    public const string GardenBoundaryTooLarge = "Arily:GardenBoundary:TooLarge";
+    public const string GardenBoundaryInvalidJson = "Arily:GardenBoundary:InvalidJson";
+    public const string GardenBoundaryNotPolygon = "Arily:GardenBoundary:NotPolygon";
+    public const string GardenBoundaryHolesNotSupported = "Arily:GardenBoundary:HolesNotSupported";
+    public const string GardenBoundaryPointCountInvalid = "Arily:GardenBoundary:PointCountInvalid";
+    public const string GardenBoundaryNotClosed = "Arily:GardenBoundary:NotClosed";
+    public const string GardenBoundaryCoordinateOutOfRange = "Arily:GardenBoundary:CoordinateOutOfRange";
+    public const string GardenBoundaryAreaOutOfRange = "Arily:GardenBoundary:AreaOutOfRange";
+    public const string GardenBoundarySelfIntersecting = "Arily:GardenBoundary:SelfIntersecting";
+
     // P1-10: cân
     public const string ScaleNotFound = "Arily:Scale:NotFound";
     public const string ScaleInactive = "Arily:Scale:Inactive";

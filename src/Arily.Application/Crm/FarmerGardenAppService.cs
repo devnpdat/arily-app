@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using Arily.Crm.FarmerGardens;
+using Arily.Enums;
 using Arily.Redis;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
+using Volo.Abp.Content;
 using Volo.Abp.Domain.Repositories;
 
 namespace Arily.Crm;
@@ -74,6 +78,7 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
             Note = input.Note,
             Status = input.Status
         };
+        entity.SetBoundary(input.BoundaryGeoJson);
         await _gardenRepository.InsertAsync(entity);
         var dto = ObjectMapper.Map<FarmerGarden, FarmerGardenDto>(entity);
 
@@ -94,12 +99,94 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
         entity.Address = input.Address;
         entity.Note = input.Note;
         entity.Status = input.Status;
+        // BoundaryGeoJson null/rỗng = giữ nguyên ranh giới đã đo; chỉ ClearBoundary=true mới xoá (ưu tiên hơn BoundaryGeoJson).
+        if (input.ClearBoundary)
+            entity.SetBoundary(null);
+        else if (!string.IsNullOrWhiteSpace(input.BoundaryGeoJson))
+            entity.SetBoundary(input.BoundaryGeoJson);
         await _gardenRepository.UpdateAsync(entity);
         var dto = ObjectMapper.Map<FarmerGarden, FarmerGardenDto>(entity);
 
         await _redis.StringSetAsync(RedisKeys.FarmerGarden(CurrentTenant.Id, id), dto, RedisTtl.MasterData);
         await _redis.HashSetAsync(RedisKeys.FarmerGardenList(CurrentTenant.Id, farmerId), id.ToString(), dto, RedisTtl.MasterData);
         return dto;
+    }
+
+    public async Task<PagedResultDto<MissingLocationGardenDto>> GetMissingLocationListAsync(GetMissingLocationGardensInput input)
+    {
+        var query = await BuildMissingLocationQueryAsync(input.ProductCategoryId);
+        var total = await AsyncExecuter.CountAsync(query);
+        var rows = await AsyncExecuter.ToListAsync(query.Skip(input.SkipCount).Take(input.MaxResultCount));
+        return new PagedResultDto<MissingLocationGardenDto>(total, rows);
+    }
+
+    public async Task<IRemoteStreamContent> ExportMissingLocationCsvAsync(GetMissingLocationGardensInput input)
+    {
+        var query = await BuildMissingLocationQueryAsync(input.ProductCategoryId);
+        var rows = await AsyncExecuter.ToListAsync(query.Take(MaxExportRows));
+
+        var sb = new StringBuilder();
+        sb.Append(string.Join(",", "Mã nông dân", "Tên nông dân", "Tên vườn", "Danh mục (Id)", "Có điểm", "Có ranh giới")).Append("\r\n");
+        foreach (var r in rows)
+        {
+            sb.Append(string.Join(",",
+                CsvCell(r.FarmerCode),
+                CsvCell(r.FarmerName),
+                CsvCell(r.GardenName),
+                CsvCell(r.ProductCategoryId.ToString()),
+                CsvCell(r.HasPoint ? "Có" : "Chưa"),
+                CsvCell(r.HasBoundary ? "Có" : "Chưa"))).Append("\r\n");
+        }
+
+        var utf8Bom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
+        var body = utf8Bom.GetBytes(sb.ToString());
+        var bytes = new byte[3 + body.Length];
+        utf8Bom.GetPreamble().CopyTo(bytes, 0);
+        body.CopyTo(bytes, 3);
+
+        var fileName = $"vuon-thieu-toa-do-{Clock.Now:yyyyMMdd}.csv";
+        return new RemoteStreamContent(new MemoryStream(bytes), fileName, "text/csv");
+    }
+
+    private const int MaxExportRows = 5000;
+
+    /// <summary>Escape CSV chuẩn (dấu phẩy, ngoặc kép, xuống dòng) và chặn CSV injection (= + - @, tab, CR đầu ô).</summary>
+    private static string CsvCell(string? value)
+    {
+        var v = value ?? string.Empty;
+        if (v.Length > 0 && (v[0] is '=' or '+' or '-' or '@' or '\t' or '\r'))
+            v = "'" + v;
+        if (v.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0)
+            v = "\"" + v.Replace("\"", "\"\"") + "\"";
+        return v;
+    }
+
+    private async Task<IQueryable<MissingLocationGardenDto>> BuildMissingLocationQueryAsync(Guid? productCategoryId)
+    {
+        var gardens = (await _gardenRepository.GetQueryableAsync())
+            .Where(g => g.Status == CommonStatus.Active
+                        && (g.Latitude == null || g.Longitude == null || g.BoundaryGeoJson == null));
+        if (productCategoryId.HasValue)
+        {
+            var categoryId = productCategoryId.Value;
+            gardens = gardens.Where(g => g.ProductCategoryId == categoryId);
+        }
+
+        var farmers = await _farmerRepository.GetQueryableAsync();
+        return from g in gardens
+               join f in farmers on g.FarmerId equals f.Id
+               orderby g.GardenName, g.Id
+               select new MissingLocationGardenDto
+               {
+                   GardenId = g.Id,
+                   GardenName = g.GardenName,
+                   FarmerId = f.Id,
+                   FarmerCode = f.Code,
+                   FarmerName = f.FullName,
+                   ProductCategoryId = g.ProductCategoryId,
+                   HasPoint = g.Latitude != null && g.Longitude != null,
+                   HasBoundary = g.BoundaryGeoJson != null
+               };
     }
 
     public async Task DeleteAsync(Guid farmerId, Guid id)

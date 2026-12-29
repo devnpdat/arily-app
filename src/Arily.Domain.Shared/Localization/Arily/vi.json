@@ -144,6 +144,15 @@
     "Arily:Inventory:LotNotFound": "Không tìm thấy lô hàng.",
     "Arily:Inventory:Busy": "Hệ thống đang cập nhật tồn kho này. Vui lòng thử lại.",
     "Arily:Inventory:LotCodeConflict": "Không sinh được mã lô duy nhất cho đơn mua này.",
-    "Arily:PurchaseOrder:GardenMismatch": "Vườn không thuộc nông dân của đơn mua."
+    "Arily:PurchaseOrder:GardenMismatch": "Vườn không thuộc nông dân của đơn mua.",
+    "Arily:GardenBoundary:TooLarge": "Dữ liệu ranh giới vườn quá lớn (tối đa 64 KB).",
+    "Arily:GardenBoundary:InvalidJson": "Ranh giới vườn không phải GeoJSON hợp lệ.",
+    "Arily:GardenBoundary:NotPolygon": "Ranh giới vườn phải là geometry GeoJSON kiểu Polygon.",
+    "Arily:GardenBoundary:HolesNotSupported": "Ranh giới vườn chỉ được có đúng 1 vòng ngoài (không hỗ trợ vòng lỗ).",
+    "Arily:GardenBoundary:PointCountInvalid": "Ranh giới vườn phải có từ 4 đến 500 điểm.",
+    "Arily:GardenBoundary:NotClosed": "Ranh giới vườn chưa khép kín: điểm cuối phải trùng điểm đầu.",
+    "Arily:GardenBoundary:CoordinateOutOfRange": "Có toạ độ ngoài phạm vi cho phép (kinh độ -180 đến 180, vĩ độ -90 đến 90).",
+    "Arily:GardenBoundary:AreaOutOfRange": "Diện tích ranh giới vườn phải lớn hơn 0 và không quá 1000 ha.",
+    "Arily:GardenBoundary:SelfIntersecting": "Ranh giới vườn tự cắt nhau. Vui lòng vẽ lại, các cạnh không được giao nhau."
   }
 }

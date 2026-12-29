@@ -13,6 +13,8 @@ public class FarmerGardenDto : FullAuditedEntityDto<Guid>
     public decimal? EstimatedYieldKg { get; set; }
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
+    public string? BoundaryGeoJson { get; set; }
+    public decimal? BoundaryAreaHectare { get; set; }
     public string? Address { get; set; }
     public string? Note { get; set; }
     public CommonStatus Status { get; set; }
