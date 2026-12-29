@@ -49,6 +49,8 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
     private readonly FarmerDebtLedgerManager _ledgerManager;
     private readonly ITenantStore _tenantStore;
     private readonly IRepository<PriceCommitment, Guid> _priceCommitmentRepository;
+    private readonly IRepository<HarvestForecast, Guid> _harvestForecastRepository;
+    private readonly HarvestForecastManager _harvestForecastManager;
 
     public FarmerPortalAppService(
         FarmerAccessLinkManager linkManager,
@@ -68,8 +70,12 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         IRepository<Product, Guid> productRepository,
         FarmerDebtLedgerManager ledgerManager,
         ITenantStore tenantStore,
-        IRepository<PriceCommitment, Guid> priceCommitmentRepository)
+        IRepository<PriceCommitment, Guid> priceCommitmentRepository,
+        IRepository<HarvestForecast, Guid> harvestForecastRepository,
+        HarvestForecastManager harvestForecastManager)
     {
+        _harvestForecastRepository = harvestForecastRepository;
+        _harvestForecastManager = harvestForecastManager;
         _priceCommitmentRepository = priceCommitmentRepository;
         _ledgerManager = ledgerManager;
         _tenantStore = tenantStore;
@@ -428,6 +434,91 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
             },
             DeniedAction);
 
+    public Task<FarmerPortalActionResult> CreateHarvestForecastAsync(
+        string? token, CreateFarmerHarvestForecastInput input, string? ip, string? userAgent)
+        => WithValidLinkAsync(token, ip, userAgent,
+            async ctx =>
+            {
+                if (input == null)
+                    return ActionOutcome(FarmerPortalOutcome.InvalidInput);
+
+                try
+                {
+                    // Manager khoá nông dân, kiểm sản phẩm Active, vườn thuộc nông dân, ngày/kg và giới hạn 20 dự báo Active.
+                    await _harvestForecastManager.CreateAsync(
+                        ctx.Farmer.Id, input.ProductId, input.GardenId, input.ExpectedFrom, input.ExpectedTo,
+                        input.EstimatedKg, input.Note, HarvestForecastSource.Portal, _ipHasher.Hash(ip));
+                }
+                catch (BusinessException ex) when (ex.Code == ArilyDomainErrorCodes.HarvestForecastGardenMismatch)
+                {
+                    // Vườn của người khác: cùng kết quả với token sai.
+                    return NotFoundAction();
+                }
+                catch (BusinessException ex) when (ex.Code == ArilyDomainErrorCodes.HarvestForecastTooManyActive)
+                {
+                    return ActionOutcome(FarmerPortalOutcome.TooManyForecasts);
+                }
+                catch (BusinessException)
+                {
+                    return ActionOutcome(FarmerPortalOutcome.InvalidInput);
+                }
+
+                return ActionOutcome(FarmerPortalOutcome.Ok);
+            },
+            DeniedAction);
+
+    public Task<FarmerPortalActionResult> CancelHarvestForecastAsync(string? token, Guid id, string? ip, string? userAgent)
+        => WithValidLinkAsync(token, ip, userAgent,
+            async ctx =>
+            {
+                await _ledgerManager.AcquireFarmerLockAsync(ctx.Farmer.Id);
+
+                var query = (await _harvestForecastRepository.GetQueryableAsync())
+                    .Where(x => x.Id == id && x.FarmerId == ctx.Farmer.Id);
+                var found = await AsyncExecuter.FirstOrDefaultAsync(query);
+                if (found == null)
+                    return NotFoundAction();
+
+                if (found.Status == HarvestForecastStatus.Cancelled)
+                    return new FarmerPortalActionResult
+                    {
+                        Status = FarmerLinkAccessResult.Ok,
+                        Outcome = FarmerPortalOutcome.Ok,
+                        AlreadyExisted = true
+                    };
+
+                try
+                {
+                    found.Cancel();
+                }
+                catch (BusinessException)
+                {
+                    // Đã thu hoạch xong: không huỷ được.
+                    return ActionOutcome(FarmerPortalOutcome.InvalidInput);
+                }
+
+                try
+                {
+                    await _harvestForecastRepository.UpdateAsync(found, autoSave: true);
+                }
+                catch (AbpDbConcurrencyException)
+                {
+                    var current = await AsyncExecuter.FirstOrDefaultAsync(
+                        (await _harvestForecastRepository.GetQueryableAsync()).Where(x => x.Id == id && x.FarmerId == ctx.Farmer.Id));
+                    return current?.Status == HarvestForecastStatus.Cancelled
+                        ? new FarmerPortalActionResult
+                        {
+                            Status = FarmerLinkAccessResult.Ok,
+                            Outcome = FarmerPortalOutcome.Ok,
+                            AlreadyExisted = true
+                        }
+                        : ActionOutcome(FarmerPortalOutcome.InvalidInput);
+                }
+
+                return ActionOutcome(FarmerPortalOutcome.Ok);
+            },
+            DeniedAction);
+
     private async Task<PriceCommitment?> FindPriceCommitmentOfFarmerAsync(Guid farmerId, Guid id)
     {
         // Đang trong tenant của link; điều kiện FarmerId loại giá hẹn của nông dân khác.
@@ -697,9 +788,12 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         var page = rows.Take(PageSize).ToList();
         var balance = VndMoney.Round(latest?.RunningBalance ?? 0m);
         var commitments = await BuildPriceCommitmentRowsAsync(farmer.Id, now);
+        var (forecasts, productOptions) = await BuildHarvestForecastPartsAsync(farmer.Id);
         return new FarmerPortalViewModel
         {
             PriceCommitments = commitments,
+            HarvestForecasts = forecasts,
+            ProductOptions = productOptions,
             DisplayName = FormatName(farmer.FullName),
             MaskedPhone = PiiMasker.MaskPhone(farmer.PhoneNumber) ?? string.Empty,
             BalanceVnd = balance,
@@ -717,6 +811,42 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
             }).ToList(),
             NextCursor = hasMore ? EncodeCursor(page[^1]) : null
         };
+    }
+
+    /// <summary>P3-06: dự báo Active của nông dân (tối đa 20) và danh sách sản phẩm Active cho form.</summary>
+    private async Task<(List<PortalHarvestForecastRow>, List<PortalProductOption>)> BuildHarvestForecastPartsAsync(Guid farmerId)
+    {
+        var query = (await _harvestForecastRepository.GetQueryableAsync())
+            .Where(x => x.FarmerId == farmerId && x.Status == HarvestForecastStatus.Active)
+            .OrderBy(x => x.ExpectedFrom).ThenBy(x => x.Id)
+            .Take(HarvestForecast.MaxActivePerFarmer);
+        var items = await AsyncExecuter.ToListAsync(query);
+
+        var optionQuery = (await _productRepository.GetQueryableAsync())
+            .Where(x => x.Status == CommonStatus.Active)
+            .OrderBy(x => x.Name)
+            .Take(100);
+        var products = await AsyncExecuter.ToListAsync(optionQuery);
+        var options = products.Select(x => new PortalProductOption { Id = x.Id, Name = x.Name }).ToList();
+
+        var names = products.ToDictionary(x => x.Id, x => x.Name);
+        var missing = items.Select(x => x.ProductId).Where(x => !names.ContainsKey(x)).Distinct().ToList();
+        if (missing.Count > 0)
+        {
+            var extra = (await _productRepository.GetQueryableAsync()).Where(x => missing.Contains(x.Id));
+            foreach (var p in await AsyncExecuter.ToListAsync(extra))
+                names[p.Id] = p.Name;
+        }
+
+        var rows = items.Select(x => new PortalHarvestForecastRow
+        {
+            Id = x.Id,
+            ProductName = names.TryGetValue(x.ProductId, out var n) ? n : "nông sản",
+            ExpectedFrom = x.ExpectedFrom,
+            ExpectedTo = x.ExpectedTo,
+            EstimatedKg = x.EstimatedKg
+        }).ToList();
+        return (rows, options);
     }
 
     /// <summary>Giá hẹn Sent/Confirmed của nông dân, chưa quá HarvestTo (giờ VN), mới nhất trước.</summary>

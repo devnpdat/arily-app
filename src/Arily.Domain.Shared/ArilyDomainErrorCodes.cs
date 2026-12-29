@@ -207,4 +207,18 @@ public static class ArilyDomainErrorCodes
     public const string DeforestationEvidenceTooLong = "Arily:Deforestation:EvidenceTooLong";
     public const string DeforestationDeclaredAtInvalid = "Arily:Deforestation:DeclaredAtInvalid";
     public const string DeforestationSourceInvalid = "Arily:Deforestation:SourceInvalid";
+
+    // Dự báo thu hoạch (P3-06)
+    public const string HarvestForecastDatesInvalid = "Arily:HarvestForecast:DatesInvalid";
+    public const string HarvestForecastSpanTooLong = "Arily:HarvestForecast:SpanTooLong";
+    public const string HarvestForecastDateOutOfRange = "Arily:HarvestForecast:DateOutOfRange";
+    public const string HarvestForecastKgInvalid = "Arily:HarvestForecast:KgInvalid";
+    public const string HarvestForecastFieldInvalid = "Arily:HarvestForecast:FieldInvalid";
+    public const string HarvestForecastInvalidTransition = "Arily:HarvestForecast:InvalidTransition";
+    public const string HarvestForecastFarmerNotFound = "Arily:HarvestForecast:FarmerNotFound";
+    public const string HarvestForecastProductNotFound = "Arily:HarvestForecast:ProductNotFound";
+    public const string HarvestForecastGardenMismatch = "Arily:HarvestForecast:GardenMismatch";
+    public const string HarvestForecastTooManyActive = "Arily:HarvestForecast:TooManyActive";
+    public const string HarvestForecastNotFound = "Arily:HarvestForecast:NotFound";
+    public const string HarvestForecastCalendarRangeInvalid = "Arily:HarvestForecast:CalendarRangeInvalid";
 }

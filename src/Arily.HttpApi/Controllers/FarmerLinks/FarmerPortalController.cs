@@ -124,6 +124,42 @@ public class FarmerPortalController : ArilyController
         return PriceCommitmentResponse(result, token, "Bác đã từ chối giá hẹn.");
     }
 
+    // P3-06. Secret trong URL đóng vai trò chống CSRF (xem ghi chú ở AckAsync). Rate limit như các POST /f/ khác.
+    [HttpPost("/f/{token}/harvest-forecasts")]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> CreateHarvestForecastAsync(string token, [FromForm] CreateFarmerHarvestForecastInput input)
+    {
+        SetSecurityHeaders();
+        var result = await _appService.CreateHarvestForecastAsync(token, input, Ip(), UserAgent());
+        if (result.Status != FarmerLinkAccessResult.Ok)
+            return Refused(result.Status);
+
+        switch (result.Outcome)
+        {
+            case FarmerPortalOutcome.Ok:
+                return Html(200, FarmerPortalHtmlRenderer.RenderNotice("Đã ghi nhận lịch thu hoạch của bác.", token));
+            case FarmerPortalOutcome.TooManyForecasts:
+                return Html(429, FarmerPortalHtmlRenderer.RenderNotice(
+                    "Bác đang có quá nhiều lịch thu hoạch. Bác hãy huỷ bớt lịch cũ rồi báo lại.", token));
+            default:
+                return Html(400, FarmerPortalHtmlRenderer.RenderNotice(
+                    "Chưa ghi nhận được. Bác kiểm tra lại ngày thu hoạch, số kg và thử lại.", token));
+        }
+    }
+
+    [HttpPost("/f/{token}/harvest-forecasts/{id:guid}/cancel")]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> CancelHarvestForecastAsync(string token, Guid id)
+    {
+        SetSecurityHeaders();
+        var result = await _appService.CancelHarvestForecastAsync(token, id, Ip(), UserAgent());
+        if (result.Status != FarmerLinkAccessResult.Ok)
+            return Refused(result.Status);
+        return result.Outcome == FarmerPortalOutcome.Ok
+            ? Html(200, FarmerPortalHtmlRenderer.RenderNotice("Bác đã huỷ lịch thu hoạch này.", token))
+            : Html(400, FarmerPortalHtmlRenderer.RenderNotice("Lịch này không huỷ được. Bác hãy hỏi thương lái.", token));
+    }
+
     private IActionResult PriceCommitmentResponse(FarmerPortalActionResult result, string token, string okMessage)
     {
         if (result.Status != FarmerLinkAccessResult.Ok)

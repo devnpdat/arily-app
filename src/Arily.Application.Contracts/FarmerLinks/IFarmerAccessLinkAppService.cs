@@ -41,4 +41,10 @@ public interface IFarmerPortalAppService : IApplicationService
 
     /// <summary>P3-04: nông dân từ chối giá hẹn, lý do tối đa 200 ký tự (tự cắt). Đã Rejected thì trả Ok + AlreadyExisted.</summary>
     Task<FarmerPortalActionResult> RejectPriceCommitmentAsync(string? token, Guid id, string? reason, string? ip, string? userAgent);
+
+    /// <summary>P3-06: nông dân báo dự báo thu hoạch. Sản phẩm không dùng được / dữ liệu sai → InvalidInput; vườn của người khác → Status = NotFound; quá 20 dự báo Active → TooManyForecasts.</summary>
+    Task<FarmerPortalActionResult> CreateHarvestForecastAsync(string? token, CreateFarmerHarvestForecastInput input, string? ip, string? userAgent);
+
+    /// <summary>P3-06: nông dân huỷ dự báo của mình. Dự báo của người khác → Status = NotFound. Đã huỷ rồi → Ok + AlreadyExisted.</summary>
+    Task<FarmerPortalActionResult> CancelHarvestForecastAsync(string? token, Guid id, string? ip, string? userAgent);
 }

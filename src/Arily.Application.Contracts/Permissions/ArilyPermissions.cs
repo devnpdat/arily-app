@@ -249,6 +249,13 @@ public static class ArilyPermissions
         public const string Cancel = Default + ".Cancel";
     }
 
+    // Dự báo thu hoạch (P3-06)
+    public static class HarvestForecasts
+    {
+        public const string Default = GroupName + ".HarvestForecasts";
+        public const string Manage = Default + ".Manage";
+    }
+
     public static class Pii
     {
         public const string Default = GroupName + ".Pii";

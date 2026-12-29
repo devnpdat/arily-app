@@ -46,6 +46,7 @@ public class ArilyApplicationAutoMapperProfile : Profile
         CreateMap<PurchaseOrder, PurchaseOrderDto>();
         CreateMap<PriceCommitment, Arily.Collection.PriceCommitments.PriceCommitmentDto>()
             .ForMember(d => d.EffectiveStatus, o => o.Ignore());
+        CreateMap<HarvestForecast, Arily.Collection.HarvestForecasts.HarvestForecastDto>();
 
         CreateMap<Arily.PriceBoard.PriceBoardEntry, Arily.PriceBoard.PriceBoardEntryDto>();
         CreateMap<Arily.PriceBoard.PriceBoardEntry, Arily.PriceBoard.TodayPriceDto>();

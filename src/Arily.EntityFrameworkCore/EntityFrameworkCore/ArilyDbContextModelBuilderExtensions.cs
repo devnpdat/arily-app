@@ -434,6 +434,19 @@ public static class ArilyDbContextModelBuilderExtensions
                 .HasDatabaseName("IX_PriceCommitments_Farmer_Product_Status");
         });
 
+        builder.Entity<HarvestForecast>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "HarvestForecasts", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.EstimatedKg).HasColumnType("numeric(18,2)");
+            b.Property(x => x.Note).HasMaxLength(HarvestForecast.NoteMaxLength);
+            b.Property(x => x.ReportedIpHash).HasMaxLength(HarvestForecast.IpHashMaxLength);
+            b.HasIndex(x => new { x.TenantId, x.ExpectedFrom })
+                .HasDatabaseName("IX_HarvestForecasts_ExpectedFrom");
+            b.HasIndex(x => new { x.TenantId, x.FarmerId, x.Status })
+                .HasDatabaseName("IX_HarvestForecasts_Farmer_Status");
+        });
+
         builder.Entity<PurchaseOrderDetail>(b =>
         {
             b.ToTable(ArilyConsts.DbTablePrefix + "PurchaseOrderDetails", ArilyConsts.DbSchema);

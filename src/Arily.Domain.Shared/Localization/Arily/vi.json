@@ -246,6 +246,20 @@
     "Permission:PriceCommitments": "Giá hẹn",
     "Permission:PriceCommitments.Create": "Tạo giá hẹn",
     "Permission:PriceCommitments.Edit": "Sửa giá hẹn",
-    "Permission:PriceCommitments.Cancel": "Huỷ giá hẹn"
+    "Permission:PriceCommitments.Cancel": "Huỷ giá hẹn",
+    "Permission:HarvestForecasts": "Dự báo thu hoạch",
+    "Permission:HarvestForecasts.Manage": "Quản lý dự báo thu hoạch",
+    "Arily:HarvestForecast:DatesInvalid": "Ngày bắt đầu không được sau ngày kết thúc.",
+    "Arily:HarvestForecast:SpanTooLong": "Khoảng thu hoạch không được quá 60 ngày.",
+    "Arily:HarvestForecast:DateOutOfRange": "Ngày thu hoạch nằm ngoài khoảng cho phép.",
+    "Arily:HarvestForecast:KgInvalid": "Sản lượng ước tính phải lớn hơn 0 và tối đa 1.000.000 kg.",
+    "Arily:HarvestForecast:FieldInvalid": "Ghi chú quá dài (tối đa 200 ký tự).",
+    "Arily:HarvestForecast:InvalidTransition": "Dự báo này không còn ở trạng thái đang theo dõi.",
+    "Arily:HarvestForecast:FarmerNotFound": "Không tìm thấy nông dân.",
+    "Arily:HarvestForecast:ProductNotFound": "Không tìm thấy sản phẩm hoặc sản phẩm đã ngưng.",
+    "Arily:HarvestForecast:GardenMismatch": "Vườn không thuộc nông dân này.",
+    "Arily:HarvestForecast:TooManyActive": "Nông dân này đã có tối đa 20 dự báo đang theo dõi.",
+    "Arily:HarvestForecast:NotFound": "Không tìm thấy dự báo thu hoạch.",
+    "Arily:HarvestForecast:CalendarRangeInvalid": "Khoảng xem lịch phải hợp lệ và tối đa 180 ngày."
   }
 }

@@ -245,6 +245,20 @@
     "Permission:PriceCommitments": "Price commitments",
     "Permission:PriceCommitments.Create": "Create price commitments",
     "Permission:PriceCommitments.Edit": "Edit price commitments",
-    "Permission:PriceCommitments.Cancel": "Cancel price commitments"
+    "Permission:PriceCommitments.Cancel": "Cancel price commitments",
+    "Permission:HarvestForecasts": "Harvest forecasts",
+    "Permission:HarvestForecasts.Manage": "Manage harvest forecasts",
+    "Arily:HarvestForecast:DatesInvalid": "The start date must not be after the end date.",
+    "Arily:HarvestForecast:SpanTooLong": "The harvest period must not exceed 60 days.",
+    "Arily:HarvestForecast:DateOutOfRange": "The harvest dates are out of the allowed range.",
+    "Arily:HarvestForecast:KgInvalid": "Estimated quantity must be greater than 0 and at most 1,000,000 kg.",
+    "Arily:HarvestForecast:FieldInvalid": "The note is too long (max 200 characters).",
+    "Arily:HarvestForecast:InvalidTransition": "This forecast is no longer active.",
+    "Arily:HarvestForecast:FarmerNotFound": "Farmer not found.",
+    "Arily:HarvestForecast:ProductNotFound": "Product not found or inactive.",
+    "Arily:HarvestForecast:GardenMismatch": "The garden does not belong to this farmer.",
+    "Arily:HarvestForecast:TooManyActive": "This farmer already has the maximum of 20 active forecasts.",
+    "Arily:HarvestForecast:NotFound": "Harvest forecast not found.",
+    "Arily:HarvestForecast:CalendarRangeInvalid": "The calendar range must be valid and at most 180 days."
   }
 }

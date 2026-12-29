@@ -87,6 +87,33 @@ public class PortalPriceCommitmentRow
     public DateTime? ConfirmedAt { get; set; }
 }
 
+/// <summary>P3-06: dự báo thu hoạch đang theo dõi của nông dân.</summary>
+public class PortalHarvestForecastRow
+{
+    public Guid Id { get; set; }
+    public string ProductName { get; set; } = null!;
+    public DateOnly ExpectedFrom { get; set; }
+    public DateOnly ExpectedTo { get; set; }
+    public decimal? EstimatedKg { get; set; }
+}
+
+/// <summary>P3-06: sản phẩm chọn trong form báo thu hoạch.</summary>
+public class PortalProductOption
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = null!;
+}
+
+public class CreateFarmerHarvestForecastInput
+{
+    public Guid ProductId { get; set; }
+    public Guid? GardenId { get; set; }
+    public DateOnly ExpectedFrom { get; set; }
+    public DateOnly ExpectedTo { get; set; }
+    public decimal? EstimatedKg { get; set; }
+    public string? Note { get; set; }
+}
+
 public class FarmerPortalViewModel
 {
     public string DisplayName { get; set; } = null!;
@@ -109,6 +136,10 @@ public class FarmerPortalViewModel
 
     /// <summary>P3-04: giá hẹn đang chờ xác nhận (Sent) hoặc đã xác nhận (Confirmed), chưa quá hạn thu hoạch.</summary>
     public List<PortalPriceCommitmentRow> PriceCommitments { get; set; } = new();
+
+    /// <summary>P3-06: dự báo thu hoạch đang theo dõi (Active) và danh sách sản phẩm cho form.</summary>
+    public List<PortalHarvestForecastRow> HarvestForecasts { get; set; } = new();
+    public List<PortalProductOption> ProductOptions { get; set; } = new();
     public List<PortalLedgerRow> Rows { get; set; } = new();
     public string? NextCursor { get; set; }
 }
@@ -128,7 +159,8 @@ public enum FarmerPortalOutcome
     NotFound = 1,
     TooManyDisputes = 2,
     ReopenNotAllowed = 3,
-    InvalidInput = 4
+    InvalidInput = 4,
+    TooManyForecasts = 5
 }
 
 /// <summary>

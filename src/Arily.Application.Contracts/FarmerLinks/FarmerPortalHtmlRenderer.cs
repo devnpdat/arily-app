@@ -61,6 +61,8 @@ public static class FarmerPortalHtmlRenderer
             }
         }
 
+        AppendHarvestForecasts(sb, m, token);
+
         if (m.Rows.Count == 0)
         {
             sb.Append("<p>Chưa có giao dịch nào.</p>");
@@ -92,6 +94,36 @@ public static class FarmerPortalHtmlRenderer
 
         sb.Append("</body></html>");
         return sb.ToString();
+    }
+
+    private static void AppendHarvestForecasts(StringBuilder sb, FarmerPortalViewModel m, string token)
+    {
+        sb.Append("<h2>Lịch thu hoạch</h2>");
+        foreach (var f in m.HarvestForecasts)
+        {
+            sb.Append("<p>").Append(Enc(f.ProductName))
+              .Append(": từ ").Append(Enc(FormatDate(f.ExpectedFrom.ToDateTime(TimeOnly.MinValue))))
+              .Append(" đến ").Append(Enc(FormatDate(f.ExpectedTo.ToDateTime(TimeOnly.MinValue))));
+            if (f.EstimatedKg.HasValue)
+                sb.Append(", khoảng ").Append(Enc(Kg(f.EstimatedKg.Value)));
+            sb.Append(".</p><form method=\"post\" action=\"").Append(Base(token)).Append("/harvest-forecasts/")
+              .Append(f.Id.ToString()).Append("/cancel\"><button type=\"submit\">Huỷ lịch này</button></form>");
+        }
+
+        if (m.ProductOptions.Count == 0)
+            return;
+
+        sb.Append("<p>Báo vườn sắp thu hoạch:</p>")
+          .Append("<form method=\"post\" action=\"").Append(Base(token)).Append("/harvest-forecasts\">")
+          .Append("<label>Nông sản<select name=\"productId\" required>");
+        foreach (var p in m.ProductOptions)
+            sb.Append("<option value=\"").Append(p.Id.ToString()).Append("\">").Append(Enc(p.Name)).Append("</option>");
+        sb.Append("</select></label>")
+          .Append("<label>Thu hoạch từ ngày<input type=\"date\" name=\"expectedFrom\" required></label>")
+          .Append("<label>Đến ngày<input type=\"date\" name=\"expectedTo\" required></label>")
+          .Append("<label>Sản lượng ước tính (kg, không bắt buộc)<input type=\"number\" name=\"estimatedKg\" min=\"1\" max=\"1000000\" step=\"any\"></label>")
+          .Append("<label>Ghi chú (không bắt buộc)<input type=\"text\" name=\"note\" maxlength=\"200\"></label>")
+          .Append("<button type=\"submit\">Báo thu hoạch</button></form>");
     }
 
     private static string Base(string token) => "/f/" + UrlEncoder.Default.Encode(token);
