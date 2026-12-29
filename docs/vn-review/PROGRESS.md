@@ -9,9 +9,9 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 |---|---|---|---|---|---|
 | 0 – Nền tiền và cân | 29/12/2026 → 15/01/2027 | 8 | 1 | 0 | 7 |
 | 1 – MVP thương lái + nông dân | 18/01 → 31/03/2027 | 12 | 2 | 0 | 10 |
-| 2 – Offline và tuân thủ thuế | 01/04 → 30/06/2027 | 8 | 5 | 2 | 1 |
-| 3 – Truy xuất, EUDR, hợp đồng | 01/07 → 31/12/2027 | 9 | 9 | 0 | 0 |
-| **Tổng** | | **37** | **17** | **2** | **18** |
+| 2 – Offline và tuân thủ thuế | 01/04 → 30/06/2027 | 8 | 4 | 1 | 3 |
+| 3 – Truy xuất, EUDR, hợp đồng | 01/07 → 31/12/2027 | 9 | 8 | 1 | 0 |
+| **Tổng** | | **37** | **15** | **2** | **20** |
 
 ## Bảng hạng mục
 
@@ -40,12 +40,12 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | P2-01 | Offline sync mobile | 2 | Cao | ☐ Chưa | | | Cần P0-05. Client = Flutter (anh chốt 29/12) |
 | P2-02 | Bảng kê mua hàng nông sản (01/TNDN) | 2 | Cao | ☐ Chưa | | | Cần P0-08, P1-09, P1-11 |
 | P2-03 | Sổ doanh thu/chi phí hộ KD + cảnh báo ngưỡng | 2 | Cao | ☐ Chưa | | | Ngưỡng cần đối chiếu văn bản gốc |
-| P2-04 | Tích hợp HĐĐT (`IEInvoiceProvider`) | 2 | Trung bình | ☐ Chưa | | | Cần P2-05 |
-| P2-05 | `SalesOrderDetail`, server tính tổng/thuế, MST khách | 2 | Trung bình | ◐ Đang | Kiro | | |
+| P2-04 | Tích hợp HĐĐT (`IEInvoiceProvider`) | 2 | Trung bình | ◐ Đang | Kiro | | Bản khung: interface + provider giả, chưa nối VNPT/Viettel/MISA |
+| P2-05 | `SalesOrderDetail`, server tính tổng/thuế, MST khách | 2 | Trung bình | ☑ Xong | Kiro | e20b65f, 14d5bbf | Chiết khấu phân bổ trước thuế, VAT null = KCT, chặn nợ âm, kiểm tham chiếu khách/hàng/lô; test 228/228 + 267/267 |
 | P2-06 | Nối thu mua → kho/lô, `Lot.GardenId` | 2 | Trung bình | ☑ Xong | Kiro | commit 62ec77a + 273e819 (migration AddLotSourceAndGarden); em tự chạy test 154/154 + 241/241 (30/12) | Đơn mua hoàn tất tự tạo lô `LOT-{số đơn}`, trùng mã lô tay thì thêm -2, -3…; số kg = tổng kg tính tiền; mỗi đơn chỉ 1 lô (unique theo SourcePurchaseOrderId). Lô ghi vườn gốc, vườn phải đúng của nông dân. Xuất kho có khoá, không cho tồn âm. Còn: đơn bán chưa trừ kho, lô vào kho active sớm nhất, huỷ sau Hoàn tất không áp dụng |
-| P2-07 | Thu toạ độ/polygon vườn sơ bộ | 2 | Trung bình | ◐ Đang | Kiro | | Có điều kiện: khách xuất khẩu; hạn EUDR DN nhỏ 30/06/2027 |
+| P2-07 | Thu toạ độ/polygon vườn sơ bộ | 2 | Trung bình | ☑ Xong | Kiro | bf5c110, 0731876 | Polygon GeoJSON, server tính diện tích, chặn tự cắt; danh sách + CSV vườn thiếu toạ độ; test 191/191 + 251/251. Có điều kiện: khách xuất khẩu; hạn EUDR DN nhỏ 30/06/2027 |
 | P2-08 | Export và ẩn danh hoá dữ liệu chủ thể | 2 | Trung bình | ☐ Chưa | | | |
-| P3-01 | Truy xuất QR tới hộ/vườn (không lộ PII) | 3 | Trung bình | ☐ Chưa | | | |
+| P3-01 | Truy xuất QR tới hộ/vườn (không lộ PII) | 3 | Trung bình | ◐ Đang | Kiro | | |
 | P3-02 | Mã số vùng trồng + chứng nhận VietGAP/GlobalGAP | 3 | Trung bình | ☐ Chưa | | | |
 | P3-03 | Polygon đầy đủ + báo cáo thẩm định EUDR | 3 | Cao | ☐ Chưa | | | Cà phê, cao su |
 | P3-04 | Hợp đồng bao tiêu (nhẹ: xác nhận giá hẹn) | 3 | Thấp | ☐ Chưa | | | Bản đầy đủ chờ P3-09 |
@@ -81,3 +81,4 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | 30/12/2026 | P1-07 (nhập kg/yến/tạ/tấn, quy đổi chính xác, quá 3 số lẻ kg thì báo lỗi chứ không làm tròn ngầm, hiển thị "12,5 tạ (1.250 kg)") đạt vòng 1. Gộp, migration AddWeighingInputUnit, test 145/145 + 206/206. Đang chạy: P1-03d vá bảo mật trang nông dân, P1-05b báo giá qua Zalo. |
 | 30/12/2026 | P1-03c (báo kết quả khiếu nại) và P1-05b (báo giá Zalo; vòng 2: không in phiếu cho báo giá, chặn gửi lại tay, test giới hạn 500 và lỗi handler) gộp kèm 2 migration, test 145/145 + 222/222. P1-03d (vá bảo mật trang nông dân) đạt vòng 1, gộp, test 145/145 + 233/233. |
 | 30/12/2026 | P2-06 (thu mua → lô, vườn gốc; vòng 2: mã lô trùng thì thêm hậu tố) gộp, migration AddLotSourceAndGarden áp lên Postgres local, đã kiểm index, test 154/154 + 241/241. Đang chạy: P2-05 (dòng đơn bán, server tính tổng/VAT, MST khách) và P2-07 (ranh giới vườn + danh sách vườn thiếu toạ độ). |
+| 30/12/2026 | P2-07 (ranh giới vườn; vòng 2: không mất ranh giới khi sửa, chặn đa giác tự cắt, xuất CSV) và P2-05 (dòng đơn bán; vòng 2: chiết khấu trước thuế, KCT, chặn nợ âm, kiểm tham chiếu) gộp kèm migration AddGardenBoundary, AddSalesOrderDetailsAndCustomerTax, test 228/228 + 267/267. Đang chạy: P3-01 (QR truy xuất lô, không lộ PII) và P2-04 (khung HĐĐT, provider giả). |
