@@ -30,4 +30,23 @@ public static class ArilyDomainErrorCodes
     public const string PurchaseOrderLocked = "Arily:PurchaseOrder:Locked";
     public const string PurchaseOrderNotDraft = "Arily:PurchaseOrder:NotDraft";
     public const string PurchaseAdvanceOrderFarmerMismatch = "Arily:PurchaseAdvance:OrderFarmerMismatch";
+
+    public const string DeductionReasonRequired = "Arily:DeductionLine:ReasonRequired";
+    public const string DeductionReasonInvalid = "Arily:DeductionLine:ReasonInvalid";
+    public const string DeductionOtherNoteTooShort = "Arily:DeductionLine:OtherNoteTooShort";
+    public const string DeductionLineNoteTooLong = "Arily:DeductionLine:NoteTooLong";
+    public const string DeductionLineQuantityInvalid = "Arily:DeductionLine:QuantityInvalid";
+    public const string DeductionLineAmountInvalid = "Arily:DeductionLine:AmountInvalid";
+    public const string DeductionLinePercentInvalid = "Arily:DeductionLine:PercentInvalid";
+    public const string DisputeInvalidStatusTransition = "Arily:Dispute:InvalidStatusTransition";
+    public const string DisputeResolutionNoteTooShort = "Arily:Dispute:ResolutionNoteTooShort";
+    public const string DisputeResolutionNoteTooLong = "Arily:Dispute:ResolutionNoteTooLong";
+    public const string DisputeOutcomeInvalid = "Arily:Dispute:OutcomeInvalid";
+    public const string DisputeAdjustmentAmountInvalid = "Arily:Dispute:AdjustmentAmountInvalid";
+    public const string DisputeReopenWindowExpired = "Arily:Dispute:ReopenWindowExpired";
+    public const string DisputeReopenLimitReached = "Arily:Dispute:ReopenLimitReached";
+    public const string DisputeNoteTooLong = "Arily:Dispute:NoteTooLong";
+    public const string DisputeNoteRequired = "Arily:Dispute:NoteRequired";
+    public const string DisputeSubjectNotFound = "Arily:Dispute:SubjectNotFound";
+    public const string DisputeNumberGenerationFailed = "Arily:Dispute:NumberGenerationFailed";
 }

@@ -1,6 +1,7 @@
 using Arily.Catalog;
 using Arily.Collection;
 using Arily.Crm;
+using Arily.Disputes;
 using Arily.Finance;
 using Arily.Inventory;
 using Arily.Sales;
@@ -22,6 +23,70 @@ public static class ArilyDbContextModelBuilderExtensions
         builder.ConfigureInventory();
         builder.ConfigureFinance();
         builder.ConfigureSales();
+        builder.ConfigureDisputes();
+    }
+
+    // ──────────────────────────────────────────────
+    // DISPUTES (P1-03)
+    // ──────────────────────────────────────────────
+    private static void ConfigureDisputes(this ModelBuilder builder)
+    {
+        builder.Entity<DeductionReason>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "DeductionReasons", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Code).IsRequired().HasMaxLength(DeductionReason.CodeMaxLength);
+            b.Property(x => x.Name).IsRequired().HasMaxLength(DeductionReason.NameMaxLength);
+            b.Property(x => x.ExplainTemplate).HasMaxLength(DeductionReason.ExplainTemplateMaxLength);
+            b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique()
+                .HasFilter("\"IsDeleted\" = false")
+                .HasDatabaseName("UX_DeductionReasons_Code");
+        });
+
+        builder.Entity<WeighingDeductionLine>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "WeighingDeductionLines", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.ReasonCode).IsRequired().HasMaxLength(DeductionReason.CodeMaxLength);
+            b.Property(x => x.QuantityKg).HasColumnType("numeric(18,3)");
+            b.Property(x => x.Percent).HasColumnType("numeric(7,4)");
+            b.Property(x => x.Amount).HasColumnType("numeric(18,0)");
+            b.Property(x => x.Note).HasMaxLength(WeighingDeductionLine.NoteMaxLength);
+            b.HasIndex(x => new { x.TenantId, x.WeighingTicketId });
+        });
+
+        builder.Entity<Dispute>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "Disputes", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.DisputeNo).IsRequired().HasMaxLength(Dispute.DisputeNoMaxLength);
+            b.Property(x => x.FarmerNote).HasMaxLength(Dispute.FarmerNoteMaxLength);
+            b.Property(x => x.ResolutionNote).HasMaxLength(Dispute.ResolutionNoteMaxLength);
+            b.HasIndex(x => new { x.TenantId, x.DisputeNo }).IsUnique()
+                .HasDatabaseName("UX_Disputes_DisputeNo");
+            b.HasIndex(x => new { x.TenantId, x.ClientRequestId }).IsUnique()
+                .HasDatabaseName("UX_Disputes_ClientRequestId");
+            b.HasIndex(x => new { x.TenantId, x.Status, x.DueAt });
+            b.HasIndex(x => new { x.TenantId, x.FarmerId });
+            b.HasIndex(x => new { x.TenantId, x.SubjectType, x.SubjectId });
+            b.HasIndex(x => new { x.TenantId, x.PurchaseOrderId });
+        });
+
+        builder.Entity<DisputeEvent>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "DisputeEvents", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Note).HasMaxLength(DisputeEvent.NoteMaxLength);
+            b.HasIndex(x => new { x.TenantId, x.DisputeId });
+        });
+
+        builder.Entity<TicketAcknowledgement>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "TicketAcknowledgements", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.HasIndex(x => new { x.TenantId, x.WeighingTicketId, x.FarmerId }).IsUnique()
+                .HasDatabaseName("UX_TicketAcknowledgements_Ticket_Farmer");
+        });
     }
 
     // ──────────────────────────────────────────────

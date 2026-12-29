@@ -9,7 +9,10 @@ public enum FarmerDebtLedgerType
     Return = 5,
 
     /// <summary>Dòng đảo sổ khi xoá chứng từ gốc (Amount = -Amount gốc)</summary>
-    Reversal = 6
+    Reversal = 6,
+
+    /// <summary>Điều chỉnh tăng công nợ phải trả nông dân khi khiếu nại được chấp nhận (dấu DƯƠNG, cùng chiều Purchase)</summary>
+    DisputeAdjustment = 7
 }
 
 public enum CustomerDebtLedgerType

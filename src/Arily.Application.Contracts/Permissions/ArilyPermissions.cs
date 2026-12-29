@@ -148,4 +148,19 @@ public static class ArilyPermissions
     {
         public const string Default = GroupName + ".CustomerDebtLedgers";
     }
+
+    // Disputes (P1-03)
+    public static class Disputes
+    {
+        public const string Default = GroupName + ".Disputes";
+        public const string Manage = Default + ".Manage";
+        public const string Settings = Default + ".Settings";
+    }
+
+    public static class DeductionReasons
+    {
+        public const string Default = GroupName + ".DeductionReasons";
+        public const string Create = Default + ".Create";
+        public const string Edit = Default + ".Edit";
+    }
 }

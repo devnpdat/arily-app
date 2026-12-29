@@ -57,6 +57,15 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         // Sales
         AddCrud(g, ArilyPermissions.SalesOrders.Default, "SalesOrders");
         g.AddPermission(ArilyPermissions.CustomerDebtLedgers.Default, L("Permission:CustomerDebtLedgers"));
+
+        // Disputes (P1-03)
+        var disputes = g.AddPermission(ArilyPermissions.Disputes.Default, L("Permission:Disputes"));
+        disputes.AddChild(ArilyPermissions.Disputes.Manage, L("Permission:Disputes.Manage"));
+        disputes.AddChild(ArilyPermissions.Disputes.Settings, L("Permission:Disputes.Settings"));
+
+        var deductionReasons = g.AddPermission(ArilyPermissions.DeductionReasons.Default, L("Permission:DeductionReasons"));
+        deductionReasons.AddChild(ArilyPermissions.DeductionReasons.Create, L("Permission:DeductionReasons.Create"));
+        deductionReasons.AddChild(ArilyPermissions.DeductionReasons.Edit, L("Permission:DeductionReasons.Edit"));
     }
 
     private static void AddCrud(PermissionGroupDefinition g, string defaultPerm, string name)

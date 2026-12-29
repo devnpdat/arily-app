@@ -20,4 +20,7 @@ public class PurchaseOrderDto : FullAuditedEntityDto<Guid>
     public decimal NetPayableAmount { get; set; }
     public PurchaseOrderStatus Status { get; set; }
     public string? Note { get; set; }
+
+    /// <summary>Số khiếu nại chưa Resolved/Withdrawn của đơn (không chặn Complete).</summary>
+    public int OpenDisputeCount { get; set; }
 }

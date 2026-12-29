@@ -15,7 +15,7 @@ namespace Arily.Finance;
 /// Quy ước dấu (theo comment của <see cref="FarmerDebtLedger"/>): công nợ = số tiền thương lái còn phải trả nông dân.
 /// Dương = nợ tăng, âm = nợ giảm. Công nợ = Purchase - Advance - LossAdjustment - Payment.
 /// Người gọi <see cref="PostAsync"/> luôn truyền số tiền DƯƠNG (độ lớn); manager tự gán dấu theo loại:
-/// Purchase = +amount; Advance, LossAdjustment, Payment, Return = -amount
+/// Purchase, DisputeAdjustment = +amount; Advance, LossAdjustment, Payment, Return = -amount
 /// (Return: giả định là trả hàng lại cho nông dân nên nợ giảm; chưa có luồng nào gọi).
 /// RunningBalance = số dư của dòng được ghi sổ GẦN NHẤT của nông dân theo THỨ TỰ GHI SỔ
 /// (CreationTime giảm dần, rồi Id giảm dần) + Amount đã mang dấu.
@@ -104,7 +104,9 @@ public class FarmerDebtLedgerManager : DomainService
         if (existing != null)
             return existing;
 
-        var signed = ledgerType == FarmerDebtLedgerType.Purchase ? magnitude : -magnitude;
+        var signed = ledgerType is FarmerDebtLedgerType.Purchase or FarmerDebtLedgerType.DisputeAdjustment
+            ? magnitude
+            : -magnitude;
 
         return await InsertAsync(farmerId, ledgerType, signed, purchaseOrderId, referenceNo, transactionDate, note);
     }

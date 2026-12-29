@@ -4,6 +4,8 @@ public static class ArilySettings
 {
     private const string Prefix = "Arily";
 
-    //Add your own setting names here. Example:
-    //public const string MySetting1 = Prefix + ".MySetting1";
+    /// <summary>Số giờ (giờ thường) tối đa để xử lý khiếu nại, theo tenant. Mặc định 48.</summary>
+    public const string DisputeSlaHours = Prefix + ".Disputes.SlaHours";
+
+    public const int DefaultDisputeSlaHours = 48;
 }

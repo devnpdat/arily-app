@@ -1,6 +1,7 @@
 ﻿using Arily.Catalog;
 using Arily.Collection;
 using Arily.Crm;
+using Arily.Disputes;
 using Arily.Finance;
 using Arily.Inventory;
 using Arily.Sales;
@@ -92,6 +93,16 @@ public class ArilyDbContext :
 
     public DbSet<SalesOrder> SalesOrders { get; set; }
     public DbSet<CustomerDebtLedger> CustomerDebtLedgers { get; set; }
+
+    #endregion
+
+    #region Disputes
+
+    public DbSet<DeductionReason> DeductionReasons { get; set; }
+    public DbSet<WeighingDeductionLine> WeighingDeductionLines { get; set; }
+    public DbSet<Dispute> Disputes { get; set; }
+    public DbSet<DisputeEvent> DisputeEvents { get; set; }
+    public DbSet<TicketAcknowledgement> TicketAcknowledgements { get; set; }
 
     #endregion
 

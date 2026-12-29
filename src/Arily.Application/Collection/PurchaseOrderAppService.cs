@@ -20,6 +20,7 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
     private readonly IRepository<PurchaseAdvance, Guid> _advanceRepository;
     private readonly IRepository<FarmerPayment, Guid> _paymentRepository;
     private readonly FarmerDebtLedgerManager _debtLedgerManager;
+    private readonly Arily.Disputes.DisputeManager _disputeManager;
 
     public PurchaseOrderAppService(
         IRepository<PurchaseOrder, Guid> purchaseOrderRepository,
@@ -27,8 +28,10 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
         IRepository<WeighingTicket, Guid> ticketRepository,
         IRepository<PurchaseAdvance, Guid> advanceRepository,
         IRepository<FarmerPayment, Guid> paymentRepository,
-        FarmerDebtLedgerManager debtLedgerManager)
+        FarmerDebtLedgerManager debtLedgerManager,
+        Arily.Disputes.DisputeManager disputeManager)
     {
+        _disputeManager = disputeManager;
         _purchaseOrderRepository = purchaseOrderRepository;
         _sessionRepository = sessionRepository;
         _ticketRepository = ticketRepository;
@@ -98,7 +101,17 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
     public async Task<PurchaseOrderDto> GetAsync(Guid id)
     {
         var order = await _purchaseOrderRepository.GetAsync(id);
-        return ObjectMapper.Map<PurchaseOrder, PurchaseOrderDto>(order);
+        var dto = ObjectMapper.Map<PurchaseOrder, PurchaseOrderDto>(order);
+        await FillOpenDisputeCountAsync(new List<PurchaseOrderDto> { dto });
+        return dto;
+    }
+
+    /// <summary>Gắn số khiếu nại chưa Resolved/Withdrawn cho từng đơn (không chặn Complete).</summary>
+    private async Task FillOpenDisputeCountAsync(List<PurchaseOrderDto> dtos)
+    {
+        var counts = await _disputeManager.CountOpenByOrderAsync(dtos.Select(x => x.Id).ToList());
+        foreach (var dto in dtos)
+            dto.OpenDisputeCount = counts.TryGetValue(dto.Id, out var c) ? c : 0;
     }
 
     public async Task<PagedResultDto<PurchaseOrderDto>> GetListAsync(GetPurchaseOrderListInput input)
@@ -110,18 +123,17 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
             .WhereIf(input.FarmerId.HasValue, x => x.FarmerId == input.FarmerId!.Value)
             .WhereIf(input.Status.HasValue, x => x.Status == input.Status!.Value);
 
-        var totalCount = query.Count();
+        var totalCount = await AsyncExecuter.CountAsync(query);
 
-        var orders = query
-            .OrderByDescending(x => x.PurchaseDate)
-            .Skip(input.SkipCount)
-            .Take(input.MaxResultCount)
-            .ToList();
+        var orders = await AsyncExecuter.ToListAsync(
+            query
+                .OrderByDescending(x => x.PurchaseDate)
+                .Skip(input.SkipCount)
+                .Take(input.MaxResultCount));
 
-        return new PagedResultDto<PurchaseOrderDto>(
-            totalCount,
-            ObjectMapper.Map<List<PurchaseOrder>, List<PurchaseOrderDto>>(orders)
-        );
+        var dtos = ObjectMapper.Map<List<PurchaseOrder>, List<PurchaseOrderDto>>(orders);
+        await FillOpenDisputeCountAsync(dtos);
+        return new PagedResultDto<PurchaseOrderDto>(totalCount, dtos);
     }
 
     public async Task<PurchaseOrderDto> CreateAsync(CreatePurchaseOrderDto input)

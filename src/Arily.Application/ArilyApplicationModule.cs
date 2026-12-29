@@ -1,4 +1,8 @@
-﻿using Volo.Abp.Account;
+﻿using System.Threading.Tasks;
+using Arily.Disputes;
+using Volo.Abp;
+using Volo.Abp.BackgroundWorkers;
+using Volo.Abp.Account;
 using Volo.Abp.AutoMapper;
 using Volo.Abp.FeatureManagement;
 using Volo.Abp.Identity;
@@ -27,5 +31,10 @@ public class ArilyApplicationModule : AbpModule
         {
             options.AddMaps<ArilyApplicationModule>();
         });
+    }
+
+    public override async Task OnApplicationInitializationAsync(ApplicationInitializationContext context)
+    {
+        await context.AddBackgroundWorkerAsync<DisputeOverdueWorker>();
     }
 }

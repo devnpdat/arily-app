@@ -27,7 +27,7 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | P0-08 | Luật sư/kế toán xác nhận mục [CKC] ưu tiên (04 §8) | 0 | Cao | ☐ Chưa | | | Việc phi code |
 | P1-01 | Phiếu cân điện tử gửi Zalo/SMS + ảnh cân + hàng đợi/log | 1 | Cao | ☐ Chưa | | | Kênh: Zalo ZNS trước (anh chốt 29/12), SMS để sau. Cần P1-09. Spec: docs/specs/P1-01-farmer-ticket-notify.md |
 | P1-02 | Link công nợ nông dân tự xem | 1 | Cao | ☐ Chưa | | | Cần P0-03, P1-09. Spec: docs/specs/P1-02-farmer-debt-link.md |
-| P1-03 | Giải thích khấu trừ + "Tôi thấy sai" (khiếu nại) | 1 | Cao | ☐ Chưa | | | Cần P1-06. Spec: docs/specs/P1-03-deduction-explain-dispute.md |
+| P1-03 | Giải thích khấu trừ + "Tôi thấy sai" (khiếu nại) | 1 | Cao | ◐ Đang làm | | | Xong phía thương lái (dòng khấu trừ, khiếu nại, SLA, điều chỉnh sổ nợ). Còn endpoint nông dân (chờ P1-02) + thông báo (chờ P1-01). Spec: docs/specs/P1-03-deduction-explain-dispute.md |
 | P1-04 | VietQR + biên nhận (bản nhẹ) | 1 | Cao | ☐ Chưa | | | Không giữ/chi hộ tiền. Spec: docs/specs/P1-04-vietqr-receipt.md |
 | P1-05 | Bảng giá niêm yết theo ngày/phiên | 1 | Trung bình | ☐ Chưa | | | Nếu thiếu thời gian, dời sang P2 |
 | P1-06 | Trừ tạp chất/độ ẩm | 1 | Cao | ☑ Xong | | | Spec: docs/specs/P1-06-impurity-moisture.md |
@@ -69,3 +69,4 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | 29/12/2026 | P1-06 xong sau 2 vòng (vòng 2: sửa cân lại thì tính lại khoản trừ theo % và chuẩn ẩm đã lưu). Em tự chạy test 34/34 + 59/59. Bắt đầu P1-12 vòng đời đơn mua (Kiro). |
 | 29/12/2026 | Anh chốt: gửi tin Zalo ZNS trước; client Flutter; KHÔNG lưu CCCD, định danh nông dân bằng số điện thoại; cho tạo nhánh + commit (nhánh feat/vn-market-phase0-1). |
 | 29/12/2026 | P1-12 xong sau 2 vòng (vòng 2: tạm ứng phải cùng nông dân với đơn, chỉ khoá 1 nông dân). Em tự chạy test 50/50 + 70/70. Commit nhánh feat/vn-market-phase0-1 (chưa push). Tiếp: P1-03. |
+| 29/12/2026 | P1-03a (phía thương lái) xong sau 2 vòng (vòng 2: mở lại rồi xử lý lại thì đảo dòng điều chỉnh cũ; worker quá hạn dùng IClock; seed lý do khấu trừ mặc định). Em tự chạy test 50/50 + 88/88. Tiếp: P1-09 → P1-02. |
