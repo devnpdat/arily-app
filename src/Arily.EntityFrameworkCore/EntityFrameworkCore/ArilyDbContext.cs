@@ -3,6 +3,7 @@ using Arily.Collection;
 using Arily.Consents;
 using Arily.Crm;
 using Arily.Disputes;
+using Arily.EInvoicing;
 using Arily.Finance;
 using Arily.Inventory;
 using Arily.Notifications;
@@ -100,6 +101,7 @@ public class ArilyDbContext :
     public DbSet<SalesOrder> SalesOrders { get; set; }
     public DbSet<SalesOrderDetail> SalesOrderDetails { get; set; }
     public DbSet<CustomerDebtLedger> CustomerDebtLedgers { get; set; }
+    public DbSet<EInvoice> EInvoices { get; set; }
 
     #endregion
 

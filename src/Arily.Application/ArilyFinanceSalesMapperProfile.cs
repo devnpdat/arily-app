@@ -1,4 +1,5 @@
 using Arily.Disputes;
+using Arily.EInvoicing;
 using Arily.Finance;
 using Arily.Finance.FarmerDebtLedgers;
 using Arily.Finance.FarmerPayments;
@@ -26,5 +27,6 @@ public class ArilyFinanceSalesMapperProfile : Profile
         CreateMap<SalesOrderDetail, SalesOrderDetailDto>();
         CreateMap<SalesOrder, SalesOrderDto>();
         CreateMap<CustomerDebtLedger, CustomerDebtLedgerDto>();
+        CreateMap<EInvoice, EInvoiceDto>();
     }
 }

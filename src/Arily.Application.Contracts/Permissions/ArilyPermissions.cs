@@ -167,6 +167,14 @@ public static class ArilyPermissions
         public const string Delete = Default + ".Delete";
     }
 
+    // E-invoices (P2-04)
+    public static class EInvoices
+    {
+        public const string Default = GroupName + ".EInvoices";
+        public const string Issue = Default + ".Issue";
+        public const string Cancel = Default + ".Cancel";
+    }
+
     public static class CustomerDebtLedgers
     {
         public const string Default = GroupName + ".CustomerDebtLedgers";

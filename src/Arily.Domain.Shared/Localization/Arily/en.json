@@ -167,6 +167,19 @@
     "Arily:Customer:TaxCodeInvalid": "Tax code must be 10 digits, or 10 digits followed by \"-\" and 3 digits.",
     "Arily:LotTrace:LotNotFound": "The lot was not found.",
     "Arily:LotTrace:LinkNotFound": "This lot has no active traceability link.",
-    "Permission:Lots.Trace": "Manage lot traceability links"
+    "Permission:Lots.Trace": "Manage lot traceability links",
+    "Arily:EInvoice:OrderStatusInvalid": "Only confirmed, delivered or completed orders can be invoiced.",
+    "Arily:EInvoice:ProviderNotConfigured": "The e-invoice provider is not configured.",
+    "Arily:EInvoice:Busy": "This order is being invoiced by another request. Please try again.",
+    "Arily:EInvoice:NotIssued": "Only an issued e-invoice can be cancelled.",
+    "Arily:EInvoice:StatusInvalid": "The e-invoice is not in a valid status for this action.",
+    "Arily:EInvoice:RetryExhausted": "The e-invoice has reached the maximum number of attempts.",
+    "Arily:EInvoice:CancelReasonRequired": "A cancellation reason is required.",
+    "Arily:EInvoice:ProviderError": "The e-invoice provider returned an error. Please try again later.",
+    "Arily:EInvoice:TotalMismatch": "E-invoice VAT total does not match the sum of line VAT amounts.",
+    "Arily:SalesOrder:HasEInvoice": "This order already has an issued e-invoice and cannot be changed or deleted.",
+    "Permission:EInvoices": "E-invoices",
+    "Permission:EInvoices.Issue": "Issue e-invoices",
+    "Permission:EInvoices.Cancel": "Cancel e-invoices"
   }
 }

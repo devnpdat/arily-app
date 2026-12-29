@@ -3,6 +3,7 @@ using Arily.Collection;
 using Arily.Consents;
 using Arily.Crm;
 using Arily.Disputes;
+using Arily.EInvoicing;
 using Arily.Enums;
 using Arily.FarmerLinks;
 using Arily.Finance;
@@ -643,6 +644,37 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.DiscountAllocated).HasColumnType("numeric(18,2)");
             b.Property(x => x.VatAmount).HasColumnType("numeric(18,2)");
             b.HasIndex(x => new { x.TenantId, x.SalesOrderId });
+        });
+
+        builder.Entity<EInvoice>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "EInvoices", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.IdempotencyKey).IsRequired().HasMaxLength(EInvoice.IdempotencyKeyMaxLength);
+            b.Property(x => x.Provider).IsRequired().HasMaxLength(EInvoice.ProviderMaxLength);
+            b.Property(x => x.ProviderInvoiceId).HasMaxLength(EInvoice.ProviderInvoiceIdMaxLength);
+            b.Property(x => x.InvoiceSeries).HasMaxLength(EInvoice.InvoiceSeriesMaxLength);
+            b.Property(x => x.InvoiceNo).HasMaxLength(EInvoice.InvoiceNoMaxLength);
+            b.Property(x => x.LookupCode).HasMaxLength(EInvoice.LookupCodeMaxLength);
+            b.Property(x => x.LastError).HasMaxLength(EInvoice.LastErrorMaxLength);
+            b.Property(x => x.BuyerTaxCode).HasMaxLength(EInvoice.BuyerTaxCodeMaxLength);
+            b.Property(x => x.BuyerLegalName).HasMaxLength(Customer.LegalNameMaxLength);
+            b.Property(x => x.BuyerName).IsRequired().HasMaxLength(EInvoice.BuyerNameMaxLength);
+            b.Property(x => x.CancelReason).HasMaxLength(EInvoice.CancelReasonMaxLength);
+            b.Property(x => x.TotalAmount).HasColumnType("numeric(18,2)");
+            b.Property(x => x.DiscountAmount).HasColumnType("numeric(18,2)");
+            b.Property(x => x.VatAmount).HasColumnType("numeric(18,2)");
+            b.Property(x => x.NetAmount).HasColumnType("numeric(18,2)");
+            // Mỗi đơn 1 hoá đơn chưa huỷ; hoá đơn đã huỷ hoặc xoá mềm không chiếm chỗ.
+            b.HasIndex(x => new { x.TenantId, x.SalesOrderId })
+                .IsUnique()
+                .HasDatabaseName("UX_EInvoices_SalesOrder_Active")
+                .HasFilter("\"IsDeleted\" = false AND \"Status\" <> 4");
+            // Khoá provider unique theo tenant, tính cả bản ghi đã huỷ hoặc xoá mềm (generation tăng dần nên không trùng).
+            b.HasIndex(x => new { x.TenantId, x.IdempotencyKey })
+                .IsUnique()
+                .HasDatabaseName("UX_EInvoices_IdempotencyKey");
+            b.HasIndex(x => new { x.TenantId, x.Status });
         });
 
         builder.Entity<CustomerDebtLedger>(b =>

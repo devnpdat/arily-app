@@ -69,6 +69,11 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         AddCrud(g, ArilyPermissions.SalesOrders.Default, "SalesOrders");
         g.AddPermission(ArilyPermissions.CustomerDebtLedgers.Default, L("Permission:CustomerDebtLedgers"));
 
+        // E-invoices (P2-04)
+        var eInvoices = g.AddPermission(ArilyPermissions.EInvoices.Default, L("Permission:EInvoices"));
+        eInvoices.AddChild(ArilyPermissions.EInvoices.Issue, L("Permission:EInvoices.Issue"));
+        eInvoices.AddChild(ArilyPermissions.EInvoices.Cancel, L("Permission:EInvoices.Cancel"));
+
         // Disputes (P1-03)
         var disputes = g.AddPermission(ArilyPermissions.Disputes.Default, L("Permission:Disputes"));
         disputes.AddChild(ArilyPermissions.Disputes.Manage, L("Permission:Disputes.Manage"));

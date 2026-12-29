@@ -168,6 +168,19 @@
     "Arily:Customer:TaxCodeInvalid": "Mã số thuế phải gồm 10 chữ số, hoặc 10 chữ số kèm \"-\" và 3 chữ số.",
     "Arily:LotTrace:LotNotFound": "Không tìm thấy lô hàng.",
     "Arily:LotTrace:LinkNotFound": "Lô này chưa có link truy xuất nguồn gốc đang dùng.",
-    "Permission:Lots.Trace": "Quản lý link truy xuất nguồn gốc của lô"
+    "Permission:Lots.Trace": "Quản lý link truy xuất nguồn gốc của lô",
+    "Arily:EInvoice:OrderStatusInvalid": "Chỉ đơn đã xác nhận, đã giao hoặc đã hoàn thành mới xuất được hoá đơn.",
+    "Arily:EInvoice:ProviderNotConfigured": "Chưa cấu hình nhà cung cấp hoá đơn điện tử.",
+    "Arily:EInvoice:Busy": "Đơn này đang được xuất hoá đơn bởi yêu cầu khác. Vui lòng thử lại.",
+    "Arily:EInvoice:NotIssued": "Chỉ huỷ được hoá đơn điện tử đã phát hành.",
+    "Arily:EInvoice:StatusInvalid": "Trạng thái hoá đơn điện tử không cho phép thao tác này.",
+    "Arily:EInvoice:RetryExhausted": "Hoá đơn điện tử đã đạt số lần thử tối đa.",
+    "Arily:EInvoice:CancelReasonRequired": "Cần nhập lý do huỷ hoá đơn.",
+    "Arily:EInvoice:ProviderError": "Nhà cung cấp hoá đơn điện tử trả lỗi. Vui lòng thử lại sau.",
+    "Arily:EInvoice:TotalMismatch": "Tổng tiền thuế của hoá đơn không khớp tổng tiền thuế các dòng.",
+    "Arily:SalesOrder:HasEInvoice": "Đơn này đã có hoá đơn điện tử phát hành, không thể sửa hoặc xoá.",
+    "Permission:EInvoices": "Hoá đơn điện tử",
+    "Permission:EInvoices.Issue": "Xuất hoá đơn điện tử",
+    "Permission:EInvoices.Cancel": "Huỷ hoá đơn điện tử"
   }
 }

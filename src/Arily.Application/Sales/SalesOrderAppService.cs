@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Arily.Catalog;
 using Arily.Crm;
+using Arily.EInvoicing;
 using Arily.Enums;
 using Arily.Inventory;
 using Arily.Sales.SalesOrders;
@@ -20,17 +21,20 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
     private readonly IRepository<Customer, Guid> _customerRepository;
     private readonly IRepository<Product, Guid> _productRepository;
     private readonly IRepository<Lot, Guid> _lotRepository;
+    private readonly EInvoiceManager _eInvoiceManager;
 
     public SalesOrderAppService(
         IRepository<SalesOrder, Guid> repository,
         IRepository<Customer, Guid> customerRepository,
         IRepository<Product, Guid> productRepository,
-        IRepository<Lot, Guid> lotRepository)
+        IRepository<Lot, Guid> lotRepository,
+        EInvoiceManager eInvoiceManager)
     {
         _repository = repository;
         _customerRepository = customerRepository;
         _productRepository = productRepository;
         _lotRepository = lotRepository;
+        _eInvoiceManager = eInvoiceManager;
     }
 
     /// <summary>
@@ -155,6 +159,9 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
     {
         var entity = await GetWithDetailsAsync(id);
 
+        // Kiểm hoá đơn trước kiểm Draft để báo đúng nguyên nhân.
+        await _eInvoiceManager.EnsureOrderEditableAsync(id);
+
         if (entity.Status != SalesOrderStatus.Draft)
             throw new BusinessException(ArilyDomainErrorCodes.SalesOrderNotDraft);
 
@@ -178,6 +185,8 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
     public async Task DeleteAsync(Guid id)
     {
         var entity = await _repository.GetAsync(id);
+
+        await _eInvoiceManager.EnsureOrderEditableAsync(id);
 
         if (entity.Status != SalesOrderStatus.Draft)
             throw new UserFriendlyException("Chỉ có thể xóa đơn hàng ở trạng thái Draft.");
@@ -230,6 +239,9 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
     public async Task<SalesOrderDto> CancelAsync(Guid id)
     {
         var entity = await _repository.GetAsync(id);
+
+        // Muốn huỷ đơn thì phải huỷ hoá đơn Issued trước.
+        await _eInvoiceManager.EnsureOrderEditableAsync(id);
 
         if (entity.Status != SalesOrderStatus.Draft && entity.Status != SalesOrderStatus.Confirmed)
             throw new UserFriendlyException("Chỉ có thể hủy đơn ở trạng thái Draft hoặc Confirmed.");
