@@ -10,6 +10,7 @@ using Arily.Inventory;
 using Arily.Sales.SalesOrders;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
+using Volo.Abp.DistributedLocking;
 using Volo.Abp.Domain.Repositories;
 
 namespace Arily.Sales;
@@ -22,14 +23,20 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
     private readonly IRepository<Product, Guid> _productRepository;
     private readonly IRepository<Lot, Guid> _lotRepository;
     private readonly EInvoiceManager _eInvoiceManager;
+    private readonly InventoryManager _inventoryManager;
+    private readonly IAbpDistributedLock _distributedLock;
 
     public SalesOrderAppService(
         IRepository<SalesOrder, Guid> repository,
         IRepository<Customer, Guid> customerRepository,
         IRepository<Product, Guid> productRepository,
         IRepository<Lot, Guid> lotRepository,
-        EInvoiceManager eInvoiceManager)
+        EInvoiceManager eInvoiceManager,
+        InventoryManager inventoryManager,
+        IAbpDistributedLock distributedLock)
     {
+        _inventoryManager = inventoryManager;
+        _distributedLock = distributedLock;
         _repository = repository;
         _customerRepository = customerRepository;
         _productRepository = productRepository;
@@ -161,6 +168,7 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
 
         // Kiểm hoá đơn trước kiểm Draft để báo đúng nguyên nhân.
         await _eInvoiceManager.EnsureOrderEditableAsync(id);
+        EnsureNotDelivered(entity);
 
         if (entity.Status != SalesOrderStatus.Draft)
             throw new BusinessException(ArilyDomainErrorCodes.SalesOrderNotDraft);
@@ -187,6 +195,7 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
         var entity = await _repository.GetAsync(id);
 
         await _eInvoiceManager.EnsureOrderEditableAsync(id);
+        EnsureNotDelivered(entity);
 
         if (entity.Status != SalesOrderStatus.Draft)
             throw new UserFriendlyException("Chỉ có thể xóa đơn hàng ở trạng thái Draft.");
@@ -208,18 +217,67 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
         return ObjectMapper.Map<SalesOrder, SalesOrderDto>(entity);
     }
 
+    /// <summary>
+    /// Giao hàng và trừ tồn theo lô. Khoá theo tenant + đơn, giữ tới khi UoW dispose; đơn chỉ được đọc SAU khi có khoá
+    /// (DbContext cache entity đã đọc nên không đọc trước khoá) để hai request giao cùng lúc không trừ kho hai lần.
+    /// </summary>
     public async Task<SalesOrderDto> DeliverAsync(Guid id)
     {
-        var entity = await _repository.GetAsync(id);
+        await AcquireOrderLockAsync(id);
+        var entity = await GetWithDetailsAsync(id);
 
         if (entity.Status != SalesOrderStatus.Confirmed)
             throw new UserFriendlyException("Chỉ có thể giao hàng đơn ở trạng thái Confirmed.");
+
+        if (entity.StockIssuedAt == null)
+        {
+            var quantities = entity.Details
+                .Where(d => d.LotId.HasValue)
+                .GroupBy(d => d.LotId!.Value)
+                .ToDictionary(g => g.Key, g => g.Sum(d => d.QuantityKg));
+
+            if (quantities.Count > 0)
+            {
+                // Kiểm-trước-rồi-trừ, theo thứ tự LotId, nằm trong InventoryManager.
+                await _inventoryManager.IssueManyAsync(quantities);
+                entity.MarkStockIssued(Clock.Now);
+            }
+        }
 
         entity.Status = SalesOrderStatus.Delivered;
 
         await _repository.UpdateAsync(entity);
 
         return ObjectMapper.Map<SalesOrder, SalesOrderDto>(entity);
+    }
+
+    /// <summary>Cùng mẫu khoá của InventoryManager/EInvoiceManager: giữ tới khi UoW dispose; hết giờ thì báo bận.</summary>
+    private async Task AcquireOrderLockAsync(Guid id)
+    {
+        var uow = CurrentUnitOfWork;
+        var key = $"SalesOrder:{CurrentTenant.Id}:{id}";
+
+        if (uow != null && uow.Items.ContainsKey(key))
+            return;
+
+        var handle = await _distributedLock.TryAcquireAsync(key, TimeSpan.FromSeconds(10));
+        if (handle == null)
+            throw new BusinessException(ArilyDomainErrorCodes.InventoryBusy);
+
+        if (uow == null)
+        {
+            await handle.DisposeAsync();
+            return;
+        }
+
+        uow.Items[key] = handle;
+        uow.Disposed += (_, _) => handle.DisposeAsync().AsTask().GetAwaiter().GetResult();
+    }
+
+    private static void EnsureNotDelivered(SalesOrder entity)
+    {
+        if (entity.Status == SalesOrderStatus.Delivered || entity.Status == SalesOrderStatus.Completed || entity.StockIssuedAt != null)
+            throw new BusinessException(ArilyDomainErrorCodes.SalesOrderAlreadyDelivered);
     }
 
     public async Task<SalesOrderDto> CompleteAsync(Guid id)

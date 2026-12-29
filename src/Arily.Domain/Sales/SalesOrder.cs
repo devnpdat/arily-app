@@ -124,6 +124,11 @@ public class SalesOrder : FullAuditedAggregateRoot<Guid>, IMultiTenant
     public SalesOrderStatus Status { get; set; }
     public string? Note { get; set; }
 
+    /// <summary>Thời điểm đã trừ tồn kho theo lô khi giao hàng; null nếu chưa trừ (kể cả đơn không có dòng nào gắn lô).</summary>
+    public DateTime? StockIssuedAt { get; private set; }
+
+    public void MarkStockIssued(DateTime at) => StockIssuedAt = at;
+
     protected SalesOrder() { }
 
     public SalesOrder(Guid id, Guid? tenantId, string orderNo, Guid customerId, DateTime orderDate) : base(id)

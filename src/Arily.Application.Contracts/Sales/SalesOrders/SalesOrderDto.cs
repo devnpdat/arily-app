@@ -21,5 +21,6 @@ public class SalesOrderDto : FullAuditedEntityDto<Guid>
     public SalesOrderStatus Status { get; set; }
     public SalesPaymentMethod PaymentMethod { get; set; }
     public string? Note { get; set; }
+    public DateTime? StockIssuedAt { get; set; }
     public List<SalesOrderDetailDto> Details { get; set; } = new();
 }

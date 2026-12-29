@@ -166,4 +166,5 @@ public static class ArilyDomainErrorCodes
     public const string GardenCertificationDatesInvalid = "Arily:GardenCertification:DatesInvalid";
     public const string GardenCertificationDuplicate = "Arily:GardenCertification:Duplicate";
     public const string GardenCertificationWithinDaysInvalid = "Arily:GardenCertification:WithinDaysInvalid";
+    public const string SalesOrderAlreadyDelivered = "Arily:SalesOrder:AlreadyDelivered";
 }

@@ -179,6 +179,7 @@
     "Arily:EInvoice:ProviderError": "Nhà cung cấp hoá đơn điện tử trả lỗi. Vui lòng thử lại sau.",
     "Arily:EInvoice:TotalMismatch": "Tổng tiền thuế của hoá đơn không khớp tổng tiền thuế các dòng.",
     "Arily:SalesOrder:HasEInvoice": "Đơn này đã có hoá đơn điện tử phát hành, không thể sửa hoặc xoá.",
+    "Arily:SalesOrder:AlreadyDelivered": "Đơn đã giao hàng, không thể sửa hoặc xoá.",
     "Permission:EInvoices": "Hoá đơn điện tử",
     "Permission:EInvoices.Issue": "Xuất hoá đơn điện tử",
     "Permission:EInvoices.Cancel": "Huỷ hoá đơn điện tử",

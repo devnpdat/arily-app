@@ -645,6 +645,7 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.DebtAmount).HasColumnType("numeric(18,2)");
             b.Property(x => x.PaymentMethod).HasDefaultValue(SalesPaymentMethod.Cash);
             b.Property(x => x.Note).HasMaxLength(1000);
+            b.Property(x => x.StockIssuedAt);
             b.HasIndex(x => new { x.TenantId, x.OrderNo }).IsUnique();
             b.HasIndex(x => new { x.TenantId, x.CustomerId });
             b.HasIndex(x => new { x.TenantId, x.Status });

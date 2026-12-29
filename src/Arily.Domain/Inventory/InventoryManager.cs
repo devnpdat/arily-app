@@ -142,6 +142,42 @@ public class InventoryManager : DomainService
     }
 
     /// <summary>
+    /// Xuất nhiều lô một lần: sắp theo LotId, lấy khoá tất cả lô, kiểm đủ hàng TOÀN BỘ lô, rồi mới trừ.
+    /// Lô nào thiếu thì ném <see cref="ArilyDomainErrorCodes.InventoryInsufficientStock"/> khi chưa trừ lô nào
+    /// (không phụ thuộc UoW rollback). Mỗi LotId chỉ xuất hiện một lần trong <paramref name="quantities"/>.
+    /// </summary>
+    public async Task IssueManyAsync(System.Collections.Generic.IReadOnlyDictionary<Guid, decimal> quantities)
+    {
+        Check.NotNull(quantities, nameof(quantities));
+        var ordered = quantities.OrderBy(x => x.Key).ToList();
+
+        foreach (var item in ordered)
+        {
+            Lot.ValidateQuantity(item.Value);
+            await AcquireLockAsync($"Lot:{item.Key}");
+        }
+
+        foreach (var item in ordered)
+        {
+            var lot = await _lotRepository.FindAsync(item.Key)
+                ?? throw new BusinessException(ArilyDomainErrorCodes.InventoryLotNotFound).WithData("LotId", item.Key);
+            var invQuery = (await _inventoryLotRepository.GetQueryableAsync())
+                .Where(x => x.LotId == item.Key && x.WarehouseId == lot.WarehouseId);
+            var inv = await AsyncExecuter.FirstOrDefaultAsync(invQuery);
+
+            var sellable = lot.Status == LotStatus.InStock || lot.Status == LotStatus.PartialSold;
+            if (!sellable || item.Value > lot.CurrentQuantityKg || (inv != null && item.Value > inv.AvailableQuantityKg))
+                throw new BusinessException(ArilyDomainErrorCodes.InventoryInsufficientStock)
+                    .WithData("LotId", item.Key)
+                    .WithData("Requested", item.Value)
+                    .WithData("Available", sellable ? Math.Max(0m, inv != null ? Math.Min(lot.CurrentQuantityKg, inv.AvailableQuantityKg) : lot.CurrentQuantityKg) : 0m);
+        }
+
+        foreach (var item in ordered)
+            await IssueAsync(item.Key, item.Value);
+    }
+
+    /// <summary>
     /// Kho Active tạo sớm nhất của tenant. Tenant chưa có kho nào thì tạo kho mặc định
     /// (khoá theo tenant; unique index TenantId + Code là lớp chặn cuối).
     /// </summary>
