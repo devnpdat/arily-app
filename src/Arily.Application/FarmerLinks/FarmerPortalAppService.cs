@@ -48,6 +48,7 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
     private readonly IRepository<Product, Guid> _productRepository;
     private readonly FarmerDebtLedgerManager _ledgerManager;
     private readonly ITenantStore _tenantStore;
+    private readonly IRepository<PriceCommitment, Guid> _priceCommitmentRepository;
 
     public FarmerPortalAppService(
         FarmerAccessLinkManager linkManager,
@@ -66,8 +67,10 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         IRepository<WeighingDeductionLine, Guid> lineRepository,
         IRepository<Product, Guid> productRepository,
         FarmerDebtLedgerManager ledgerManager,
-        ITenantStore tenantStore)
+        ITenantStore tenantStore,
+        IRepository<PriceCommitment, Guid> priceCommitmentRepository)
     {
+        _priceCommitmentRepository = priceCommitmentRepository;
         _ledgerManager = ledgerManager;
         _tenantStore = tenantStore;
         _disputeManager = disputeManager;
@@ -348,6 +351,91 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
             },
             DeniedAction);
 
+    public Task<FarmerPortalActionResult> ConfirmPriceCommitmentAsync(string? token, Guid id, string? ip, string? userAgent)
+        => ActOnPriceCommitmentAsync(token, id, ip, userAgent,
+            (c, now, today, ipHash) => c.Confirm(now, today, ipHash));
+
+    public Task<FarmerPortalActionResult> RejectPriceCommitmentAsync(string? token, Guid id, string? reason, string? ip, string? userAgent)
+    {
+        // Cắt lý do về 200 ký tự trước khi vào entity (entity báo lỗi nếu dài hơn).
+        var clean = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (clean != null && clean.Length > PriceCommitment.RejectReasonMaxLength)
+            clean = clean[..PriceCommitment.RejectReasonMaxLength];
+        return ActOnPriceCommitmentAsync(token, id, ip, userAgent,
+            (c, now, today, _) => c.Reject(now, today, clean));
+    }
+
+    /// <summary>
+    /// Xác nhận/từ chối giá hẹn của chính nông dân (giá hẹn của người khác → NotFound như token sai).
+    /// <paramref name="act"/> trả false khi đã ở trạng thái đích (gọi lặp: không đổi gì, không lỗi).
+    /// </summary>
+    private Task<FarmerPortalActionResult> ActOnPriceCommitmentAsync(
+        string? token, Guid id, string? ip, string? userAgent,
+        Func<PriceCommitment, DateTime, DateOnly, string?, bool> act)
+        => WithValidLinkAsync(token, ip, userAgent,
+            async ctx =>
+            {
+                // Khoá nông dân để hai request đồng thời xử lý tuần tự (cùng khoá với các thao tác khác của nông dân).
+                await _ledgerManager.AcquireFarmerLockAsync(ctx.Farmer.Id);
+
+                var found = await FindPriceCommitmentOfFarmerAsync(ctx.Farmer.Id, id);
+                if (found == null)
+                    return NotFoundAction();
+
+                var today = Arily.PriceBoard.PriceBoardManager.ToVnDate(ctx.Now.ToUniversalTime());
+                bool changed;
+                try
+                {
+                    changed = act(found, ctx.Now, today, _ipHasher.Hash(ip));
+                }
+                catch (BusinessException)
+                {
+                    // Sai trạng thái (Draft/Cancelled/đã chọn ngược lại) hoặc quá hạn thu hoạch.
+                    return ActionOutcome(FarmerPortalOutcome.InvalidInput);
+                }
+
+                if (!changed)
+                    return new FarmerPortalActionResult
+                    {
+                        Status = FarmerLinkAccessResult.Ok,
+                        Outcome = FarmerPortalOutcome.Ok,
+                        AlreadyExisted = true
+                    };
+
+                try
+                {
+                    await _priceCommitmentRepository.UpdateAsync(found, autoSave: true);
+                }
+                catch (AbpDbConcurrencyException)
+                {
+                    // Request khác đã xử lý cùng lúc: đọc lại, đã ở trạng thái Confirmed/Rejected thì coi như gọi lặp.
+                    var current = await FindPriceCommitmentOfFarmerAsync(ctx.Farmer.Id, id);
+                    if (current == null)
+                        return NotFoundAction();
+                    var done = current.Status == PriceCommitmentStatus.Confirmed
+                               || current.Status == PriceCommitmentStatus.Rejected;
+                    return done
+                        ? new FarmerPortalActionResult
+                        {
+                            Status = FarmerLinkAccessResult.Ok,
+                            Outcome = FarmerPortalOutcome.Ok,
+                            AlreadyExisted = true
+                        }
+                        : ActionOutcome(FarmerPortalOutcome.InvalidInput);
+                }
+
+                return new FarmerPortalActionResult { Status = FarmerLinkAccessResult.Ok, Outcome = FarmerPortalOutcome.Ok };
+            },
+            DeniedAction);
+
+    private async Task<PriceCommitment?> FindPriceCommitmentOfFarmerAsync(Guid farmerId, Guid id)
+    {
+        // Đang trong tenant của link; điều kiện FarmerId loại giá hẹn của nông dân khác.
+        var query = (await _priceCommitmentRepository.GetQueryableAsync())
+            .Where(x => x.Id == id && x.FarmerId == farmerId);
+        return await AsyncExecuter.FirstOrDefaultAsync(query);
+    }
+
     private static FarmerPortalActionResult DeniedAction(FarmerLinkAccessResult status)
         => new() { Status = status, Outcome = FarmerPortalOutcome.NotFound };
 
@@ -608,8 +696,10 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         var hasMore = rows.Count > PageSize;
         var page = rows.Take(PageSize).ToList();
         var balance = VndMoney.Round(latest?.RunningBalance ?? 0m);
+        var commitments = await BuildPriceCommitmentRowsAsync(farmer.Id, now);
         return new FarmerPortalViewModel
         {
+            PriceCommitments = commitments,
             DisplayName = FormatName(farmer.FullName),
             MaskedPhone = PiiMasker.MaskPhone(farmer.PhoneNumber) ?? string.Empty,
             BalanceVnd = balance,
@@ -627,6 +717,36 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
             }).ToList(),
             NextCursor = hasMore ? EncodeCursor(page[^1]) : null
         };
+    }
+
+    /// <summary>Giá hẹn Sent/Confirmed của nông dân, chưa quá HarvestTo (giờ VN), mới nhất trước.</summary>
+    private async Task<List<PortalPriceCommitmentRow>> BuildPriceCommitmentRowsAsync(Guid farmerId, DateTime now)
+    {
+        var today = Arily.PriceBoard.PriceBoardManager.ToVnDate(now.ToUniversalTime());
+        var query = (await _priceCommitmentRepository.GetQueryableAsync())
+            .Where(x => x.FarmerId == farmerId
+                        && (x.Status == PriceCommitmentStatus.Sent || x.Status == PriceCommitmentStatus.Confirmed)
+                        && x.HarvestTo >= today)
+            .OrderByDescending(x => x.CreationTime).ThenByDescending(x => x.Id)
+            .Take(20);
+        var items = await AsyncExecuter.ToListAsync(query);
+        if (items.Count == 0)
+            return new List<PortalPriceCommitmentRow>();
+
+        var productIds = items.Select(x => x.ProductId).Distinct().ToList();
+        var productQuery = (await _productRepository.GetQueryableAsync()).Where(x => productIds.Contains(x.Id));
+        var names = (await AsyncExecuter.ToListAsync(productQuery)).ToDictionary(x => x.Id, x => x.Name);
+
+        return items.Select(x => new PortalPriceCommitmentRow
+        {
+            Id = x.Id,
+            ProductName = names.TryGetValue(x.ProductId, out var n) ? n : "nông sản",
+            PricePerKg = x.PricePerKg,
+            HarvestFrom = x.HarvestFrom,
+            HarvestTo = x.HarvestTo,
+            Confirmed = x.Status == PriceCommitmentStatus.Confirmed,
+            ConfirmedAt = x.ConfirmedAt
+        }).ToList();
     }
 
     /// <summary>Cursor opaque: Base64Url của "txTicks.createdTicks.id" của dòng cuối trang.</summary>

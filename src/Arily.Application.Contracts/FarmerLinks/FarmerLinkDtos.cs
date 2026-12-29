@@ -74,6 +74,19 @@ public enum FarmerBalanceDirection
     FarmerOwesTrader = 2
 }
 
+public class PortalPriceCommitmentRow
+{
+    public Guid Id { get; set; }
+    public string ProductName { get; set; } = null!;
+    public decimal PricePerKg { get; set; }
+    public DateOnly HarvestFrom { get; set; }
+    public DateOnly HarvestTo { get; set; }
+
+    /// <summary>true = nông dân đã xác nhận; false = còn chờ (Sent).</summary>
+    public bool Confirmed { get; set; }
+    public DateTime? ConfirmedAt { get; set; }
+}
+
 public class FarmerPortalViewModel
 {
     public string DisplayName { get; set; } = null!;
@@ -93,6 +106,9 @@ public class FarmerPortalViewModel
     };
 
     public DateTime AsOf { get; set; }
+
+    /// <summary>P3-04: giá hẹn đang chờ xác nhận (Sent) hoặc đã xác nhận (Confirmed), chưa quá hạn thu hoạch.</summary>
+    public List<PortalPriceCommitmentRow> PriceCommitments { get; set; } = new();
     public List<PortalLedgerRow> Rows { get; set; } = new();
     public string? NextCursor { get; set; }
 }

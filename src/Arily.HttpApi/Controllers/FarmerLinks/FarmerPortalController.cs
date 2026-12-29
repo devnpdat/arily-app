@@ -105,6 +105,35 @@ public class FarmerPortalController : ArilyController
         return SeeOther(url);
     }
 
+    // P3-04. Secret trong URL đóng vai trò chống CSRF (xem ghi chú ở AckAsync). Rate limit: cùng nhóm "farmer-portal" + giới hạn POST theo link của host.
+    [HttpPost("/f/{token}/price-commitments/{id:guid}/confirm")]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> ConfirmPriceCommitmentAsync(string token, Guid id)
+    {
+        SetSecurityHeaders();
+        var result = await _appService.ConfirmPriceCommitmentAsync(token, id, Ip(), UserAgent());
+        return PriceCommitmentResponse(result, token, "Bác đã xác nhận giá hẹn.");
+    }
+
+    [HttpPost("/f/{token}/price-commitments/{id:guid}/reject")]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> RejectPriceCommitmentAsync(string token, Guid id, [FromForm] string? reason)
+    {
+        SetSecurityHeaders();
+        var result = await _appService.RejectPriceCommitmentAsync(token, id, reason, Ip(), UserAgent());
+        return PriceCommitmentResponse(result, token, "Bác đã từ chối giá hẹn.");
+    }
+
+    private IActionResult PriceCommitmentResponse(FarmerPortalActionResult result, string token, string okMessage)
+    {
+        if (result.Status != FarmerLinkAccessResult.Ok)
+            return Refused(result.Status);
+        return result.Outcome == FarmerPortalOutcome.Ok
+            ? Html(200, FarmerPortalHtmlRenderer.RenderNotice(okMessage, token))
+            : Html(400, FarmerPortalHtmlRenderer.RenderNotice(
+                "Giá hẹn này không còn xử lý được. Bác hãy hỏi thương lái.", token));
+    }
+
     private string? Ip() => HttpContext.Connection.RemoteIpAddress?.ToString();
 
     private string UserAgent() => Request.Headers.UserAgent.ToString();

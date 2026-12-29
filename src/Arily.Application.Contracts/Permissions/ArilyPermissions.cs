@@ -237,6 +237,15 @@ public static class ArilyPermissions
         public const string Publish = Default + ".Publish";
     }
 
+    // Giá hẹn (P3-04)
+    public static class PriceCommitments
+    {
+        public const string Default = GroupName + ".PriceCommitments";
+        public const string Create = Default + ".Create";
+        public const string Edit = Default + ".Edit";
+        public const string Cancel = Default + ".Cancel";
+    }
+
     public static class Pii
     {
         public const string Default = GroupName + ".Pii";

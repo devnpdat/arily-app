@@ -216,6 +216,22 @@
     "Arily:BusinessExpense:NoteTooLong": "Ghi chú tối đa 500 ký tự.",
     "Arily:BusinessExpense:ReferenceNoTooLong": "Số chứng từ tối đa 100 ký tự.",
     "Arily:BusinessLedger:RangeInvalid": "Khoảng ngày không hợp lệ: ngày kết thúc không được trước ngày bắt đầu và khoảng tối đa 366 ngày.",
-    "Arily:BusinessLedger:TooManyRows": "Dữ liệu xuất vượt quá 10.000 dòng. Vui lòng chọn khoảng ngày ngắn hơn."
+    "Arily:BusinessLedger:TooManyRows": "Dữ liệu xuất vượt quá 10.000 dòng. Vui lòng chọn khoảng ngày ngắn hơn.",
+    "Arily:PriceCommitment:NotFound": "Không tìm thấy giá hẹn.",
+    "Arily:PriceCommitment:NotDraft": "Chỉ sửa hoặc xoá được giá hẹn ở trạng thái nháp.",
+    "Arily:PriceCommitment:PriceInvalid": "Giá hẹn phải lớn hơn 0 và sản lượng ước tính không được âm.",
+    "Arily:PriceCommitment:DatesInvalid": "Ngày bắt đầu thu hoạch không được sau ngày kết thúc.",
+    "Arily:PriceCommitment:FieldInvalid": "Ghi chú (tối đa 500) hoặc lý do từ chối (tối đa 200) không hợp lệ.",
+    "Arily:PriceCommitment:GardenMismatch": "Vườn không thuộc nông dân này.",
+    "Arily:PriceCommitment:InvalidTransition": "Giá hẹn không chuyển được sang trạng thái này.",
+    "Arily:PriceCommitment:CancelReasonRequired": "Huỷ giá hẹn đã xác nhận phải nhập lý do (tối đa 500 ký tự).",
+    "Arily:PriceCommitment:Expired": "Giá hẹn đã quá thời gian thu hoạch.",
+    "Arily:PriceCommitment:NumberGenerationFailed": "Không tạo được số giá hẹn. Vui lòng thử lại.",
+    "Arily:PriceCommitment:FarmerNotFound": "Không tìm thấy nông dân.",
+    "Arily:PriceCommitment:ProductNotFound": "Không tìm thấy sản phẩm.",
+    "Permission:PriceCommitments": "Giá hẹn",
+    "Permission:PriceCommitments.Create": "Tạo giá hẹn",
+    "Permission:PriceCommitments.Edit": "Sửa giá hẹn",
+    "Permission:PriceCommitments.Cancel": "Huỷ giá hẹn"
   }
 }

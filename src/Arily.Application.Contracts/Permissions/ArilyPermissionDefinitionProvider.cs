@@ -109,6 +109,12 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         // Bảng giá niêm yết (P1-05)
         var priceBoard = g.AddPermission(ArilyPermissions.PriceBoard.Default, L("Permission:PriceBoard"));
         priceBoard.AddChild(ArilyPermissions.PriceBoard.Publish, L("Permission:PriceBoard.Publish"));
+
+        // Giá hẹn (P3-04)
+        var priceCommitments = g.AddPermission(ArilyPermissions.PriceCommitments.Default, L("Permission:PriceCommitments"));
+        priceCommitments.AddChild(ArilyPermissions.PriceCommitments.Create, L("Permission:PriceCommitments.Create"));
+        priceCommitments.AddChild(ArilyPermissions.PriceCommitments.Edit, L("Permission:PriceCommitments.Edit"));
+        priceCommitments.AddChild(ArilyPermissions.PriceCommitments.Cancel, L("Permission:PriceCommitments.Cancel"));
     }
 
     private static void AddCrud(PermissionGroupDefinition g, string defaultPerm, string name)

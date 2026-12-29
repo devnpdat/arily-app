@@ -188,4 +188,18 @@ public static class ArilyDomainErrorCodes
     public const string BusinessExpenseReferenceNoTooLong = "Arily:BusinessExpense:ReferenceNoTooLong";
     public const string BusinessLedgerRangeInvalid = "Arily:BusinessLedger:RangeInvalid";
     public const string BusinessLedgerTooManyRows = "Arily:BusinessLedger:TooManyRows";
+
+    // P3-04: giá hẹn
+    public const string PriceCommitmentNotFound = "Arily:PriceCommitment:NotFound";
+    public const string PriceCommitmentNotDraft = "Arily:PriceCommitment:NotDraft";
+    public const string PriceCommitmentPriceInvalid = "Arily:PriceCommitment:PriceInvalid";
+    public const string PriceCommitmentDatesInvalid = "Arily:PriceCommitment:DatesInvalid";
+    public const string PriceCommitmentFieldInvalid = "Arily:PriceCommitment:FieldInvalid";
+    public const string PriceCommitmentGardenMismatch = "Arily:PriceCommitment:GardenMismatch";
+    public const string PriceCommitmentInvalidTransition = "Arily:PriceCommitment:InvalidTransition";
+    public const string PriceCommitmentCancelReasonRequired = "Arily:PriceCommitment:CancelReasonRequired";
+    public const string PriceCommitmentExpired = "Arily:PriceCommitment:Expired";
+    public const string PriceCommitmentNumberGenerationFailed = "Arily:PriceCommitment:NumberGenerationFailed";
+    public const string PriceCommitmentFarmerNotFound = "Arily:PriceCommitment:FarmerNotFound";
+    public const string PriceCommitmentProductNotFound = "Arily:PriceCommitment:ProductNotFound";
 }

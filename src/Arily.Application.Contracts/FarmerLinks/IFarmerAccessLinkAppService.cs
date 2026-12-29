@@ -35,4 +35,10 @@ public interface IFarmerPortalAppService : IApplicationService
 
     /// <summary>Phản hồi sau khi có kết quả. agree = false → mở lại nếu còn trong hạn.</summary>
     Task<FarmerPortalActionResult> SubmitFeedbackAsync(string? token, string? disputeNo, bool agree, string? ip, string? userAgent);
+
+    /// <summary>P3-04: nông dân xác nhận giá hẹn. Giá hẹn của người khác → Status = NotFound. Đã Confirmed thì trả Ok + AlreadyExisted. Không còn ở trạng thái chờ / quá hạn → InvalidInput.</summary>
+    Task<FarmerPortalActionResult> ConfirmPriceCommitmentAsync(string? token, Guid id, string? ip, string? userAgent);
+
+    /// <summary>P3-04: nông dân từ chối giá hẹn, lý do tối đa 200 ký tự (tự cắt). Đã Rejected thì trả Ok + AlreadyExisted.</summary>
+    Task<FarmerPortalActionResult> RejectPriceCommitmentAsync(string? token, Guid id, string? reason, string? ip, string? userAgent);
 }

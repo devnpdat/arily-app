@@ -415,6 +415,23 @@ public static class ArilyDbContextModelBuilderExtensions
             b.HasMany(x => x.Details).WithOne().HasForeignKey(x => x.PurchaseOrderId).IsRequired();
         });
 
+        builder.Entity<PriceCommitment>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "PriceCommitments", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.No).IsRequired().HasMaxLength(PriceCommitment.NoMaxLength);
+            b.Property(x => x.PricePerKg).HasColumnType("numeric(18,2)");
+            b.Property(x => x.EstimatedKg).HasColumnType("numeric(18,3)");
+            b.Property(x => x.Note).HasMaxLength(PriceCommitment.NoteMaxLength);
+            b.Property(x => x.RejectReason).HasMaxLength(PriceCommitment.RejectReasonMaxLength);
+            b.Property(x => x.CancelReason).HasMaxLength(PriceCommitment.CancelReasonMaxLength);
+            b.Property(x => x.ConfirmedIpHash).HasMaxLength(PriceCommitment.IpHashMaxLength);
+            b.HasIndex(x => new { x.TenantId, x.No }).IsUnique().HasFilter("\"IsDeleted\" = false")
+                .HasDatabaseName("UX_PriceCommitments_No");
+            b.HasIndex(x => new { x.TenantId, x.FarmerId, x.ProductId, x.Status })
+                .HasDatabaseName("IX_PriceCommitments_Farmer_Product_Status");
+        });
+
         builder.Entity<PurchaseOrderDetail>(b =>
         {
             b.ToTable(ArilyConsts.DbTablePrefix + "PurchaseOrderDetails", ArilyConsts.DbSchema);

@@ -215,6 +215,22 @@
     "Arily:BusinessExpense:NoteTooLong": "The note must be at most 500 characters.",
     "Arily:BusinessExpense:ReferenceNoTooLong": "The reference number must be at most 100 characters.",
     "Arily:BusinessLedger:RangeInvalid": "The date range is invalid: the end date must not be before the start date and the range must be at most 366 days.",
-    "Arily:BusinessLedger:TooManyRows": "The export has more than 10,000 rows. Please choose a shorter date range."
+    "Arily:BusinessLedger:TooManyRows": "The export has more than 10,000 rows. Please choose a shorter date range.",
+    "Arily:PriceCommitment:NotFound": "Price commitment not found.",
+    "Arily:PriceCommitment:NotDraft": "Only a draft price commitment can be edited or deleted.",
+    "Arily:PriceCommitment:PriceInvalid": "The committed price must be greater than 0 and the estimated quantity must not be negative.",
+    "Arily:PriceCommitment:DatesInvalid": "The harvest start date must not be after the end date.",
+    "Arily:PriceCommitment:FieldInvalid": "The note (max 500) or reject reason (max 200) is invalid.",
+    "Arily:PriceCommitment:GardenMismatch": "The garden does not belong to this farmer.",
+    "Arily:PriceCommitment:InvalidTransition": "This price commitment cannot change to the requested status.",
+    "Arily:PriceCommitment:CancelReasonRequired": "A reason (max 500) is required to cancel a confirmed price commitment.",
+    "Arily:PriceCommitment:Expired": "This price commitment is past its harvest period.",
+    "Arily:PriceCommitment:NumberGenerationFailed": "Could not generate a price commitment number. Please try again.",
+    "Arily:PriceCommitment:FarmerNotFound": "Farmer not found.",
+    "Arily:PriceCommitment:ProductNotFound": "Product not found.",
+    "Permission:PriceCommitments": "Price commitments",
+    "Permission:PriceCommitments.Create": "Create price commitments",
+    "Permission:PriceCommitments.Edit": "Edit price commitments",
+    "Permission:PriceCommitments.Cancel": "Cancel price commitments"
   }
 }

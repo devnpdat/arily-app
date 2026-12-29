@@ -33,6 +33,34 @@ public static class FarmerPortalHtmlRenderer
         sb.Append("<div class=\"m\">Số dư tính đến ").Append(Enc(FormatDate(m.AsOf))).Append("</div>");
         sb.Append("<div class=\"b\">").Append(Enc(BalanceText(m.BalanceDirection, m.BalanceVnd, long_: true))).Append("</div>");
 
+        if (m.PriceCommitments.Count > 0)
+        {
+            sb.Append("<h2>Giá hẹn</h2>");
+            foreach (var c in m.PriceCommitments)
+            {
+                sb.Append("<p>Thương lái hẹn mua ").Append(Enc(c.ProductName))
+                  .Append(" giá ").Append(Enc(FormatMoney(c.PricePerKg)))
+                  .Append("/kg, thu hoạch từ ").Append(Enc(FormatDate(c.HarvestFrom.ToDateTime(TimeOnly.MinValue))))
+                  .Append(" đến ").Append(Enc(FormatDate(c.HarvestTo.ToDateTime(TimeOnly.MinValue)))).Append(".</p>");
+                if (c.Confirmed)
+                {
+                    sb.Append("<div class=\"m\">Bác đã xác nhận");
+                    if (c.ConfirmedAt.HasValue)
+                        sb.Append(" ngày ").Append(Enc(FormatDate(c.ConfirmedAt.Value)));
+                    sb.Append(".</div>");
+                }
+                else
+                {
+                    var action = Base(token) + "/price-commitments/" + c.Id.ToString();
+                    sb.Append("<form method=\"post\" action=\"").Append(action)
+                      .Append("/confirm\"><button type=\"submit\">Đồng ý giá này</button></form>")
+                      .Append("<form method=\"post\" action=\"").Append(action)
+                      .Append("/reject\"><input type=\"text\" name=\"reason\" maxlength=\"200\" placeholder=\"Lý do (không bắt buộc)\">")
+                      .Append("<button type=\"submit\">Không đồng ý</button></form>");
+                }
+            }
+        }
+
         if (m.Rows.Count == 0)
         {
             sb.Append("<p>Chưa có giao dịch nào.</p>");

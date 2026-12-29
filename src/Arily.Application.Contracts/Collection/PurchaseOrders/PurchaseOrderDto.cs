@@ -29,4 +29,10 @@ public class PurchaseOrderDto : FullAuditedEntityDto<Guid>
 
     /// <summary>P1-05: giá niêm yết (đ/kg) dùng để so sánh; null nếu không có giá niêm yết.</summary>
     public decimal? PostedPricePerKg { get; set; }
+
+    /// <summary>P3-04: true khi có giá hẹn đã xác nhận (cùng nông dân, sản phẩm, ngày đơn trong khoảng thu hoạch) cao hơn UnitPrice. Chỉ cảnh báo, không chặn.</summary>
+    public bool BelowCommittedPrice { get; set; }
+
+    /// <summary>P3-04: giá hẹn dùng để so sánh khi <see cref="BelowCommittedPrice"/> = true.</summary>
+    public Guid? PriceCommitmentId { get; set; }
 }
