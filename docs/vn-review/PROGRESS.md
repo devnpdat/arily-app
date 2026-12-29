@@ -1,6 +1,6 @@
 # PROGRESS – Theo dõi tiến độ lộ trình Arily
 
-Nguồn hạng mục: `05-roadmap.md`. Cập nhật lần cuối: 29/12/2026.
+Nguồn hạng mục: `05-roadmap.md`. Cập nhật lần cuối: 30/12/2026.
 Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" điền link MR, commit hoặc kết quả test khi chuyển ☑.
 
 ## Tổng quan tiến độ
@@ -8,10 +8,10 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | Giai đoạn | Thời gian | Tổng | ☐ Chưa | ◐ Đang | ☑ Xong |
 |---|---|---|---|---|---|
 | 0 – Nền tiền và cân | 29/12/2026 → 15/01/2027 | 8 | 1 | 0 | 7 |
-| 1 – MVP thương lái + nông dân | 18/01 → 31/03/2027 | 12 | 10 | 0 | 2 |
+| 1 – MVP thương lái + nông dân | 18/01 → 31/03/2027 | 12 | 6 | 2 | 4 |
 | 2 – Offline và tuân thủ thuế | 01/04 → 30/06/2027 | 8 | 8 | 0 | 0 |
 | 3 – Truy xuất, EUDR, hợp đồng | 01/07 → 31/12/2027 | 9 | 9 | 0 | 0 |
-| **Tổng** | | **37** | **28** | **0** | **9** |
+| **Tổng** | | **37** | **24** | **2** | **11** |
 
 ## Bảng hạng mục
 
@@ -25,15 +25,15 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | P0-06 | Làm tròn VND | 0 | Cao | ☑ Xong | Kiro | `VndMoney.Round` (AwayFromZero) ở PurchaseOrderDetail, PurchaseAdvance, LossAdjustment, SalesOrder, CustomerDebtLedger, sổ nợ; chặn số âm (29/12) | PurchaseOrder.Advance/Loss/NetPayable chưa có logic tính → làm tròn khi thêm |
 | P0-07 | Chặn Net âm (Tare ≤ Gross) | 0 | Cao | ☑ Xong | Kiro | `WeighingTicket.SetWeights` (setter private) + `[Range]` DTO; test (29/12) | |
 | P0-08 | Luật sư/kế toán xác nhận mục [CKC] ưu tiên (04 §8) | 0 | Cao | ☐ Chưa | | | Việc phi code |
-| P1-01 | Phiếu cân điện tử gửi Zalo/SMS + ảnh cân + hàng đợi/log | 1 | Cao | ☐ Chưa | | | Kênh: Zalo ZNS trước (anh chốt 29/12), SMS để sau. Cần P1-09. Spec: docs/specs/P1-01-farmer-ticket-notify.md |
-| P1-02 | Link công nợ nông dân tự xem | 1 | Cao | ☐ Chưa | | | Cần P0-03, P1-09. Spec: docs/specs/P1-02-farmer-debt-link.md |
+| P1-01 | Phiếu cân điện tử gửi Zalo/SMS + ảnh cân + hàng đợi/log | 1 | Cao | ◐ Đang | Kiro | | Kênh: Zalo ZNS trước (anh chốt 29/12), SMS để sau. Cần P1-09. Spec: docs/specs/P1-01-farmer-ticket-notify.md |
+| P1-02 | Link công nợ nông dân tự xem | 1 | Cao | ◐ Đang | Kiro | | Cần P0-03, P1-09. Spec: docs/specs/P1-02-farmer-debt-link.md |
 | P1-03 | Giải thích khấu trừ + "Tôi thấy sai" (khiếu nại) | 1 | Cao | ◐ Đang làm | | | Xong phía thương lái (dòng khấu trừ, khiếu nại, SLA, điều chỉnh sổ nợ). Còn endpoint nông dân (chờ P1-02) + thông báo (chờ P1-01). Spec: docs/specs/P1-03-deduction-explain-dispute.md |
-| P1-04 | VietQR + biên nhận (bản nhẹ) | 1 | Cao | ☐ Chưa | | | Không giữ/chi hộ tiền. Spec: docs/specs/P1-04-vietqr-receipt.md |
+| P1-04 | VietQR + biên nhận (bản nhẹ) | 1 | Cao | ☑ Xong | Kiro | commit 55268be + dc2eae6 (migration AddFarmerPaymentIntents); em tự chạy test 90/90 + 113/113 (30/12) | Không giữ/chi hộ tiền: chỉ sinh mã VietQR (EMVCo, đã khớp vector mẫu), thương lái xác nhận đã chuyển thì mới ghi sổ. Không lưu chuỗi QR, dựng lại khi xem. Còn: test nhánh tranh chấp tạo trùng, mã lỗi riêng khi đổi tài khoản ngân hàng |
 | P1-05 | Bảng giá niêm yết theo ngày/phiên | 1 | Trung bình | ☐ Chưa | | | Nếu thiếu thời gian, dời sang P2 |
 | P1-06 | Trừ tạp chất/độ ẩm | 1 | Cao | ☑ Xong | | | Spec: docs/specs/P1-06-impurity-moisture.md |
 | P1-07 | Đơn vị tạ/tấn | 1 | Trung bình | ☐ Chưa | | | Nếu thiếu thời gian, dời sang P2 |
 | P1-08 | In phiếu cân Bluetooth | 1 | Cao | ☐ Chưa | | | Client = Flutter (anh chốt 29/12); spike 3–5 ngày trước. Xem docs/specs/00-client-platform-decision.md |
-| P1-09 | Consent dữ liệu cá nhân + che PII | 1 | Cao | ☐ Chưa | | | Luật 91/2025, NĐ 356/2025. Spec: docs/specs/P1-09-consent-pii.md |
+| P1-09 | Consent dữ liệu cá nhân + che PII | 1 | Cao | ☑ Xong | Kiro | commit 1dde82d; migration AddConsentRecords; em tự chạy test 58/58 + 98/98 (30/12) | Bản ghi đồng ý chỉ thêm (append-only), giấy/miệng bắt buộc có bằng chứng, che SĐT 090****123 trừ quyền Pii.ViewFullPhone. Vòng sau (P1-09b): mã hoá cột, ẩn danh hoá, che SĐT ở CustomerDto |
 | P1-10 | Entity `Scale` + số hiệu/kiểm định trên phiếu cân | 1 | Trung bình | ☐ Chưa | | | Luật Đo lường (cần kiểm chứng) |
 | P1-11 | Mã hoá trường nhạy cảm + TTL cache Redis | 1 | Cao | ☐ Chưa | | | |
 | P1-12 | Vòng đời đơn mua, chặn xoá chứng từ đã chốt | 1 | Trung bình | ☑ Xong | | | |
@@ -70,3 +70,5 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | 29/12/2026 | Anh chốt: gửi tin Zalo ZNS trước; client Flutter; KHÔNG lưu CCCD, định danh nông dân bằng số điện thoại; cho tạo nhánh + commit (nhánh feat/vn-market-phase0-1). |
 | 29/12/2026 | P1-12 xong sau 2 vòng (vòng 2: tạm ứng phải cùng nông dân với đơn, chỉ khoá 1 nông dân). Em tự chạy test 50/50 + 70/70. Commit nhánh feat/vn-market-phase0-1 (chưa push). Tiếp: P1-03. |
 | 29/12/2026 | P1-03a (phía thương lái) xong sau 2 vòng (vòng 2: mở lại rồi xử lý lại thì đảo dòng điều chỉnh cũ; worker quá hạn dùng IClock; seed lý do khấu trừ mặc định). Em tự chạy test 50/50 + 88/88. Tiếp: P1-09 → P1-02. |
+| 30/12/2026 | P1-09 xong sau 2 vòng (vòng 2: xoá cache cả sau commit, unique index có lọc cho chính sách hiện hành, giấy/miệng bắt buộc bằng chứng). Em tự chạy test 58/58 + 98/98. Commit 1dde82d. |
+| 30/12/2026 | Anh giao toàn quyền quyết định tới 06:00 31/12. P1-04 VietQR xong (9 finding sửa trong 1 vòng). Gộp vào nhánh, sinh migration, em tự chạy test 90/90 + 113/113. Đang chạy song song P1-02 (link công nợ, chưa OTP) và P1-01 (hàng đợi gửi Zalo ZNS + in phiếu dự phòng). |
