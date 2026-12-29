@@ -2565,6 +2565,9 @@ namespace Arily.Migrations
                     b.Property<Guid>("FarmerId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("GardenId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -2600,6 +2603,9 @@ namespace Arily.Migrations
                     b.Property<decimal>("ReceivedQuantityKg")
                         .HasColumnType("numeric(18,3)");
 
+                    b.Property<Guid?>("SourcePurchaseOrderId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -2614,8 +2620,14 @@ namespace Arily.Migrations
 
                     b.HasIndex("TenantId", "FarmerId");
 
+                    b.HasIndex("TenantId", "GardenId");
+
                     b.HasIndex("TenantId", "LotCode")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "SourcePurchaseOrderId")
+                        .IsUnique()
+                        .HasFilter("\"SourcePurchaseOrderId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "Status");
 
