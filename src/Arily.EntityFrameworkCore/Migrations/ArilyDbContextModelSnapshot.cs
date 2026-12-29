@@ -1461,6 +1461,16 @@ namespace Arily.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("CreatorId");
 
+                    b.Property<int?>("DeforestationFreeDeclarationSource")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("DeforestationFreeDeclaredAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("DeforestationFreeEvidenceRef")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<Guid?>("DeleterId")
                         .HasColumnType("uuid")
                         .HasColumnName("DeleterId");
