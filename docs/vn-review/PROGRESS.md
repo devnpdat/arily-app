@@ -8,10 +8,10 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | Giai đoạn | Thời gian | Tổng | ☐ Chưa | ◐ Đang | ☑ Xong |
 |---|---|---|---|---|---|
 | 0 – Nền tiền và cân | 29/12/2026 → 15/01/2027 | 8 | 1 | 0 | 7 |
-| 1 – MVP thương lái + nông dân | 18/01 → 31/03/2027 | 12 | 5 | 2 | 5 |
+| 1 – MVP thương lái + nông dân | 18/01 → 31/03/2027 | 12 | 4 | 2 | 6 |
 | 2 – Offline và tuân thủ thuế | 01/04 → 30/06/2027 | 8 | 8 | 0 | 0 |
 | 3 – Truy xuất, EUDR, hợp đồng | 01/07 → 31/12/2027 | 9 | 9 | 0 | 0 |
-| **Tổng** | | **37** | **23** | **2** | **12** |
+| **Tổng** | | **37** | **22** | **2** | **13** |
 
 ## Bảng hạng mục
 
@@ -25,11 +25,11 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | P0-06 | Làm tròn VND | 0 | Cao | ☑ Xong | Kiro | `VndMoney.Round` (AwayFromZero) ở PurchaseOrderDetail, PurchaseAdvance, LossAdjustment, SalesOrder, CustomerDebtLedger, sổ nợ; chặn số âm (29/12) | PurchaseOrder.Advance/Loss/NetPayable chưa có logic tính → làm tròn khi thêm |
 | P0-07 | Chặn Net âm (Tare ≤ Gross) | 0 | Cao | ☑ Xong | Kiro | `WeighingTicket.SetWeights` (setter private) + `[Range]` DTO; test (29/12) | |
 | P0-08 | Luật sư/kế toán xác nhận mục [CKC] ưu tiên (04 §8) | 0 | Cao | ☐ Chưa | | | Việc phi code |
-| P1-01 | Phiếu cân điện tử gửi Zalo/SMS + ảnh cân + hàng đợi/log | 1 | Cao | ◐ Đang | Kiro | | Kênh: Zalo ZNS trước (anh chốt 29/12), SMS để sau. Cần P1-09. Spec: docs/specs/P1-01-farmer-ticket-notify.md |
+| P1-01 | Phiếu cân điện tử gửi Zalo/SMS + ảnh cân + hàng đợi/log | 1 | Cao | ☑ Xong | Kiro | commit d6424a8 + 2a9679e (migration AddNotificationOutbox); em tự chạy test 106/106 + 152/152 (30/12) | Hàng đợi outbox (khoá theo idempotency, lùi thời gian khi lỗi) → Zalo ZNS → hết lượt thì chuyển sang in phiếu. Phiếu chưa chốt giá ghi "Chưa chốt giá", không gửi "0đ". Phiếu kẹt ở trạng thái Sending vẫn tính lượt thử, không gửi lại mãi. Đồng hồ hệ thống chạy UTC, ngày tính theo giờ VN. SĐT chỉ lưu dạng HMAC (cần đặt khoá Arily:Pii:HmacKey ở môi trường thật). Còn: ảnh cân, gửi SMS thật, giờ yên lặng, đối chiếu mã lỗi Zalo với tài liệu chính thức |
 | P1-02 | Link công nợ nông dân tự xem | 1 | Cao | ☑ Xong | Kiro | commit ea71c15 + a40e3af (migration AddFarmerAccessLinks); em tự chạy test 90/90 + 126/126 (30/12) | Link bí mật 43 ký tự, DB chỉ lưu SHA-256; mỗi lần mở kiểm lại consent và ghi log truy cập; rút consent DebtView thì thu hồi mọi link. Ghi rõ ai nợ ai ("Thương lái còn nợ bác …"). Giới hạn 120 lượt/phút/IP (mạng di động VN dùng CGNAT, nhiều bác chung 1 IP). Phân trang theo keyset. Còn: OTP, gửi link qua P1-01 |
 | P1-03 | Giải thích khấu trừ + "Tôi thấy sai" (khiếu nại) | 1 | Cao | ◐ Đang | Kiro | | Xong phía thương lái (dòng khấu trừ, khiếu nại, SLA, điều chỉnh sổ nợ). Còn endpoint nông dân (chờ P1-02) + thông báo (chờ P1-01). Spec: docs/specs/P1-03-deduction-explain-dispute.md |
 | P1-04 | VietQR + biên nhận (bản nhẹ) | 1 | Cao | ☑ Xong | Kiro | commit 55268be + dc2eae6 (migration AddFarmerPaymentIntents); em tự chạy test 90/90 + 113/113 (30/12) | Không giữ/chi hộ tiền: chỉ sinh mã VietQR (EMVCo, đã khớp vector mẫu), thương lái xác nhận đã chuyển thì mới ghi sổ. Không lưu chuỗi QR, dựng lại khi xem. Còn: test nhánh tranh chấp tạo trùng, mã lỗi riêng khi đổi tài khoản ngân hàng |
-| P1-05 | Bảng giá niêm yết theo ngày/phiên | 1 | Trung bình | ☐ Chưa | | | Nếu thiếu thời gian, dời sang P2 |
+| P1-05 | Bảng giá niêm yết theo ngày/phiên | 1 | Trung bình | ◐ Đang | Kiro | | Nếu thiếu thời gian, dời sang P2 |
 | P1-06 | Trừ tạp chất/độ ẩm | 1 | Cao | ☑ Xong | | | Spec: docs/specs/P1-06-impurity-moisture.md |
 | P1-07 | Đơn vị tạ/tấn | 1 | Trung bình | ☐ Chưa | | | Nếu thiếu thời gian, dời sang P2 |
 | P1-08 | In phiếu cân Bluetooth | 1 | Cao | ☐ Chưa | | | Client = Flutter (anh chốt 29/12); spike 3–5 ngày trước. Xem docs/specs/00-client-platform-decision.md |
@@ -73,3 +73,4 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | 30/12/2026 | P1-09 xong sau 2 vòng (vòng 2: xoá cache cả sau commit, unique index có lọc cho chính sách hiện hành, giấy/miệng bắt buộc bằng chứng). Em tự chạy test 58/58 + 98/98. Commit 1dde82d. |
 | 30/12/2026 | Anh giao toàn quyền quyết định tới 06:00 31/12. P1-04 VietQR xong (9 finding sửa trong 1 vòng). Gộp vào nhánh, sinh migration, em tự chạy test 90/90 + 113/113. Đang chạy song song P1-02 (link công nợ, chưa OTP) và P1-01 (hàng đợi gửi Zalo ZNS + in phiếu dự phòng). |
 | 30/12/2026 | P1-02 xong sau 3 vòng (vòng 2–3: hai người mở link cùng lúc không còn lỗi 500, ghi rõ ai nợ ai, rate limit 120/phút vì CGNAT, phân trang keyset). Gộp vào nhánh, sinh migration, áp lên Postgres local (Kiri), em tự chạy test 90/90 + 126/126. Bắt đầu P1-03b (nông dân khiếu nại/xem phiếu trên link) và review P1-01 vòng 1 (8 finding). |
+| 30/12/2026 | P1-01 xong sau 2 vòng (vòng 2 làm trong phiên mới vì phiên cũ quá dài: phiếu kẹt vẫn tính lượt thử, "Chưa chốt giá", đồng hồ UTC, ưu tiên xử lý host, test hai worker cùng nhận một phiếu). Gộp vào nhánh, sửa xung đột tay, migration áp lên Postgres local, em tự chạy test 106/106 + 152/152. Bắt đầu P1-05 bảng giá niêm yết. |
