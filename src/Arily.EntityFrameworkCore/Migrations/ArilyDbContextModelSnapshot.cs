@@ -3566,6 +3566,9 @@ namespace Arily.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("StockIssuedAt")
+                        .HasColumnType("timestamp without time zone");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("TenantId");
