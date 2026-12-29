@@ -126,6 +126,7 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.EnabledChannelsOrder).IsRequired().HasMaxLength(TenantNotificationSetting.ChannelsOrderMaxLength);
             b.Property(x => x.ZnsOaId).HasMaxLength(TenantNotificationSetting.ZnsOaIdMaxLength);
             b.Property(x => x.ZnsTemplateIdTicket).HasMaxLength(TenantNotificationSetting.ZnsTemplateIdMaxLength);
+            b.Property(x => x.ZnsTemplateIdDebtLink).HasMaxLength(TenantNotificationSetting.ZnsTemplateIdMaxLength);
             b.HasIndex(x => x.TenantId).IsUnique().HasDatabaseName("UX_TenantNotificationSettings_Tenant");
         });
     }

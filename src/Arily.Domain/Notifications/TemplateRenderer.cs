@@ -19,6 +19,9 @@ public record WeighingTicketMessageModel(
     string TraderDisplayName,
     string? ShortLink);
 
+/// <summary>Dữ liệu template link công nợ (P1-02b). Url chứa token nên không được log.</summary>
+public record DebtLinkMessageModel(string TraderDisplayName, string Url, DateTime ExpiresAt);
+
 /// <summary>Định dạng nội dung thông báo (P1-01 §4.4): tiền 1.250.000đ, kg 1.234,5 kg, giờ HH:mm dd/MM/yyyy giờ Việt Nam.</summary>
 public static class TemplateRenderer
 {
@@ -68,6 +71,35 @@ public static class TemplateRenderer
         if (!string.IsNullOrWhiteSpace(m.ShortLink))
             p["link"] = m.ShortLink!;
         return p;
+    }
+
+    /// <summary>Ngày dd/MM/yyyy theo giờ Việt Nam (link hết hạn lúc 18:00 UTC vẫn là ngày hôm sau ở VN).</summary>
+    public static string FormatDate(DateTime utc) => ToVn(utc).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>Tham số ZNS link công nợ. Tên khoá phải khớp mẫu đăng ký với Zalo (cần kiểm chứng).</summary>
+    public static Dictionary<string, string> BuildDebtLinkZnsParams(DebtLinkMessageModel m) => new()
+    {
+        ["trader_name"] = m.TraderDisplayName,
+        ["link"] = m.Url,
+        ["expire_date"] = FormatDate(m.ExpiresAt)
+    };
+
+    /// <summary>Nội dung có dấu (ZNS xem trước, bản in).</summary>
+    public static string RenderDebtLinkText(DebtLinkMessageModel m)
+        => $"Thương lái {m.TraderDisplayName} gửi bác link xem công nợ: {m.Url}. Link hết hạn {FormatDate(m.ExpiresAt)}.";
+
+    /// <summary>SMS không dấu. Chỉ cắt tên thương lái khi quá 160 ký tự; không bao giờ cắt link (link cụt thì vô dụng).</summary>
+    public static string RenderDebtLinkSms(DebtLinkMessageModel m)
+    {
+        var trader = RemoveDiacritics(m.TraderDisplayName).Trim();
+        string Build() => $"Thuong lai {trader} gui bac link xem cong no: {m.Url}. Link het han {FormatDate(m.ExpiresAt)}.";
+        var text = Build();
+        if (text.Length > SmsMaxLength)
+        {
+            trader = Shrink(trader, text.Length - SmsMaxLength);
+            text = Build();
+        }
+        return text;
     }
 
     /// <summary>SMS không dấu, tối đa 160 ký tự. Cắt tên hàng, rồi tên thương lái, rồi bỏ link, cuối cùng cắt cứng.</summary>

@@ -20,6 +20,9 @@ public class TenantNotificationSetting : AuditedAggregateRoot<Guid>, IMultiTenan
     public string EnabledChannelsOrder { get; private set; } = DefaultChannelsOrder;
     public string? ZnsOaId { get; private set; }
     public string? ZnsTemplateIdTicket { get; private set; }
+
+    /// <summary>Mẫu ZNS riêng cho link công nợ (P1-02b). Chưa cấu hình thì link công nợ không đi qua ZNS.</summary>
+    public string? ZnsTemplateIdDebtLink { get; private set; }
     public string? ZnsAccessTokenEncrypted { get; private set; }
     public int RetentionMonthsLog { get; private set; } = DefaultRetentionMonths;
     public bool IsEnabled { get; private set; }
@@ -38,8 +41,10 @@ public class TenantNotificationSetting : AuditedAggregateRoot<Guid>, IMultiTenan
         string? znsOaId,
         string? znsTemplateIdTicket,
         int retentionMonthsLog,
-        bool isEnabled)
+        bool isEnabled,
+        string? znsTemplateIdDebtLink = null)
     {
+        ZnsTemplateIdDebtLink = string.IsNullOrWhiteSpace(znsTemplateIdDebtLink) ? null : znsTemplateIdDebtLink.Trim();
         EnabledChannelsOrder = enabledChannelsOrder;
         ZnsOaId = string.IsNullOrWhiteSpace(znsOaId) ? null : znsOaId.Trim();
         ZnsTemplateIdTicket = string.IsNullOrWhiteSpace(znsTemplateIdTicket) ? null : znsTemplateIdTicket.Trim();
@@ -54,6 +59,14 @@ public class TenantNotificationSetting : AuditedAggregateRoot<Guid>, IMultiTenan
     }
 
     public bool ZnsConfigured => !string.IsNullOrEmpty(ZnsOaId) && !string.IsNullOrEmpty(ZnsTemplateIdTicket) && HasZnsAccessToken;
+
+    /// <summary>Mã mẫu ZNS theo loại thông báo; null nếu loại đó chưa cấu hình mẫu.</summary>
+    public string? ZnsTemplateIdFor(string templateCode)
+        => templateCode == NotificationOutbox.TemplateDebtLinkV1 ? ZnsTemplateIdDebtLink : ZnsTemplateIdTicket;
+
+    /// <summary>Đủ OA, token và mẫu của đúng loại thông báo để gửi ZNS.</summary>
+    public bool IsZnsConfiguredFor(string templateCode)
+        => !string.IsNullOrEmpty(ZnsOaId) && HasZnsAccessToken && !string.IsNullOrEmpty(ZnsTemplateIdFor(templateCode));
 
     /// <summary>Danh sách kênh theo thứ tự ưu tiên; bỏ qua tên lạ và trùng.</summary>
     public IReadOnlyList<NotificationChannel> GetChannels() => ParseChannels(EnabledChannelsOrder);

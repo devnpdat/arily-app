@@ -37,6 +37,7 @@ public class TenantNotificationSettingDto
     public string EnabledChannelsOrder { get; set; } = null!;
     public string? ZnsOaId { get; set; }
     public string? ZnsTemplateIdTicket { get; set; }
+    public string? ZnsTemplateIdDebtLink { get; set; }
 
     /// <summary>Token ghi một chiều: API chỉ báo đã có hay chưa.</summary>
     public bool HasZnsAccessToken { get; set; }
@@ -55,6 +56,9 @@ public class UpdateTenantNotificationSettingInput
 
     [StringLength(100)]
     public string? ZnsTemplateIdTicket { get; set; }
+
+    [StringLength(100)]
+    public string? ZnsTemplateIdDebtLink { get; set; }
 
     /// <summary>null hoặc rỗng = giữ token cũ.</summary>
     [StringLength(2000)]

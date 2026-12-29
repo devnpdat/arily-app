@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Arily.Enums;
+using Arily.Notifications;
 using Microsoft.Extensions.Configuration;
 using Volo.Abp;
 using Volo.Abp.Domain.Repositories;
@@ -15,28 +17,48 @@ public class FarmerAccessLinkAppService : ArilyAppService, IFarmerAccessLinkAppS
     private readonly IRepository<FarmerAccessLink, Guid> _repository;
     private readonly FarmerAccessLinkManager _manager;
     private readonly IConfiguration _configuration;
+    private readonly NotificationOutboxEnqueuer _enqueuer;
 
     public FarmerAccessLinkAppService(
         IRepository<FarmerAccessLink, Guid> repository,
         FarmerAccessLinkManager manager,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        NotificationOutboxEnqueuer enqueuer)
     {
         _repository = repository;
         _manager = manager;
         _configuration = configuration;
+        _enqueuer = enqueuer;
     }
 
     public async Task<IssueFarmerAccessLinkResult> IssueAsync(Guid farmerId, IssueFarmerAccessLinkInput input)
     {
         var (link, secret) = await _manager.IssueAsync(farmerId, input.ClientRequestId, input.ValidDays);
-        return new IssueFarmerAccessLinkResult
+        var url = secret == null ? null : BuildUrl(secret);
+        var result = new IssueFarmerAccessLinkResult
         {
             Id = link.Id,
             TokenPrefix = link.TokenPrefix,
             ExpiresAt = link.ExpiresAt,
-            Url = secret == null ? null : BuildUrl(secret)
+            Url = url
         };
+
+        if (input.SendToFarmer)
+        {
+            // Cùng UoW với việc cấp link: lỗi ở đây thì link cũng rollback, không để link "mồ côi" chưa gửi.
+            if (url == null)
+                result.SendStatus = DebtLinkEnqueueStatus.TokenNotAvailable;
+            else if (!IsAbsoluteHttpUrl(url))
+                result.SendStatus = DebtLinkEnqueueStatus.LinkBaseUrlNotConfigured;
+            else
+                result.SendStatus = (await _enqueuer.EnqueueDebtLinkAsync(farmerId, link.Id, url, link.ExpiresAt)).Status;
+        }
+
+        return result;
     }
+
+    private static bool IsAbsoluteHttpUrl(string url)
+        => Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp);
 
     public async Task<List<FarmerAccessLinkDto>> GetListAsync(Guid farmerId)
     {

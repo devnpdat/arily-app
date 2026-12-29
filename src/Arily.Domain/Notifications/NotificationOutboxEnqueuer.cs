@@ -183,6 +183,104 @@ public class NotificationOutboxEnqueuer : ITransientDependency
         return outbox;
     }
 
+    public static string BuildDebtLinkIdempotencyKey(Guid linkId) => $"debtlink:{linkId}";
+
+    /// <summary>
+    /// Xếp thông báo link công nợ (P1-02b). Chỉ xếp khi tenant bật thông báo, nông dân có consent DebtView/WebLink
+    /// VÀ consent TicketNotification cho ít nhất một kênh (cùng cách kiểm như phiếu cân). Không có consent: không xếp, trả cờ, không ném lỗi.
+    /// Có consent nhưng kênh chưa dùng được (vd chưa cấu hình mẫu ZNS link công nợ): xếp PrintOnly như phiếu cân.
+    /// Payload chứa URL kèm token; NotificationOutbox.ScrubPayload xoá sau khi xử lý xong. Không log URL/token/SĐT.
+    /// </summary>
+    public async Task<(DebtLinkEnqueueStatus Status, NotificationOutbox? Outbox)> EnqueueDebtLinkAsync(
+        Guid farmerId, Guid linkId, string url, DateTime expiresAt)
+    {
+        var setting = await GetSettingAsync();
+        if (setting == null || !setting.IsEnabled)
+            return (DebtLinkEnqueueStatus.NotificationsDisabled, null);
+
+        if (string.IsNullOrWhiteSpace(url))
+            return (DebtLinkEnqueueStatus.TokenNotAvailable, null);
+
+        var key = BuildDebtLinkIdempotencyKey(linkId);
+        if (await ExistsAsync(key))
+            return (DebtLinkEnqueueStatus.AlreadyEnqueued, null);
+
+        var farmer = await _farmerRepository.GetAsync(farmerId);
+
+        if (!await _consentChecker.HasConsentAsync(farmer.Id, ConsentPurpose.DebtView, ConsentChannel.WebLink))
+            return (DebtLinkEnqueueStatus.NoDebtViewConsent, null);
+
+        if (!PhoneNumberNormalizer.TryNormalize(farmer.PhoneNumber, out var e164))
+            return (DebtLinkEnqueueStatus.InvalidPhone, null);
+
+        var anyChannelConsent = false;
+        var chosen = NotificationChannel.PrintOnly;
+        var skipped = new List<(NotificationChannel Channel, NotificationFailureKind Kind, string Code)>();
+
+        foreach (var channel in setting.GetChannels())
+        {
+            if (channel == NotificationChannel.PrintOnly)
+                break;
+
+            var consentChannel = ToConsentChannel(channel)!.Value;
+            if (!await _consentChecker.HasConsentAsync(farmer.Id, ConsentPurpose.TicketNotification, consentChannel))
+            {
+                skipped.Add((channel, NotificationFailureKind.NoConsent, "NO_CONSENT"));
+                continue;
+            }
+
+            anyChannelConsent = true;
+
+            var sender = _senderResolver.Resolve(channel);
+            var znsReady = channel != NotificationChannel.ZaloZns
+                           || setting.IsZnsConfiguredFor(NotificationOutbox.TemplateDebtLinkV1);
+            if (sender == null || !await sender.IsAvailableAsync(_currentTenant.Id) || !znsReady)
+            {
+                skipped.Add((channel, NotificationFailureKind.Permanent, "CHANNEL_UNAVAILABLE"));
+                continue;
+            }
+
+            chosen = channel;
+            break;
+        }
+
+        if (!anyChannelConsent)
+            return (DebtLinkEnqueueStatus.NoChannelConsent, null);
+
+        var model = new DebtLinkMessageModel(
+            string.IsNullOrWhiteSpace(_currentTenant.Name) ? "Arily" : _currentTenant.Name!,
+            url,
+            expiresAt);
+        var payloadJson = JsonSerializer.Serialize(TemplateRenderer.BuildDebtLinkZnsParams(model));
+
+        var outbox = NotificationOutbox.Create(
+            _guidGenerator.Create(),
+            _currentTenant.Id,
+            _guidGenerator.Create(),
+            key,
+            chosen,
+            NotificationOutbox.TemplateDebtLinkV1,
+            1,
+            NotificationOutbox.SubjectDebtLink,
+            linkId,
+            farmer.Id,
+            _encryption.Encrypt(e164) ?? string.Empty,
+            _hasher.Hash(e164),
+            PiiMasker.MaskPhone(farmer.PhoneNumber) ?? string.Empty,
+            payloadJson,
+            chosen == NotificationChannel.PrintOnly ? 1 : NotificationBackoff.DefaultMaxAttempts,
+            _clock.Now);
+
+        await _outboxRepository.InsertAsync(outbox);
+
+        foreach (var s in skipped)
+        {
+            await WriteLogAsync(outbox, 0, s.Channel, NotificationLogResult.Skipped, s.Kind, s.Code, null, 0);
+        }
+
+        return (DebtLinkEnqueueStatus.Enqueued, outbox);
+    }
+
     /// <summary>
     /// Tạo outbox cho kênh kế tiếp (sau kênh của outbox lỗi) cùng CorrelationId. Kênh cần consent và sender khả dụng;
     /// PrintOnly không cần. Trả null nếu hết kênh.
@@ -191,6 +289,7 @@ public class NotificationOutboxEnqueuer : ITransientDependency
     {
         var channels = setting.GetChannels().ToList();
         // Kênh đã đi qua (kể cả kênh vừa lỗi) thì bỏ; PrintOnly luôn là điểm cuối nếu có trong danh sách.
+        var isDebtLink = failed.SubjectType == NotificationOutbox.SubjectDebtLink;
         var index = channels.IndexOf(failed.Channel);
         var remaining = index >= 0 ? channels.Skip(index + 1) : channels.Where(c => c > failed.Channel);
 
@@ -205,9 +304,18 @@ public class NotificationOutboxEnqueuer : ITransientDependency
                 var consentChannel = ToConsentChannel(channel)!.Value;
                 if (!await _consentChecker.HasConsentAsync(failed.FarmerId, ConsentPurpose.TicketNotification, consentChannel))
                     continue;
+
+                if (channel == NotificationChannel.ZaloZns && !setting.IsZnsConfiguredFor(failed.TemplateCode))
+                    continue;
             }
 
-            var key = BuildIdempotencyKey(failed.TenantId, failed.SubjectId, channel);
+            if (isDebtLink
+                && !await _consentChecker.HasConsentAsync(failed.FarmerId, ConsentPurpose.DebtView, ConsentChannel.WebLink))
+                continue;
+
+            var key = isDebtLink
+                ? $"{BuildDebtLinkIdempotencyKey(failed.SubjectId)}:{channel}"
+                : BuildIdempotencyKey(failed.TenantId, failed.SubjectId, channel);
             if (await ExistsAsync(key))
                 continue;
 

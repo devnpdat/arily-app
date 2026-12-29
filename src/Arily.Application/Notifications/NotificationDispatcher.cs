@@ -124,10 +124,15 @@ public class NotificationDispatcher : ITransientDependency
 
         // Kiểm tra lại consent ngay trước khi gửi (rút consent khi đang chờ).
         var consentChannel = NotificationOutboxEnqueuer.ToConsentChannel(outbox.Channel);
-        if (consentChannel != null
-            && !await _consentChecker.HasConsentAsync(outbox.FarmerId, ConsentPurpose.TicketNotification, consentChannel.Value))
+        var channelConsentLost = consentChannel != null
+            && !await _consentChecker.HasConsentAsync(outbox.FarmerId, ConsentPurpose.TicketNotification, consentChannel.Value);
+        // Link công nợ cần thêm consent DebtView (kể cả khi đi kênh PrintOnly).
+        var debtViewLost = outbox.SubjectType == NotificationOutbox.SubjectDebtLink
+            && !await _consentChecker.HasConsentAsync(outbox.FarmerId, ConsentPurpose.DebtView, ConsentChannel.WebLink);
+        if (channelConsentLost || debtViewLost)
         {
             outbox.Cancel(NotificationFailureKind.NoConsent, "Nông dân đã rút đồng ý.");
+            outbox.ScrubPayload();
             await _outboxRepository.UpdateAsync(outbox, autoSave: true);
             await _enqueuer.WriteLogAsync(outbox, attemptNo, outbox.Channel, NotificationLogResult.Skipped,
                 NotificationFailureKind.NoConsent, "NO_CONSENT", null, 0);
@@ -165,6 +170,8 @@ public class NotificationDispatcher : ITransientDependency
         if (result.Success)
         {
             outbox.MarkSent(now, result.ProviderMessageId);
+            // Link công nợ: token không còn cần nữa, xoá khỏi DB (không thể gửi lại bằng payload này).
+            outbox.ScrubPayload();
             await _outboxRepository.UpdateAsync(outbox, autoSave: true);
             await _enqueuer.WriteLogAsync(outbox, attemptNo, outbox.Channel, NotificationLogResult.Success,
                 NotificationFailureKind.None, result.ProviderCode, result.ProviderMessage, latency);
@@ -195,6 +202,8 @@ public class NotificationDispatcher : ITransientDependency
         var next = setting == null ? null : await _enqueuer.CreateFallbackAsync(outbox, setting);
         if (next == null)
             outbox.MarkDeadLetter();
+        // Bản kế tiếp (nếu có) đã sao chép payload ở trên; bản lỗi này không cần giữ token nữa.
+        outbox.ScrubPayload();
         await _outboxRepository.UpdateAsync(outbox, autoSave: true);
     }
 }

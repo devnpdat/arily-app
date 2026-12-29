@@ -20,6 +20,9 @@ public class NotificationOutbox : AuditedAggregateRoot<Guid>, IMultiTenant
     public const int ProviderMessageIdMaxLength = 100;
     public const string SubjectWeighingTicket = "WeighingTicket";
     public const string TemplateWeighingTicketV1 = "WEIGHING_TICKET_V1";
+    public const string SubjectDebtLink = "DebtLink";
+    public const string TemplateDebtLinkV1 = "DEBT_LINK_V1";
+    public const string ScrubbedPayload = "{}";
 
     public Guid? TenantId { get; private set; }
     public Guid CorrelationId { get; private set; }
@@ -156,6 +159,19 @@ public class NotificationOutbox : AuditedAggregateRoot<Guid>, IMultiTenant
         AttemptCount++;
         LockedUntil = null;
         NextAttemptAt = now;
+    }
+
+    /// <summary>Payload chứa URL kèm token xem công nợ (bí mật dùng được đến khi link hết hạn).</summary>
+    public bool HasSecretPayload => SubjectType == SubjectDebtLink;
+
+    /// <summary>
+    /// Xoá URL/token khỏi payload khi outbox không còn cần gửi (đã gửi, hủy, hết kênh). Lý do: token là bí mật
+    /// còn hiệu lực, DB chỉ nên giữ hash (P1-02). Dùng "{}" thay vì null vì cột PayloadJson không nullable và vẫn là JSON hợp lệ.
+    /// </summary>
+    public void ScrubPayload()
+    {
+        if (HasSecretPayload)
+            PayloadJson = ScrubbedPayload;
     }
 
     private static string? Truncate(string? value, int max)

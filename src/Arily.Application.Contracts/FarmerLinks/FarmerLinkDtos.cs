@@ -13,6 +13,9 @@ public class IssueFarmerAccessLinkInput
     /// <summary>Số ngày hiệu lực, 1..30. Bỏ trống = 7 ngày.</summary>
     [Range(1, 30)]
     public int? ValidDays { get; set; }
+
+    /// <summary>true = xếp link vào hàng đợi thông báo gửi cho nông dân (cần consent). Mặc định false.</summary>
+    public bool SendToFarmer { get; set; }
 }
 
 public class IssueFarmerAccessLinkResult
@@ -23,6 +26,9 @@ public class IssueFarmerAccessLinkResult
 
     /// <summary>Url đầy đủ, chỉ có ở lần cấp đầu tiên. Gọi lại idempotent thì null.</summary>
     public string? Url { get; set; }
+
+    /// <summary>Chỉ có khi input.SendToFarmer = true: kết quả xếp thông báo (không ném lỗi khi thiếu consent).</summary>
+    public DebtLinkEnqueueStatus? SendStatus { get; set; }
 }
 
 public class RevokeFarmerAccessLinkInput

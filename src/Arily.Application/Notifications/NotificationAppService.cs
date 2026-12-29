@@ -52,6 +52,10 @@ public class NotificationAppService : ArilyAppService, INotificationAppService
     {
         var source = await FindAsync(id);
 
+        // Link công nợ: token đã bị xoá khỏi payload, gửi lại phải cấp link mới (P1-02b).
+        if (source.SubjectType == NotificationOutbox.SubjectDebtLink)
+            throw new BusinessException(ArilyDomainErrorCodes.NotificationResendNotAllowed);
+
         if (source.Status == NotificationStatus.Pending || source.Status == NotificationStatus.Sending)
             throw new BusinessException(ArilyDomainErrorCodes.NotificationResendInProgress);
 
@@ -137,7 +141,7 @@ public class NotificationSettingAppService : ArilyAppService, INotificationSetti
         setting ??= new TenantNotificationSetting(GuidGenerator.Create(), CurrentTenant.Id);
 
         setting.Update(input.EnabledChannelsOrder.Trim(), input.ZnsOaId, input.ZnsTemplateIdTicket,
-            input.RetentionMonthsLog, input.IsEnabled);
+            input.RetentionMonthsLog, input.IsEnabled, input.ZnsTemplateIdDebtLink);
         if (!string.IsNullOrWhiteSpace(input.ZnsAccessToken))
             setting.SetZnsAccessTokenEncrypted(_encryption.Encrypt(input.ZnsAccessToken.Trim())!);
 
@@ -164,6 +168,7 @@ public class NotificationSettingAppService : ArilyAppService, INotificationSetti
         EnabledChannelsOrder = x.EnabledChannelsOrder,
         ZnsOaId = x.ZnsOaId,
         ZnsTemplateIdTicket = x.ZnsTemplateIdTicket,
+        ZnsTemplateIdDebtLink = x.ZnsTemplateIdDebtLink,
         HasZnsAccessToken = x.HasZnsAccessToken,
         RetentionMonthsLog = x.RetentionMonthsLog,
         IsEnabled = x.IsEnabled
