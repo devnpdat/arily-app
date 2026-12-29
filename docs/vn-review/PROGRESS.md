@@ -8,10 +8,10 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | Giai đoạn | Thời gian | Tổng | ☐ Chưa | ◐ Đang | ☑ Xong |
 |---|---|---|---|---|---|
 | 0 – Nền tiền và cân | 29/12/2026 → 15/01/2027 | 8 | 1 | 0 | 7 |
-| 1 – MVP thương lái + nông dân | 18/01 → 31/03/2027 | 12 | 3 | 2 | 7 |
+| 1 – MVP thương lái + nông dân | 18/01 → 31/03/2027 | 12 | 3 | 1 | 8 |
 | 2 – Offline và tuân thủ thuế | 01/04 → 30/06/2027 | 8 | 8 | 0 | 0 |
 | 3 – Truy xuất, EUDR, hợp đồng | 01/07 → 31/12/2027 | 9 | 9 | 0 | 0 |
-| **Tổng** | | **37** | **21** | **2** | **14** |
+| **Tổng** | | **37** | **21** | **1** | **15** |
 
 ## Bảng hạng mục
 
@@ -27,7 +27,7 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | P0-08 | Luật sư/kế toán xác nhận mục [CKC] ưu tiên (04 §8) | 0 | Cao | ☐ Chưa | | | Việc phi code |
 | P1-01 | Phiếu cân điện tử gửi Zalo/SMS + ảnh cân + hàng đợi/log | 1 | Cao | ☑ Xong | Kiro | commit d6424a8 + 2a9679e (migration AddNotificationOutbox); em tự chạy test 106/106 + 152/152 (30/12) | Hàng đợi outbox (khoá theo idempotency, lùi thời gian khi lỗi) → Zalo ZNS → hết lượt thì chuyển sang in phiếu. Phiếu chưa chốt giá ghi "Chưa chốt giá", không gửi "0đ". Phiếu kẹt ở trạng thái Sending vẫn tính lượt thử, không gửi lại mãi. Đồng hồ hệ thống chạy UTC, ngày tính theo giờ VN. SĐT chỉ lưu dạng HMAC (cần đặt khoá Arily:Pii:HmacKey ở môi trường thật). Còn: ảnh cân, gửi SMS thật, giờ yên lặng, đối chiếu mã lỗi Zalo với tài liệu chính thức |
 | P1-02 | Link công nợ nông dân tự xem | 1 | Cao | ☑ Xong | Kiro | commit ea71c15 + a40e3af (migration AddFarmerAccessLinks); em tự chạy test 90/90 + 126/126 (30/12) | Link bí mật 43 ký tự, DB chỉ lưu SHA-256; mỗi lần mở kiểm lại consent và ghi log truy cập; rút consent DebtView thì thu hồi mọi link. Ghi rõ ai nợ ai ("Thương lái còn nợ bác …"). Giới hạn 120 lượt/phút/IP (mạng di động VN dùng CGNAT, nhiều bác chung 1 IP). Phân trang theo keyset. Còn: OTP, gửi link qua P1-01 |
-| P1-03 | Giải thích khấu trừ + "Tôi thấy sai" (khiếu nại) | 1 | Cao | ◐ Đang | Kiro | | Xong phía thương lái (dòng khấu trừ, khiếu nại, SLA, điều chỉnh sổ nợ). Còn endpoint nông dân (chờ P1-02) + thông báo (chờ P1-01). Spec: docs/specs/P1-03-deduction-explain-dispute.md |
+| P1-03 | Giải thích khấu trừ + "Tôi thấy sai" (khiếu nại) | 1 | Cao | ☑ Xong | Kiro | phía thương lái (trước 30/12) + commit 54ee5f9 phía nông dân (P1-03b); em tự chạy test 106/106 + 177/177 (30/12) | Nông dân mở link công nợ → xem phiếu cân, khoản trừ giải thích bằng lời thường, bấm "Tôi đã xem phiếu" hoặc "Tôi thấy sai" (chọn lý do nhanh, ghi chú ≤500 ký tự). Phiếu/khiếu nại của người khác trả 404 giống token sai. Tối đa 5 khiếu nại/ngày (giờ VN), gửi lặp không tính. Không hiện ghi chú nội bộ. "Chưa đồng ý" thì mở lại (≤7 ngày, 1 lần). Không cần migration. Còn: báo kết quả khiếu nại qua Zalo (P1-03c), liên kết sổ nợ→phiếu đang dựa quy ước ReferenceNo "WT-{id}" |
 | P1-04 | VietQR + biên nhận (bản nhẹ) | 1 | Cao | ☑ Xong | Kiro | commit 55268be + dc2eae6 (migration AddFarmerPaymentIntents); em tự chạy test 90/90 + 113/113 (30/12) | Không giữ/chi hộ tiền: chỉ sinh mã VietQR (EMVCo, đã khớp vector mẫu), thương lái xác nhận đã chuyển thì mới ghi sổ. Không lưu chuỗi QR, dựng lại khi xem. Còn: test nhánh tranh chấp tạo trùng, mã lỗi riêng khi đổi tài khoản ngân hàng |
 | P1-05 | Bảng giá niêm yết theo ngày/phiên | 1 | Trung bình | ☑ Xong | Kiro | commit 4df4c7c + migration AddPriceBoard; em tự chạy test 106/106 + 165/165 (30/12) | Giá chỉ thêm, không sửa đè: sửa giá tạo phiên bản mới, xem được lịch sử sửa (minh bạch với nông dân). Đổi giá >50% so với bản trước, hoặc so với ngày gần nhất nếu là bản đầu ngày, phải xác nhận (chống gõ nhầm 250.000 thay 25.000). Đơn mua thấp hơn giá niêm yết >5% thì chỉ gắn cờ BelowPostedPrice, không chặn. Ngày theo giờ VN. Còn: báo giá mới cho nông dân đã đồng ý (P1-05b), so theo hạng hàng, cờ ở danh sách đơn |
 | P1-06 | Trừ tạp chất/độ ẩm | 1 | Cao | ☑ Xong | | | Spec: docs/specs/P1-06-impurity-moisture.md |
@@ -75,3 +75,4 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | 30/12/2026 | P1-02 xong sau 3 vòng (vòng 2–3: hai người mở link cùng lúc không còn lỗi 500, ghi rõ ai nợ ai, rate limit 120/phút vì CGNAT, phân trang keyset). Gộp vào nhánh, sinh migration, áp lên Postgres local (Kiri), em tự chạy test 90/90 + 126/126. Bắt đầu P1-03b (nông dân khiếu nại/xem phiếu trên link) và review P1-01 vòng 1 (8 finding). |
 | 30/12/2026 | P1-01 xong sau 2 vòng (vòng 2 làm trong phiên mới vì phiên cũ quá dài: phiếu kẹt vẫn tính lượt thử, "Chưa chốt giá", đồng hồ UTC, ưu tiên xử lý host, test hai worker cùng nhận một phiếu). Gộp vào nhánh, sửa xung đột tay, migration áp lên Postgres local, em tự chạy test 106/106 + 152/152. Bắt đầu P1-05 bảng giá niêm yết. |
 | 30/12/2026 | P1-05 xong sau 2 vòng (vòng 2: so đổi giá >50% với ngày trước khi là bản đầu ngày, kiểm quyền thêm ở AppService). Gộp, migration AddPriceBoard áp lên Postgres local, test 106/106 + 165/165. Bắt đầu P1-02b (gửi link công nợ qua hàng đợi Zalo) và P1-10 (cân + kiểm định). |
+| 30/12/2026 | P1-03b (nông dân xem phiếu + khiếu nại trên link) đạt ngay vòng 1, gộp, test 106/106 + 177/177. P1-03 chuyển Xong. |
