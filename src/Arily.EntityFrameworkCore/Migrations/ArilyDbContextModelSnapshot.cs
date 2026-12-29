@@ -2650,6 +2650,63 @@ namespace Arily.Migrations
                     b.ToTable("AppLots", (string)null);
                 });
 
+            modelBuilder.Entity("Arily.Inventory.LotTraceLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("ConcurrencyStamp");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("ExtraProperties");
+
+                    b.Property<Guid>("LotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("TenantId");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("UX_LotTraceLinks_TokenHash");
+
+                    b.HasIndex("TenantId", "LotId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_LotTraceLinks_Tenant_Lot_Active")
+                        .HasFilter("\"Status\" = 1");
+
+                    b.ToTable("AppLotTraceLinks", (string)null);
+                });
+
             modelBuilder.Entity("Arily.Inventory.Warehouse", b =>
                 {
                     b.Property<Guid>("Id")
