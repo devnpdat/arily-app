@@ -8,10 +8,10 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | Giai đoạn | Thời gian | Tổng | ☐ Chưa | ◐ Đang | ☑ Xong |
 |---|---|---|---|---|---|
 | 0 – Nền tiền và cân | 29/12/2026 → 15/01/2027 | 8 | 1 | 0 | 7 |
-| 1 – MVP thương lái + nông dân | 18/01 → 31/03/2027 | 12 | 3 | 1 | 8 |
+| 1 – MVP thương lái + nông dân | 18/01 → 31/03/2027 | 12 | 2 | 1 | 9 |
 | 2 – Offline và tuân thủ thuế | 01/04 → 30/06/2027 | 8 | 8 | 0 | 0 |
 | 3 – Truy xuất, EUDR, hợp đồng | 01/07 → 31/12/2027 | 9 | 9 | 0 | 0 |
-| **Tổng** | | **37** | **21** | **1** | **15** |
+| **Tổng** | | **37** | **20** | **1** | **16** |
 
 ## Bảng hạng mục
 
@@ -31,10 +31,10 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | P1-04 | VietQR + biên nhận (bản nhẹ) | 1 | Cao | ☑ Xong | Kiro | commit 55268be + dc2eae6 (migration AddFarmerPaymentIntents); em tự chạy test 90/90 + 113/113 (30/12) | Không giữ/chi hộ tiền: chỉ sinh mã VietQR (EMVCo, đã khớp vector mẫu), thương lái xác nhận đã chuyển thì mới ghi sổ. Không lưu chuỗi QR, dựng lại khi xem. Còn: test nhánh tranh chấp tạo trùng, mã lỗi riêng khi đổi tài khoản ngân hàng |
 | P1-05 | Bảng giá niêm yết theo ngày/phiên | 1 | Trung bình | ☑ Xong | Kiro | commit 4df4c7c + migration AddPriceBoard; em tự chạy test 106/106 + 165/165 (30/12) | Giá chỉ thêm, không sửa đè: sửa giá tạo phiên bản mới, xem được lịch sử sửa (minh bạch với nông dân). Đổi giá >50% so với bản trước, hoặc so với ngày gần nhất nếu là bản đầu ngày, phải xác nhận (chống gõ nhầm 250.000 thay 25.000). Đơn mua thấp hơn giá niêm yết >5% thì chỉ gắn cờ BelowPostedPrice, không chặn. Ngày theo giờ VN. Còn: báo giá mới cho nông dân đã đồng ý (P1-05b), so theo hạng hàng, cờ ở danh sách đơn |
 | P1-06 | Trừ tạp chất/độ ẩm | 1 | Cao | ☑ Xong | | | Spec: docs/specs/P1-06-impurity-moisture.md |
-| P1-07 | Đơn vị tạ/tấn | 1 | Trung bình | ☐ Chưa | | | Nếu thiếu thời gian, dời sang P2 |
+| P1-07 | Đơn vị tạ/tấn | 1 | Trung bình | ◐ Đang | Kiro | | Nếu thiếu thời gian, dời sang P2 |
 | P1-08 | In phiếu cân Bluetooth | 1 | Cao | ☐ Chưa | | | Client = Flutter (anh chốt 29/12); spike 3–5 ngày trước. Xem docs/specs/00-client-platform-decision.md |
 | P1-09 | Consent dữ liệu cá nhân + che PII | 1 | Cao | ☑ Xong | Kiro | commit 1dde82d; migration AddConsentRecords; em tự chạy test 58/58 + 98/98 (30/12) | Bản ghi đồng ý chỉ thêm (append-only), giấy/miệng bắt buộc có bằng chứng, che SĐT 090****123 trừ quyền Pii.ViewFullPhone. Vòng sau (P1-09b): mã hoá cột, ẩn danh hoá, che SĐT ở CustomerDto |
-| P1-10 | Entity `Scale` + số hiệu/kiểm định trên phiếu cân | 1 | Trung bình | ◐ Đang | Kiro | | Luật Đo lường (cần kiểm chứng) |
+| P1-10 | Entity `Scale` + số hiệu/kiểm định trên phiếu cân | 1 | Trung bình | ☑ Xong | Kiro | 30/12/2026 | Luật Đo lường (cần kiểm chứng) |
 | P1-11 | Mã hoá trường nhạy cảm + TTL cache Redis | 1 | Cao | ☐ Chưa | | | |
 | P1-12 | Vòng đời đơn mua, chặn xoá chứng từ đã chốt | 1 | Trung bình | ☑ Xong | | | |
 | P2-01 | Offline sync mobile | 2 | Cao | ☐ Chưa | | | Cần P0-05. Client = Flutter (anh chốt 29/12) |
@@ -76,3 +76,4 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | 30/12/2026 | P1-01 xong sau 2 vòng (vòng 2 làm trong phiên mới vì phiên cũ quá dài: phiếu kẹt vẫn tính lượt thử, "Chưa chốt giá", đồng hồ UTC, ưu tiên xử lý host, test hai worker cùng nhận một phiếu). Gộp vào nhánh, sửa xung đột tay, migration áp lên Postgres local, em tự chạy test 106/106 + 152/152. Bắt đầu P1-05 bảng giá niêm yết. |
 | 30/12/2026 | P1-05 xong sau 2 vòng (vòng 2: so đổi giá >50% với ngày trước khi là bản đầu ngày, kiểm quyền thêm ở AppService). Gộp, migration AddPriceBoard áp lên Postgres local, test 106/106 + 165/165. Bắt đầu P1-02b (gửi link công nợ qua hàng đợi Zalo) và P1-10 (cân + kiểm định). |
 | 30/12/2026 | P1-03b (nông dân xem phiếu + khiếu nại trên link) đạt ngay vòng 1, gộp, test 106/106 + 177/177. P1-03 chuyển Xong. |
+| 30/12/2026 | P1-10 (danh mục cân, hạn kiểm định, chặn quá tải; cân hết hạn chỉ cảnh báo, không chặn) đạt vòng 1. Gộp, migration AddScales áp lên Postgres local (UX_Scales_Tenant_Code lọc IsDeleted), test 124/124 + 189/189. Bắt đầu P1-07 đơn vị tạ/tấn. |
