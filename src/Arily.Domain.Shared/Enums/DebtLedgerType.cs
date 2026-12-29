@@ -6,7 +6,10 @@ public enum FarmerDebtLedgerType
     Advance = 2,
     LossAdjustment = 3,
     Payment = 4,
-    Return = 5
+    Return = 5,
+
+    /// <summary>Dòng đảo sổ khi xoá chứng từ gốc (Amount = -Amount gốc)</summary>
+    Reversal = 6
 }
 
 public enum CustomerDebtLedgerType

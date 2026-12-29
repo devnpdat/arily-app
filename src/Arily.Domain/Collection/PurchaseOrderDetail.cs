@@ -10,7 +10,10 @@ public class PurchaseOrderDetail : Entity<Guid>
     public Guid? GradeId { get; set; }
     public string? GradeName { get; set; }
 
-    /// <summary>Số lượng (kg)</summary>
+    /// <summary>
+    /// Số lượng tính tiền (kg). Quyết định P1-06: = WeighingTicket.PayableWeightKg (đã trừ tạp chất/độ ẩm),
+    /// KHÔNG phải khối lượng cân thực (Net). Báo cáo kho cần kg thật thì lấy từ WeighingTicket.NetWeightKg.
+    /// </summary>
     public decimal QuantityKg { get; set; }
 
     /// <summary>Đơn giá</summary>
@@ -28,6 +31,6 @@ public class PurchaseOrderDetail : Entity<Guid>
         PurchaseOrderId = purchaseOrderId;
         QuantityKg = quantityKg;
         UnitPrice = unitPrice;
-        Amount = quantityKg * unitPrice;
+        Amount = VndMoney.Round(quantityKg * unitPrice);
     }
 }

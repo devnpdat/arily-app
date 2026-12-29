@@ -1,5 +1,6 @@
 using System;
 using Arily.Enums;
+using Volo.Abp;
 using Volo.Abp.Domain.Entities.Auditing;
 using Volo.Abp.MultiTenancy;
 
@@ -18,7 +19,7 @@ public class LossAdjustmentOrder : FullAuditedAggregateRoot<Guid>, IMultiTenant
     public decimal LossQuantityKg { get; set; }
 
     /// <summary>Số tiền trừ hao hụt</summary>
-    public decimal LossAmount { get; set; }
+    public decimal LossAmount { get; private set; }
 
     /// <summary>Lý do: Dập, Hư, Không đạt chuẩn...</summary>
     public string? ReasonCode { get; set; }
@@ -38,7 +39,16 @@ public class LossAdjustmentOrder : FullAuditedAggregateRoot<Guid>, IMultiTenant
         PurchaseOrderId = purchaseOrderId;
         AdjustmentNo = adjustmentNo;
         LossQuantityKg = lossQuantityKg;
-        LossAmount = lossAmount;
+        SetLossAmount(lossAmount);
         Status = CommonStatus.Active;
+    }
+
+    /// <summary>Đặt số tiền hao hụt: không âm, làm tròn về đồng.</summary>
+    public void SetLossAmount(decimal lossAmount)
+    {
+        if (lossAmount < 0)
+            throw new BusinessException(ArilyDomainErrorCodes.LossAdjustmentAmountMustNotBeNegative);
+
+        LossAmount = VndMoney.Round(lossAmount);
     }
 }

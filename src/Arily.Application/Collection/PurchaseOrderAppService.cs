@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Arily.Collection.PurchaseOrders;
 using Arily.Enums;
+using Arily.Finance;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Repositories;
@@ -15,13 +16,83 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
 {
     private readonly IRepository<PurchaseOrder, Guid> _purchaseOrderRepository;
     private readonly IRepository<CollectionSession, Guid> _sessionRepository;
+    private readonly IRepository<WeighingTicket, Guid> _ticketRepository;
+    private readonly IRepository<PurchaseAdvance, Guid> _advanceRepository;
+    private readonly IRepository<FarmerPayment, Guid> _paymentRepository;
+    private readonly FarmerDebtLedgerManager _debtLedgerManager;
 
     public PurchaseOrderAppService(
         IRepository<PurchaseOrder, Guid> purchaseOrderRepository,
-        IRepository<CollectionSession, Guid> sessionRepository)
+        IRepository<CollectionSession, Guid> sessionRepository,
+        IRepository<WeighingTicket, Guid> ticketRepository,
+        IRepository<PurchaseAdvance, Guid> advanceRepository,
+        IRepository<FarmerPayment, Guid> paymentRepository,
+        FarmerDebtLedgerManager debtLedgerManager)
     {
         _purchaseOrderRepository = purchaseOrderRepository;
         _sessionRepository = sessionRepository;
+        _ticketRepository = ticketRepository;
+        _advanceRepository = advanceRepository;
+        _paymentRepository = paymentRepository;
+        _debtLedgerManager = debtLedgerManager;
+    }
+
+    public async Task<PurchaseOrderDto> ConfirmAsync(Guid id)
+    {
+        var order = await LockAndGetOrderAsync(id);
+        order.Confirm();
+        await _purchaseOrderRepository.UpdateAsync(order);
+        return ObjectMapper.Map<PurchaseOrder, PurchaseOrderDto>(order);
+    }
+
+    public async Task<PurchaseOrderDto> CompleteAsync(Guid id)
+    {
+        var order = await LockAndGetOrderAsync(id);
+        order.Complete();
+        await _purchaseOrderRepository.UpdateAsync(order);
+        return ObjectMapper.Map<PurchaseOrder, PurchaseOrderDto>(order);
+    }
+
+    public async Task<PurchaseOrderDto> CancelAsync(Guid id, CancelPurchaseOrderDto input)
+    {
+        var order = await LockAndGetOrderAsync(id);
+
+        // Kiểm tra chứng từ TRƯỚC khi đổi trạng thái: entity đang được track, đổi rồi mới ném lỗi thì
+        // trạng thái Cancelled còn nằm trong DbContext. Đơn không ở Draft/Confirmed thì để Cancel() báo lỗi chuyển trạng thái.
+        if ((order.Status == PurchaseOrderStatus.Draft || order.Status == PurchaseOrderStatus.Confirmed)
+            && await HasLiveDocumentsAsync(order.Id))
+            throw new BusinessException(ArilyDomainErrorCodes.PurchaseOrderHasDocuments);
+
+        order.Cancel(input.Reason, Clock.Now);
+
+        await _purchaseOrderRepository.UpdateAsync(order);
+        return ObjectMapper.Map<PurchaseOrder, PurchaseOrderDto>(order);
+    }
+
+    /// <summary>Lấy FarmerId → khoá nông dân (cùng khoá với tạo/xoá chứng từ) → mới đọc đơn.</summary>
+    private async Task<PurchaseOrder> LockAndGetOrderAsync(Guid id)
+    {
+        var farmerId = await PurchaseOrderGuard.FindFarmerIdAsync(_purchaseOrderRepository, AsyncExecuter, id);
+        if (farmerId == null)
+            throw new Volo.Abp.Domain.Entities.EntityNotFoundException(typeof(PurchaseOrder), id);
+
+        await _debtLedgerManager.AcquireFarmerLockAsync(farmerId.Value);
+        return await _purchaseOrderRepository.GetAsync(id);
+    }
+
+    /// <summary>Còn phiếu cân / tạm ứng / thanh toán chưa xoá (soft-delete filter của ABP đã loại bản ghi đã xoá).</summary>
+    private async Task<bool> HasLiveDocumentsAsync(Guid orderId)
+    {
+        var tickets = await _ticketRepository.GetQueryableAsync();
+        if (await AsyncExecuter.AnyAsync(tickets.Where(x => x.PurchaseOrderId == orderId)))
+            return true;
+
+        var advances = await _advanceRepository.GetQueryableAsync();
+        if (await AsyncExecuter.AnyAsync(advances.Where(x => x.PurchaseOrderId == orderId)))
+            return true;
+
+        var payments = await _paymentRepository.GetQueryableAsync();
+        return await AsyncExecuter.AnyAsync(payments.Where(x => x.PurchaseOrderId == orderId));
     }
 
     public async Task<PurchaseOrderDto> GetAsync(Guid id)
@@ -73,7 +144,8 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
         order.GardenId = input.GardenId;
         order.ExpectedQuantityKg = input.ExpectedQuantityKg;
         order.UnitPrice = input.UnitPrice;
-        order.GrossAmount = input.ExpectedQuantityKg * input.UnitPrice;
+        // GrossAmount là setter public: làm tròn VND tại chỗ gán.
+        order.GrossAmount = VndMoney.Round(input.ExpectedQuantityKg * input.UnitPrice);
         order.Note = input.Note;
 
         await _purchaseOrderRepository.InsertAsync(order);
@@ -83,11 +155,14 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
 
     public async Task DeleteAsync(Guid id)
     {
-        var order = await _purchaseOrderRepository.GetAsync(id);
+        var order = await LockAndGetOrderAsync(id);
 
         if (order.Status != PurchaseOrderStatus.Draft)
-            throw new UserFriendlyException("Chỉ có thể xóa đơn mua ở trạng thái Draft.");
+            throw new BusinessException(ArilyDomainErrorCodes.PurchaseOrderNotDraft);
 
-        await _purchaseOrderRepository.DeleteAsync(id);
+        if (await HasLiveDocumentsAsync(order.Id))
+            throw new BusinessException(ArilyDomainErrorCodes.PurchaseOrderHasDocuments);
+
+        await _purchaseOrderRepository.DeleteAsync(order);
     }
 }

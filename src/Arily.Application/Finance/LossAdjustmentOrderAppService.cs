@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Arily.Enums;
 using Arily.Finance.LossAdjustmentOrders;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
@@ -14,8 +15,13 @@ public class LossAdjustmentOrderAppService : ArilyAppService, ILossAdjustmentOrd
 {
     private readonly IRepository<LossAdjustmentOrder, Guid> _repository;
 
-    public LossAdjustmentOrderAppService(IRepository<LossAdjustmentOrder, Guid> repository)
+    private readonly FarmerDebtLedgerManager _debtLedgerManager;
+
+    public LossAdjustmentOrderAppService(
+        IRepository<LossAdjustmentOrder, Guid> repository,
+        FarmerDebtLedgerManager debtLedgerManager)
     {
+        _debtLedgerManager = debtLedgerManager;
         _repository = repository;
     }
 
@@ -66,11 +72,29 @@ public class LossAdjustmentOrderAppService : ArilyAppService, ILossAdjustmentOrd
 
         await _repository.InsertAsync(entity);
 
+        // Luồng hiện chỉ có Create (không có bước duyệt) nên ghi sổ ngay khi tạo.
+        await _debtLedgerManager.PostAsync(
+            entity.FarmerId,
+            FarmerDebtLedgerType.LossAdjustment,
+            entity.LossAmount,
+            entity.PurchaseOrderId,
+            $"LA-{entity.Id:N}",
+            Clock.Now,
+            $"Lệnh hao hụt {entity.AdjustmentNo}: trừ {entity.LossQuantityKg} kg");
+
         return ObjectMapper.Map<LossAdjustmentOrder, LossAdjustmentOrderDto>(entity);
     }
 
     public async Task DeleteAsync(Guid id)
     {
-        await _repository.DeleteAsync(id);
+        var entity = await _repository.GetAsync(id);
+
+        await _repository.DeleteAsync(entity);
+
+        await _debtLedgerManager.ReverseAsync(
+            entity.FarmerId,
+            FarmerDebtLedgerType.LossAdjustment,
+            $"LA-{entity.Id:N}",
+            $"Xoá lệnh hao hụt {entity.AdjustmentNo}");
     }
 }

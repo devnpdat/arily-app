@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Arily.Collection.PurchaseAdvances;
+using Arily.Enums;
+using Arily.Finance;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Repositories;
@@ -14,11 +16,14 @@ public class PurchaseAdvanceAppService : ArilyAppService, IPurchaseAdvanceAppSer
 {
     private readonly IRepository<PurchaseAdvance, Guid> _purchaseAdvanceRepository;
     private readonly IRepository<PurchaseOrder, Guid> _purchaseOrderRepository;
+    private readonly FarmerDebtLedgerManager _debtLedgerManager;
 
     public PurchaseAdvanceAppService(
         IRepository<PurchaseAdvance, Guid> purchaseAdvanceRepository,
-        IRepository<PurchaseOrder, Guid> purchaseOrderRepository)
+        IRepository<PurchaseOrder, Guid> purchaseOrderRepository,
+        FarmerDebtLedgerManager debtLedgerManager)
     {
+        _debtLedgerManager = debtLedgerManager;
         _purchaseAdvanceRepository = purchaseAdvanceRepository;
         _purchaseOrderRepository = purchaseOrderRepository;
     }
@@ -45,9 +50,29 @@ public class PurchaseAdvanceAppService : ArilyAppService, IPurchaseAdvanceAppSer
 
     public async Task<PurchaseAdvanceDto> CreateAsync(CreatePurchaseAdvanceDto input)
     {
-        var order = await _purchaseOrderRepository.FindAsync(input.PurchaseOrderId);
-        if (order == null)
+        var orderFarmerId = await PurchaseOrderGuard.FindFarmerIdAsync(_purchaseOrderRepository, AsyncExecuter, input.PurchaseOrderId);
+        if (orderFarmerId == null)
             throw new UserFriendlyException("Không tìm thấy đơn mua hàng.");
+
+        // Kiểm tra TRƯỚC khi lấy khoá: sổ nợ ghi theo FarmerId của phiếu nên phải khớp nông dân của đơn.
+        if (orderFarmerId.Value != input.FarmerId)
+            throw new BusinessException(ArilyDomainErrorCodes.PurchaseAdvanceOrderFarmerMismatch);
+
+        // Khoá nông dân của đơn (cùng khoá với Confirm/Complete/Cancel) TRƯỚC khi đọc đơn và kiểm tra idempotency.
+        await _debtLedgerManager.AcquireFarmerLockAsync(orderFarmerId.Value);
+
+        var order = await _purchaseOrderRepository.GetAsync(input.PurchaseOrderId);
+
+        if (!string.IsNullOrWhiteSpace(input.ClientRequestId))
+        {
+            var query = await _purchaseAdvanceRepository.GetQueryableAsync();
+            var existing = await AsyncExecuter.FirstOrDefaultAsync(
+                query.Where(x => x.ClientRequestId == input.ClientRequestId));
+            if (existing != null)
+                return ObjectMapper.Map<PurchaseAdvance, PurchaseAdvanceDto>(existing);
+        }
+
+        PurchaseOrderGuard.EnsureOpenForDocuments(order);
 
         var advance = new PurchaseAdvance(
             GuidGenerator.Create(),
@@ -60,14 +85,48 @@ public class PurchaseAdvanceAppService : ArilyAppService, IPurchaseAdvanceAppSer
         );
 
         advance.Note = input.Note;
+        advance.ClientRequestId = string.IsNullOrWhiteSpace(input.ClientRequestId) ? null : input.ClientRequestId;
 
         await _purchaseAdvanceRepository.InsertAsync(advance);
+
+        await _debtLedgerManager.PostAsync(
+            advance.FarmerId,
+            FarmerDebtLedgerType.Advance,
+            advance.Amount,
+            advance.PurchaseOrderId,
+            $"ADV-{advance.Id:N}",
+            advance.AdvancedAt,
+            $"Tạm ứng ({advance.PaymentMethod})");
 
         return ObjectMapper.Map<PurchaseAdvance, PurchaseAdvanceDto>(advance);
     }
 
     public async Task DeleteAsync(Guid id)
     {
-        await _purchaseAdvanceRepository.DeleteAsync(id);
+        var advanceQuery = await _purchaseAdvanceRepository.GetQueryableAsync();
+        var orderId = await AsyncExecuter.FirstOrDefaultAsync(
+            advanceQuery.Where(x => x.Id == id).Select(x => (Guid?)x.PurchaseOrderId));
+        if (orderId == null)
+            throw new Volo.Abp.Domain.Entities.EntityNotFoundException(typeof(PurchaseAdvance), id);
+
+        // Khoá nông dân TRƯỚC khi đọc để kiểm tra khoá chứng từ không chạy chen với Complete/Cancel.
+        var orderFarmerId = await PurchaseOrderGuard.FindFarmerIdAsync(_purchaseOrderRepository, AsyncExecuter, orderId.Value);
+        if (orderFarmerId != null)
+            await _debtLedgerManager.AcquireFarmerLockAsync(orderFarmerId.Value);
+
+        var advance = await _purchaseAdvanceRepository.GetAsync(id);
+        await _debtLedgerManager.AcquireFarmerLockAsync(advance.FarmerId);
+
+        var order = await _purchaseOrderRepository.FindAsync(advance.PurchaseOrderId);
+        if (order != null)
+            PurchaseOrderGuard.EnsureNotLocked(order);
+
+        await _purchaseAdvanceRepository.DeleteAsync(advance);
+
+        await _debtLedgerManager.ReverseAsync(
+            advance.FarmerId,
+            FarmerDebtLedgerType.Advance,
+            $"ADV-{advance.Id:N}",
+            "Xoá phiếu tạm ứng");
     }
 }

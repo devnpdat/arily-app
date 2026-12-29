@@ -117,6 +117,19 @@ public static class ArilyPermissions
         public const string Delete = Default + ".Delete";
     }
 
+    public static class FarmerPayments
+    {
+        public const string Default = GroupName + ".FarmerPayments";
+        public const string Create = Default + ".Create";
+        public const string Delete = Default + ".Delete";
+    }
+
+    public static class ProductQualityRules
+    {
+        public const string Default = GroupName + ".ProductQualityRules";
+        public const string Manage = Default + ".Manage";
+    }
+
     public static class FarmerDebtLedgers
     {
         public const string Default = GroupName + ".FarmerDebtLedgers";

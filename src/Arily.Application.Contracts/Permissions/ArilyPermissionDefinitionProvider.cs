@@ -45,6 +45,13 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         lossAdj.AddChild(ArilyPermissions.LossAdjustmentOrders.Create, L("Permission:LossAdjustmentOrders.Create"));
         lossAdj.AddChild(ArilyPermissions.LossAdjustmentOrders.Delete, L("Permission:LossAdjustmentOrders.Delete"));
 
+        var farmerPayments = g.AddPermission(ArilyPermissions.FarmerPayments.Default, L("Permission:FarmerPayments"));
+        farmerPayments.AddChild(ArilyPermissions.FarmerPayments.Create, L("Permission:FarmerPayments.Create"));
+        farmerPayments.AddChild(ArilyPermissions.FarmerPayments.Delete, L("Permission:FarmerPayments.Delete"));
+
+        var qualityRules = g.AddPermission(ArilyPermissions.ProductQualityRules.Default, L("Permission:ProductQualityRules"));
+        qualityRules.AddChild(ArilyPermissions.ProductQualityRules.Manage, L("Permission:ProductQualityRules.Manage"));
+
         g.AddPermission(ArilyPermissions.FarmerDebtLedgers.Default, L("Permission:FarmerDebtLedgers"));
 
         // Sales

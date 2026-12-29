@@ -14,6 +14,7 @@ public class ArilyInventoryCollectionMapperProfile : Profile
     public ArilyInventoryCollectionMapperProfile()
     {
         CreateMap<WeighingTicket, WeighingTicketDto>();
+        CreateMap<ProductQualityRule, Arily.Collection.ProductQualityRules.ProductQualityRuleDto>();
         CreateMap<PurchaseAdvance, PurchaseAdvanceDto>();
 
         CreateMap<Warehouse, WarehouseDto>();

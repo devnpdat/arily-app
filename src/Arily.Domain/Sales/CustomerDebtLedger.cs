@@ -25,8 +25,8 @@ public class CustomerDebtLedger : FullAuditedAggregateRoot<Guid>, IMultiTenant
         TenantId = tenantId;
         CustomerId = customerId;
         LedgerType = ledgerType;
-        Amount = amount;
-        RunningBalance = runningBalance;
+        Amount = VndMoney.Round(amount);
+        RunningBalance = VndMoney.Round(runningBalance);
         TransactionDate = transactionDate;
     }
 }

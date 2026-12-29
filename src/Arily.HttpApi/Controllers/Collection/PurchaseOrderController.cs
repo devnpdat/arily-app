@@ -48,6 +48,30 @@ public class PurchaseOrderController : ArilyController
         return await _purchaseOrderAppService.CreateAsync(input);
     }
 
+    [HttpPost("{id:guid}/confirm")]
+    [Authorize(ArilyPermissions.PurchaseOrders.Edit)]
+    public async Task<PurchaseOrderDto> ConfirmAsync(Guid id)
+    {
+        _logger.LogInformation("ConfirmPurchaseOrder: id={Id}", id);
+        return await _purchaseOrderAppService.ConfirmAsync(id);
+    }
+
+    [HttpPost("{id:guid}/complete")]
+    [Authorize(ArilyPermissions.PurchaseOrders.Edit)]
+    public async Task<PurchaseOrderDto> CompleteAsync(Guid id)
+    {
+        _logger.LogInformation("CompletePurchaseOrder: id={Id}", id);
+        return await _purchaseOrderAppService.CompleteAsync(id);
+    }
+
+    [HttpPost("{id:guid}/cancel")]
+    [Authorize(ArilyPermissions.PurchaseOrders.Edit)]
+    public async Task<PurchaseOrderDto> CancelAsync(Guid id, [FromBody] CancelPurchaseOrderDto input)
+    {
+        _logger.LogInformation("CancelPurchaseOrder: id={Id}", id);
+        return await _purchaseOrderAppService.CancelAsync(id, input);
+    }
+
     [HttpDelete("{id:guid}")]
     [Authorize(ArilyPermissions.PurchaseOrders.Delete)]
     public async Task DeleteAsync(Guid id)

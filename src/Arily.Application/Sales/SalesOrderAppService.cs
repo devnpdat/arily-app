@@ -65,11 +65,7 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
         );
 
         entity.DeliveryDate = input.DeliveryDate;
-        entity.TotalAmount = input.TotalAmount;
-        entity.DiscountAmount = input.DiscountAmount;
-        entity.NetAmount = input.TotalAmount - input.DiscountAmount;
-        entity.PaidAmount = 0;
-        entity.DebtAmount = entity.NetAmount;
+        entity.SetAmounts(input.TotalAmount, input.DiscountAmount);
         entity.Note = input.Note;
 
         await _repository.InsertAsync(entity);
@@ -88,10 +84,7 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
         entity.CustomerId = input.CustomerId;
         entity.OrderDate = input.OrderDate;
         entity.DeliveryDate = input.DeliveryDate;
-        entity.TotalAmount = input.TotalAmount;
-        entity.DiscountAmount = input.DiscountAmount;
-        entity.NetAmount = input.TotalAmount - input.DiscountAmount;
-        entity.DebtAmount = entity.NetAmount - entity.PaidAmount;
+        entity.SetAmounts(input.TotalAmount, input.DiscountAmount);
         entity.Note = input.Note;
 
         await _repository.UpdateAsync(entity);

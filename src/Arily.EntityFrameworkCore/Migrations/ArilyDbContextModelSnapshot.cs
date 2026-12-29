@@ -440,6 +440,88 @@ namespace Arily.Migrations
                     b.ToTable("AppCollectionSessions", (string)null);
                 });
 
+            modelBuilder.Entity("Arily.Collection.ProductQualityRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("ConcurrencyStamp");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<Guid?>("DeleterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("DeleterId");
+
+                    b.Property<DateTime?>("DeletionTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("DeletionTime");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("ExtraProperties");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("LastModificationTime");
+
+                    b.Property<Guid?>("LastModifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("LastModifierId");
+
+                    b.Property<decimal>("MoistureExemptThresholdPercent")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("MoistureMode")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("StandardMoisturePercent")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("TenantId");
+
+                    b.Property<bool>("UsesQualityDeduction")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("WarnImpurityPercent")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<decimal?>("WarnMoisturePercent")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ProductQualityRules_Tenant_Product")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.ToTable("AppProductQualityRules", (string)null);
+                });
+
             modelBuilder.Entity("Arily.Collection.PurchaseAdvance", b =>
                 {
                     b.Property<Guid>("Id")
@@ -450,6 +532,10 @@ namespace Arily.Migrations
 
                     b.Property<decimal>("Amount")
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("ClientRequestId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -500,10 +586,8 @@ namespace Arily.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
-                    b.Property<string>("PaymentMethod")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                    b.Property<int>("PaymentMethod")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("PurchaseOrderId")
                         .HasColumnType("uuid");
@@ -513,6 +597,11 @@ namespace Arily.Migrations
                         .HasColumnName("TenantId");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PurchaseAdvances_ClientRequestId")
+                        .HasFilter("\"ClientRequestId\" IS NOT NULL AND \"IsDeleted\" = false");
 
                     b.HasIndex("TenantId", "FarmerId");
 
@@ -528,6 +617,13 @@ namespace Arily.Migrations
 
                     b.Property<decimal>("AdvanceAmount")
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledTime")
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -671,6 +767,10 @@ namespace Arily.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ClientRequestId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -702,6 +802,12 @@ namespace Arily.Migrations
                     b.Property<decimal>("GrossWeightKg")
                         .HasColumnType("numeric(18,3)");
 
+                    b.Property<decimal>("ImpurityKg")
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<decimal?>("ImpurityPercent")
+                        .HasColumnType("numeric(5,2)");
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -716,6 +822,15 @@ namespace Arily.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("LastModifierId");
 
+                    b.Property<decimal?>("MoistureExemptThresholdPercent")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<decimal>("MoistureKg")
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<decimal?>("MoisturePercent")
+                        .HasColumnType("numeric(5,2)");
+
                     b.Property<decimal>("NetWeightKg")
                         .HasColumnType("numeric(18,3)");
 
@@ -723,11 +838,17 @@ namespace Arily.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<decimal>("PayableWeightKg")
+                        .HasColumnType("numeric(18,3)");
+
                     b.Property<DateTime?>("PrintedAt")
                         .HasColumnType("timestamp without time zone");
 
                     b.Property<Guid>("PurchaseOrderId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal?>("StandardMoisturePercent")
+                        .HasColumnType("numeric(5,2)");
 
                     b.Property<decimal>("TareWeightKg")
                         .HasColumnType("numeric(18,3)");
@@ -745,6 +866,11 @@ namespace Arily.Migrations
                         .HasColumnType("timestamp without time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_WeighingTickets_ClientRequestId")
+                        .HasFilter("\"ClientRequestId\" IS NOT NULL AND \"IsDeleted\" = false");
 
                     b.HasIndex("TenantId", "PurchaseOrderId");
 
@@ -1142,7 +1268,102 @@ namespace Arily.Migrations
 
                     b.HasIndex("TenantId", "TransactionDate");
 
+                    b.HasIndex("TenantId", "FarmerId", "LedgerType", "ReferenceNo")
+                        .IsUnique()
+                        .HasDatabaseName("UX_FarmerDebtLedgers_Ref")
+                        .HasFilter("\"IsDeleted\" = false");
+
                     b.ToTable("AppFarmerDebtLedgers", (string)null);
+                });
+
+            modelBuilder.Entity("Arily.Finance.FarmerPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("BankReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ClientRequestId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("ConcurrencyStamp");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<Guid?>("DeleterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("DeleterId");
+
+                    b.Property<DateTime?>("DeletionTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("DeletionTime");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("ExtraProperties");
+
+                    b.Property<Guid>("FarmerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("LastModificationTime");
+
+                    b.Property<Guid?>("LastModifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("LastModifierId");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("PaidAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("PaymentMethod")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("PurchaseOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("TenantId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_FarmerPayments_ClientRequestId")
+                        .HasFilter("\"ClientRequestId\" IS NOT NULL AND \"IsDeleted\" = false");
+
+                    b.HasIndex("TenantId", "FarmerId");
+
+                    b.ToTable("AppFarmerPayments", (string)null);
                 });
 
             modelBuilder.Entity("Arily.Finance.LossAdjustmentOrder", b =>

@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel.DataAnnotations;
+using Arily.Enums;
 
 namespace Arily.Collection.PurchaseAdvances;
 
@@ -16,12 +17,16 @@ public class CreatePurchaseAdvanceDto
     public decimal Amount { get; set; }
 
     [Required]
-    [StringLength(50)]
-    public string PaymentMethod { get; set; } = null!;
+    [EnumDataType(typeof(PaymentMethod))]
+    public PaymentMethod PaymentMethod { get; set; }
 
     [Required]
     public DateTime AdvancedAt { get; set; }
 
     [StringLength(1000)]
     public string? Note { get; set; }
+
+    /// <summary>Khoá idempotency (mobile offline gửi lại request).</summary>
+    [StringLength(64)]
+    public string? ClientRequestId { get; set; }
 }

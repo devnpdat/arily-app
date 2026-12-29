@@ -3,4 +3,31 @@
 public static class ArilyDomainErrorCodes
 {
     /* You can add your business exception error codes here, as constants */
+
+    public const string WeighingGrossMustBePositive = "Arily:Weighing:GrossMustBePositive";
+    public const string WeighingTareMustNotBeNegative = "Arily:Weighing:TareMustNotBeNegative";
+    public const string WeighingTareMustBeLessThanGross = "Arily:Weighing:TareMustBeLessThanGross";
+    public const string PurchaseAdvanceAmountMustNotBeNegative = "Arily:PurchaseAdvance:AmountMustNotBeNegative";
+    public const string LossAdjustmentAmountMustNotBeNegative = "Arily:LossAdjustment:AmountMustNotBeNegative";
+    public const string DebtLedgerAmountMustBePositive = "Arily:DebtLedger:AmountMustBePositive";
+    public const string DebtLedgerBusy = "Arily:DebtLedger:Busy";
+    public const string FarmerPaymentAmountMustBePositive = "Arily:FarmerPayment:AmountMustBePositive";
+    public const string FarmerPaymentBankReferenceTooLong = "Arily:FarmerPayment:BankReferenceTooLong";
+    public const string FarmerPaymentOrderNotFound = "Arily:FarmerPayment:OrderNotFound";
+    public const string FarmerPaymentOrderFarmerMismatch = "Arily:FarmerPayment:OrderFarmerMismatch";
+    public const string FarmerPaymentNoteTooLong = "Arily:FarmerPayment:NoteTooLong";
+    public const string QualityPercentOutOfRange = "Arily:Quality:PercentOutOfRange";
+    public const string QualityPayableMustBePositive = "Arily:Quality:PayableMustBePositive";
+    public const string QualityOverThresholdNeedsConfirm = "Arily:Quality:OverThresholdNeedsConfirm";
+    public const string QualityMoistureModeNotSupported = "Arily:Quality:MoistureModeNotSupported";
+    public const string QualityRuleInvalid = "Arily:Quality:RuleInvalid";
+    public const string QualityRuleAlreadyExists = "Arily:Quality:RuleAlreadyExists";
+    public const string PurchaseOrderInvalidStatusTransition = "Arily:PurchaseOrder:InvalidStatusTransition";
+    public const string PurchaseOrderCancelReasonRequired = "Arily:PurchaseOrder:CancelReasonRequired";
+    public const string PurchaseOrderCancelReasonTooLong = "Arily:PurchaseOrder:CancelReasonTooLong";
+    public const string PurchaseOrderHasDocuments = "Arily:PurchaseOrder:HasDocuments";
+    public const string PurchaseOrderNotOpenForDocuments = "Arily:PurchaseOrder:NotOpenForDocuments";
+    public const string PurchaseOrderLocked = "Arily:PurchaseOrder:Locked";
+    public const string PurchaseOrderNotDraft = "Arily:PurchaseOrder:NotDraft";
+    public const string PurchaseAdvanceOrderFarmerMismatch = "Arily:PurchaseAdvance:OrderFarmerMismatch";
 }

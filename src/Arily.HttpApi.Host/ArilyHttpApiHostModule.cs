@@ -22,8 +22,11 @@ using Elastic.Apm.NetCoreAll;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Volo.Abp.Auditing;
 using Volo.Abp.Autofac;
+using Medallion.Threading;
+using Medallion.Threading.Redis;
 using StackExchange.Redis;
 using Volo.Abp.Caching.StackExchangeRedis;
+using Volo.Abp.DistributedLocking;
 using Volo.Abp.Modularity;
 using Volo.Abp.Security.Claims;
 using Volo.Abp.Swashbuckle;
@@ -40,7 +43,8 @@ namespace Arily;
     typeof(AbpAspNetCoreMvcUiBasicThemeModule),
     typeof(AbpAspNetCoreSerilogModule),
     typeof(AbpSwashbuckleModule),
-    typeof(AbpCachingStackExchangeRedisModule)
+    typeof(AbpCachingStackExchangeRedisModule),
+    typeof(AbpDistributedLockingModule)
 )]
 public class ArilyHttpApiHostModule : AbpModule
 {
@@ -82,8 +86,12 @@ public class ArilyHttpApiHostModule : AbpModule
             options.Configuration = redisConfig);
 
         // IConnectionMultiplexer — dùng bởi RedisService (String + Hash operations)
-        context.Services.AddSingleton<IConnectionMultiplexer>(
-            ConnectionMultiplexer.Connect(redisConfig!));
+        var connection = ConnectionMultiplexer.Connect(redisConfig!);
+        context.Services.AddSingleton<IConnectionMultiplexer>(connection);
+
+        // Khoá phân tán (Medallion) cho FarmerDebtLedgerManager; không có Redis thì ABP dùng local lock mặc định
+        context.Services.AddSingleton<IDistributedLockProvider>(_ =>
+            new RedisDistributedSynchronizationProvider(connection.GetDatabase()));
     }
 
     private void ConfigureAuditLogging(ServiceConfigurationContext context, IConfiguration configuration)

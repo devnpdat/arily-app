@@ -154,6 +154,7 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.LossAmount).HasColumnType("numeric(18,2)");
             b.Property(x => x.NetPayableAmount).HasColumnType("numeric(18,2)");
             b.Property(x => x.Note).HasMaxLength(1000);
+            b.Property(x => x.CancelReason).HasMaxLength(PurchaseOrder.CancelReasonMaxLength);
             b.HasIndex(x => new { x.TenantId, x.OrderNo }).IsUnique();
             b.HasIndex(x => new { x.TenantId, x.FarmerId });
             b.HasIndex(x => new { x.TenantId, x.SessionId });
@@ -180,8 +181,34 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.GrossWeightKg).HasColumnType("numeric(18,3)");
             b.Property(x => x.TareWeightKg).HasColumnType("numeric(18,3)");
             b.Property(x => x.NetWeightKg).HasColumnType("numeric(18,3)");
+            b.Property(x => x.ImpurityPercent).HasColumnType("numeric(5,2)");
+            b.Property(x => x.MoisturePercent).HasColumnType("numeric(5,2)");
+            b.Property(x => x.ImpurityKg).HasColumnType("numeric(18,3)");
+            b.Property(x => x.MoistureKg).HasColumnType("numeric(18,3)");
+            b.Property(x => x.PayableWeightKg).HasColumnType("numeric(18,3)");
+            b.Property(x => x.StandardMoisturePercent).HasColumnType("numeric(5,2)");
+            b.Property(x => x.MoistureExemptThresholdPercent).HasColumnType("numeric(5,2)");
             b.Property(x => x.Note).HasMaxLength(500);
+            b.Property(x => x.ClientRequestId).HasMaxLength(64);
             b.HasIndex(x => new { x.TenantId, x.PurchaseOrderId });
+            b.HasIndex(x => new { x.TenantId, x.ClientRequestId })
+                .IsUnique()
+                .HasFilter("\"ClientRequestId\" IS NOT NULL AND \"IsDeleted\" = false")
+                .HasDatabaseName("UX_WeighingTickets_ClientRequestId");
+        });
+
+        builder.Entity<ProductQualityRule>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "ProductQualityRules", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.StandardMoisturePercent).HasColumnType("numeric(5,2)");
+            b.Property(x => x.MoistureExemptThresholdPercent).HasColumnType("numeric(5,2)");
+            b.Property(x => x.WarnImpurityPercent).HasColumnType("numeric(5,2)");
+            b.Property(x => x.WarnMoisturePercent).HasColumnType("numeric(5,2)");
+            b.HasIndex(x => new { x.TenantId, x.ProductId })
+                .IsUnique()
+                .HasFilter("\"IsDeleted\" = false")
+                .HasDatabaseName("UX_ProductQualityRules_Tenant_Product");
         });
 
         builder.Entity<PurchaseAdvance>(b =>
@@ -189,8 +216,13 @@ public static class ArilyDbContextModelBuilderExtensions
             b.ToTable(ArilyConsts.DbTablePrefix + "PurchaseAdvances", ArilyConsts.DbSchema);
             b.ConfigureByConvention();
             b.Property(x => x.Amount).HasColumnType("numeric(18,2)");
-            b.Property(x => x.PaymentMethod).IsRequired().HasMaxLength(50);
+            b.Property(x => x.PaymentMethod).HasConversion<int>();
             b.Property(x => x.Note).HasMaxLength(500);
+            b.Property(x => x.ClientRequestId).HasMaxLength(64);
+            b.HasIndex(x => new { x.TenantId, x.ClientRequestId })
+                .IsUnique()
+                .HasFilter("\"ClientRequestId\" IS NOT NULL AND \"IsDeleted\" = false")
+                .HasDatabaseName("UX_PurchaseAdvances_ClientRequestId");
             b.HasIndex(x => new { x.TenantId, x.FarmerId });
             b.HasIndex(x => new { x.TenantId, x.PurchaseOrderId });
         });
@@ -266,6 +298,26 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.Note).HasMaxLength(1000);
             b.HasIndex(x => new { x.TenantId, x.FarmerId });
             b.HasIndex(x => new { x.TenantId, x.TransactionDate });
+            b.HasIndex(x => new { x.TenantId, x.FarmerId, x.LedgerType, x.ReferenceNo })
+                .IsUnique()
+                .HasFilter("\"IsDeleted\" = false")
+                .HasDatabaseName("UX_FarmerDebtLedgers_Ref");
+        });
+
+        builder.Entity<FarmerPayment>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "FarmerPayments", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Amount).HasColumnType("numeric(18,2)");
+            b.Property(x => x.PaymentMethod).HasConversion<int>();
+            b.Property(x => x.BankReference).HasMaxLength(FarmerPayment.MaxBankReferenceLength);
+            b.Property(x => x.Note).HasMaxLength(FarmerPayment.MaxNoteLength);
+            b.Property(x => x.ClientRequestId).HasMaxLength(64);
+            b.HasIndex(x => new { x.TenantId, x.ClientRequestId })
+                .IsUnique()
+                .HasFilter("\"ClientRequestId\" IS NOT NULL AND \"IsDeleted\" = false")
+                .HasDatabaseName("UX_FarmerPayments_ClientRequestId");
+            b.HasIndex(x => new { x.TenantId, x.FarmerId });
         });
     }
 

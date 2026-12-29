@@ -38,7 +38,7 @@ public class RedisService : IRedisService, ISingletonDependency
     public async Task<T?> StringGetAsync<T>(string key) where T : class
     {
         var value = await _db.StringGetAsync(key);
-        return value.IsNullOrEmpty ? null : JsonSerializer.Deserialize<T>(value!, JsonOptions);
+        return value.IsNullOrEmpty ? null : JsonSerializer.Deserialize<T>((string)value!, JsonOptions);
     }
 
     public async Task StringSetAsync<T>(string key, T value, TimeSpan ttl) where T : class
@@ -58,7 +58,7 @@ public class RedisService : IRedisService, ISingletonDependency
     public async Task<T?> HashGetAsync<T>(string hashKey, string field) where T : class
     {
         var value = await _db.HashGetAsync(hashKey, field);
-        return value.IsNullOrEmpty ? null : JsonSerializer.Deserialize<T>(value!, JsonOptions);
+        return value.IsNullOrEmpty ? null : JsonSerializer.Deserialize<T>((string)value!, JsonOptions);
     }
 
     public async Task<List<T>?> HashGetAllAsync<T>(string hashKey) where T : class
@@ -83,7 +83,7 @@ public class RedisService : IRedisService, ISingletonDependency
                 continue;
             }
 
-            var item = JsonSerializer.Deserialize<T>(entry.Value!, JsonOptions);
+            var item = JsonSerializer.Deserialize<T>((string)entry.Value!, JsonOptions);
             if (item != null)
             {
                 result.Add(item);
@@ -142,7 +142,7 @@ public class RedisService : IRedisService, ISingletonDependency
     public async Task<T?> ListPopAsync<T>(string key) where T : class
     {
         var value = await _db.ListRightPopAsync(key);
-        return value.IsNullOrEmpty ? null : JsonSerializer.Deserialize<T>(value!, JsonOptions);
+        return value.IsNullOrEmpty ? null : JsonSerializer.Deserialize<T>((string)value!, JsonOptions);
     }
 
     public async Task<List<T>> ListRangeAsync<T>(string key, long start = 0, long stop = -1) where T : class
@@ -150,7 +150,7 @@ public class RedisService : IRedisService, ISingletonDependency
         var values = await _db.ListRangeAsync(key, start, stop);
         return values
             .Where(v => !v.IsNullOrEmpty)
-            .Select(v => JsonSerializer.Deserialize<T>(v!, JsonOptions))
+            .Select(v => JsonSerializer.Deserialize<T>((string)v!, JsonOptions))
             .Where(x => x != null)
             .Cast<T>()
             .ToList();

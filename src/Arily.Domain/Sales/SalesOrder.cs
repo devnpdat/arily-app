@@ -14,13 +14,29 @@ public class SalesOrder : FullAuditedAggregateRoot<Guid>, IMultiTenant
     public DateTime OrderDate { get; set; }
     public DateTime? DeliveryDate { get; set; }
 
-    public decimal TotalAmount { get; set; }
-    public decimal DiscountAmount { get; set; }
-    public decimal NetAmount { get; set; }
-    public decimal PaidAmount { get; set; }
+    public decimal TotalAmount { get; private set; }
+    public decimal DiscountAmount { get; private set; }
+    public decimal NetAmount { get; private set; }
+    public decimal PaidAmount { get; private set; }
 
     /// <summary>Còn nợ = NetAmount - PaidAmount</summary>
-    public decimal DebtAmount { get; set; }
+    public decimal DebtAmount { get; private set; }
+
+    /// <summary>Đặt tổng tiền và chiết khấu (làm tròn VND), tính lại NetAmount và DebtAmount.</summary>
+    public void SetAmounts(decimal totalAmount, decimal discountAmount)
+    {
+        TotalAmount = VndMoney.Round(totalAmount);
+        DiscountAmount = VndMoney.Round(discountAmount);
+        NetAmount = TotalAmount - DiscountAmount;
+        DebtAmount = NetAmount - PaidAmount;
+    }
+
+    /// <summary>Đặt số đã thanh toán (làm tròn VND), tính lại DebtAmount.</summary>
+    public void SetPaidAmount(decimal paidAmount)
+    {
+        PaidAmount = VndMoney.Round(paidAmount);
+        DebtAmount = NetAmount - PaidAmount;
+    }
 
     public SalesOrderStatus Status { get; set; }
     public string? Note { get; set; }
