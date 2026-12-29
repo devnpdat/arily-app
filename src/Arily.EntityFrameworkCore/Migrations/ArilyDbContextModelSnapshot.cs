@@ -2960,6 +2960,10 @@ namespace Arily.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("ZnsTemplateIdDisputeResult")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("ZnsTemplateIdTicket")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
