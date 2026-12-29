@@ -392,6 +392,7 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.Note).HasMaxLength(500);
             b.Property(x => x.ClientRequestId).HasMaxLength(64);
             b.Property(x => x.ScaleCode).HasMaxLength(32);
+            b.Property(x => x.InputUnit).HasConversion<int>().HasDefaultValue(Arily.Enums.WeightUnit.Kg);
             b.HasIndex(x => new { x.TenantId, x.PurchaseOrderId });
             b.HasIndex(x => new { x.TenantId, x.ClientRequestId })
                 .IsUnique()

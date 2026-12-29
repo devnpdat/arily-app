@@ -7,6 +7,8 @@ public static class ArilyDomainErrorCodes
     public const string WeighingGrossMustBePositive = "Arily:Weighing:GrossMustBePositive";
     public const string WeighingTareMustNotBeNegative = "Arily:Weighing:TareMustNotBeNegative";
     public const string WeighingTareMustBeLessThanGross = "Arily:Weighing:TareMustBeLessThanGross";
+    public const string WeighingGrossTooLarge = "Arily:Weighing:GrossTooLarge";
+    public const string WeightTooPrecise = "Arily:Weight:TooPrecise";
     public const string PurchaseAdvanceAmountMustNotBeNegative = "Arily:PurchaseAdvance:AmountMustNotBeNegative";
     public const string LossAdjustmentAmountMustNotBeNegative = "Arily:LossAdjustment:AmountMustNotBeNegative";
     public const string DebtLedgerAmountMustBePositive = "Arily:DebtLedger:AmountMustBePositive";

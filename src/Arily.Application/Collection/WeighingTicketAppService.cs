@@ -14,6 +14,9 @@ namespace Arily.Collection;
 [RemoteService(IsEnabled = false)]
 public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppService
 {
+    /// <summary>Cân bì tối đa một phiếu (kg), sau quy đổi.</summary>
+    private const decimal MaxGrossWeightKg = 100_000m;
+
     private readonly IRepository<WeighingTicket, Guid> _weighingTicketRepository;
     private readonly IRepository<PurchaseOrder, Guid> _purchaseOrderRepository;
 
@@ -55,6 +58,8 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
         dto.ScaleVerificationExpired =
             Arily.Scales.Scale.GetVerificationStatus(ticket.ScaleVerificationExpiresAt, weighedDateVn)
             == ScaleVerificationStatus.Expired;
+        dto.NetWeightDisplay = WeightUnitConverter.Format(ticket.NetWeightKg, ticket.InputUnit);
+        dto.PayableWeightDisplay = WeightUnitConverter.Format(ticket.PayableWeightKg, ticket.InputUnit);
         return dto;
     }
 
@@ -93,14 +98,24 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
 
         PurchaseOrderGuard.EnsureOpenForDocuments(order);
 
+        // Quy đổi sang kg TRƯỚC khi tạo entity; từ đây trở xuống mọi thứ dùng kg.
+        // Gross ≤ 0, Tare < 0, Tare ≥ Gross do WeighingTicket.SetWeights kiểm tra (mã lỗi sẵn có).
+        if (!Enum.IsDefined(input.InputUnit))
+            throw new UserFriendlyException("Đơn vị khối lượng không hợp lệ.");
+        var grossKg = WeightUnitConverter.ToKg(input.GrossWeightKg, input.InputUnit);
+        var tareKg = WeightUnitConverter.ToKg(input.TareWeightKg, input.InputUnit);
+        if (grossKg > MaxGrossWeightKg)
+            throw new BusinessException(ArilyDomainErrorCodes.WeighingGrossTooLarge);
+
         var ticket = new WeighingTicket(
             GuidGenerator.Create(),
             CurrentTenant.Id,
             input.PurchaseOrderId,
             input.TicketNo,
-            input.GrossWeightKg,
-            input.TareWeightKg,
-            input.WeighedAt
+            grossKg,
+            tareKg,
+            input.WeighedAt,
+            input.InputUnit
         );
 
         ticket.Note = input.Note;

@@ -8,6 +8,8 @@
     "Arily:Weighing:GrossMustBePositive": "Gross weight must be greater than 0.",
     "Arily:Weighing:TareMustNotBeNegative": "Tare weight must not be negative.",
     "Arily:Weighing:TareMustBeLessThanGross": "Tare weight must be less than gross weight.",
+    "Arily:Weighing:GrossTooLarge": "Gross weight must not exceed 100,000 kg.",
+    "Arily:Weight:TooPrecise": "Weight has too many decimal places. After conversion it must be at most 3 decimal places in kg.",
     "Arily:Scale:NotFound": "Scale not found.",
     "Arily:Scale:Inactive": "This scale is no longer in use.",
     "Arily:Scale:OverCapacity": "Gross weight exceeds the maximum capacity of the scale.",

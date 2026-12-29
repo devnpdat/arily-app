@@ -68,10 +68,19 @@ public class WeighingTicket : FullAuditedAggregateRoot<Guid>, IMultiTenant
         ScaleVerificationExpiresAt = scale.VerificationExpiresAt;
     }
 
+    /// <summary>Đơn vị người dùng đã nhập khối lượng (snapshot để hiển thị). Số liệu luôn lưu kg; phiếu cũ = Kg.</summary>
+    public WeightUnit InputUnit { get; private set; } = WeightUnit.Kg;
+
     protected WeighingTicket() { }
 
-    public WeighingTicket(Guid id, Guid? tenantId, Guid purchaseOrderId, string ticketNo, decimal grossWeightKg, decimal tareWeightKg, DateTime weighedAt) : base(id)
+    /// <param name="grossWeightKg">Đã quy đổi sang kg.</param>
+    /// <param name="tareWeightKg">Đã quy đổi sang kg.</param>
+    /// <param name="inputUnit">Đơn vị người dùng đã nhập (chỉ để hiển thị lại).</param>
+    public WeighingTicket(Guid id, Guid? tenantId, Guid purchaseOrderId, string ticketNo, decimal grossWeightKg, decimal tareWeightKg, DateTime weighedAt, WeightUnit inputUnit = WeightUnit.Kg) : base(id)
     {
+        if (!Enum.IsDefined(inputUnit))
+            throw new ArgumentOutOfRangeException(nameof(inputUnit), inputUnit, "Đơn vị khối lượng không hợp lệ.");
+        InputUnit = inputUnit;
         TenantId = tenantId;
         PurchaseOrderId = purchaseOrderId;
         TicketNo = ticketNo;

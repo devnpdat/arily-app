@@ -8,6 +8,8 @@
     "Arily:Weighing:GrossMustBePositive": "Trọng lượng cân bì phải lớn hơn 0.",
     "Arily:Weighing:TareMustNotBeNegative": "Trọng lượng bao bì không được âm.",
     "Arily:Weighing:TareMustBeLessThanGross": "Trọng lượng bao bì phải nhỏ hơn trọng lượng cân bì.",
+    "Arily:Weighing:GrossTooLarge": "Trọng lượng cân bì không được vượt quá 100.000 kg.",
+    "Arily:Weight:TooPrecise": "Khối lượng có quá nhiều chữ số thập phân. Sau khi quy đổi sang kg chỉ được tối đa 3 chữ số thập phân.",
     "Arily:Scale:NotFound": "Không tìm thấy cân.",
     "Arily:Scale:Inactive": "Cân này đã ngừng sử dụng.",
     "Arily:Scale:OverCapacity": "Trọng lượng cân vượt mức cân tối đa của cân.",

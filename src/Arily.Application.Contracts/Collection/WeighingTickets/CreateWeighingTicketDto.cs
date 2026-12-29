@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel.DataAnnotations;
+using Arily.Enums;
 
 namespace Arily.Collection.WeighingTickets;
 
@@ -12,10 +13,23 @@ public class CreateWeighingTicketDto
     [StringLength(50)]
     public string TicketNo { get; set; } = null!;
 
-    [Range(0.001, 100000)]
+    /// <summary>Đơn vị của <see cref="GrossWeightKg"/> và <see cref="TareWeightKg"/>. Mặc định kg (client cũ không gửi).</summary>
+    [EnumDataType(typeof(WeightUnit))]
+    public WeightUnit InputUnit { get; set; } = WeightUnit.Kg;
+
+    /// <summary>
+    /// Cân bì. Tên giữ nguyên để tương thích client cũ, nhưng khi <see cref="InputUnit"/> ≠ Kg
+    /// thì đây là giá trị THEO ĐƠN VỊ ĐÃ CHỌN (vd InputUnit = Ta, 12.5 = 12,5 tạ = 1250 kg).
+    /// Server quy đổi sang kg rồi mới kiểm tra: kg trong (0, 100000], tối đa 3 chữ số thập phân.
+    /// </summary>
+    [Range(typeof(decimal), "0", "1000000000")]
     public decimal GrossWeightKg { get; set; }
 
-    [Range(0, 100000)]
+    /// <summary>
+    /// Bao bì, cùng đơn vị với <see cref="GrossWeightKg"/> (xem <see cref="InputUnit"/>).
+    /// Sau khi quy đổi sang kg phải trong [0, Gross).
+    /// </summary>
+    [Range(typeof(decimal), "0", "1000000000")]
     public decimal TareWeightKg { get; set; }
 
     [Required]

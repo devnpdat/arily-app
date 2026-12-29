@@ -14,7 +14,9 @@ public class ArilyInventoryCollectionMapperProfile : Profile
     public ArilyInventoryCollectionMapperProfile()
     {
         CreateMap<WeighingTicket, WeighingTicketDto>()
-            .ForMember(d => d.ScaleVerificationExpired, o => o.Ignore());
+            .ForMember(d => d.ScaleVerificationExpired, o => o.Ignore())
+            .ForMember(d => d.NetWeightDisplay, o => o.Ignore())
+            .ForMember(d => d.PayableWeightDisplay, o => o.Ignore());
         CreateMap<Arily.Scales.Scale, Arily.Scales.ScaleDto>()
             .ForMember(d => d.VerificationStatus, o => o.Ignore());
         CreateMap<ProductQualityRule, Arily.Collection.ProductQualityRules.ProductQualityRuleDto>();
