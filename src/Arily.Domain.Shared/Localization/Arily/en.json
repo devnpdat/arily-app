@@ -98,6 +98,17 @@
     "Arily:FarmerLink:NoConsent": "The farmer has not consented to viewing debt via web link.",
     "Arily:FarmerLink:InvalidValidDays": "Link validity must be between 1 and 30 days.",
     "Arily:FarmerLink:FarmerInactive": "This farmer is not active.",
-    "Arily:FarmerLink:NotFound": "Link not found."
+    "Arily:FarmerLink:NotFound": "Link not found.",
+    "Arily:Notification:NotFound": "Notification not found.",
+    "Arily:Notification:SettingInvalid": "Notification settings are invalid.",
+    "Arily:Notification:ZnsNotConfigured": "Zalo ZNS needs an OA ID, a template ID and an access token before it can be enabled.",
+    "Arily:Notification:ResendLimit": "Resend limit reached for this ticket today.",
+    "Arily:Notification:ResendNotAllowed": "Only failed or cancelled notifications can be resent.",
+    "Arily:Notification:NoConsent": "The farmer has not consented to this channel.",
+    "Arily:Notification:ResendInProgress": "The notification is pending or being sent and cannot be resent yet.",
+    "Permission:Notifications": "Farmer notifications",
+    "Permission:Notifications.Resend": "Resend notifications",
+    "Permission:Notifications.Settings": "Notification settings",
+    "Permission:Pii.ViewFullPhone": "View full phone numbers"
   }
 }

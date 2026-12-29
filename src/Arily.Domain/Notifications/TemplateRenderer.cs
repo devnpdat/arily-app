@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace Arily.Notifications;
+
+/// <summary>Dữ liệu đưa vào template. Không chứa PII ngoài tên gọi. PayableKg là phần thêm so với spec (khối lượng tính tiền).</summary>
+public record WeighingTicketMessageModel(
+    string TicketNo,
+    string ProductName,
+    decimal GrossKg,
+    decimal TareKg,
+    decimal NetKg,
+    decimal PayableKg,
+    decimal? UnitPrice,
+    decimal? TotalAmount,
+    DateTime WeighedAt,
+    string TraderDisplayName,
+    string? ShortLink);
+
+/// <summary>Định dạng nội dung thông báo (P1-01 §4.4): tiền 1.250.000đ, kg 1.234,5 kg, giờ HH:mm dd/MM/yyyy giờ Việt Nam.</summary>
+public static class TemplateRenderer
+{
+    public const int SmsMaxLength = 160;
+    private const int MinNameLength = 3;
+    public const string PriceNotSetText = "Chưa chốt giá";
+
+    // Việt Nam không có giờ mùa hè: cố định UTC+7, không phụ thuộc dữ liệu múi giờ của hệ điều hành.
+    private static readonly TimeSpan VnOffset = TimeSpan.FromHours(7);
+
+    public static string FormatMoney(decimal amount) => FormatNumber(VndMoney.Round(amount), "#,##0") + "đ";
+
+    public static string FormatKg(decimal kg) => FormatNumber(kg, "#,##0.##") + " kg";
+
+    public static string FormatTime(DateTime utc) => ToVn(utc).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+    private static DateTime ToVn(DateTime value)
+    {
+        // Local -> đổi sang UTC; Unspecified coi là UTC (ABP Clock đã cấu hình Kind = Utc).
+        var utc = value.Kind == DateTimeKind.Local
+            ? value.ToUniversalTime()
+            : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+        return utc.Add(VnOffset);
+    }
+
+    /// <summary>Số kiểu Việt Nam: chấm ngăn nghìn, phẩy thập phân.</summary>
+    private static string FormatNumber(decimal value, string format)
+    {
+        var s = value.ToString(format, CultureInfo.InvariantCulture);
+        return s.Replace(",", "\u0001").Replace(".", ",").Replace("\u0001", ".");
+    }
+
+    /// <summary>Tham số cho template ZNS. Tên khoá phải khớp mẫu đã đăng ký với Zalo (cần kiểm chứng khi đăng ký mẫu).</summary>
+    public static Dictionary<string, string> BuildZnsParams(WeighingTicketMessageModel m)
+    {
+        var p = new Dictionary<string, string>
+        {
+            ["ticket_no"] = m.TicketNo,
+            ["product_name"] = m.ProductName,
+            ["net_kg"] = FormatKg(m.NetKg),
+            ["payable_kg"] = FormatKg(m.PayableKg),
+            ["unit_price"] = m.UnitPrice.HasValue ? FormatMoney(m.UnitPrice.Value) : PriceNotSetText,
+            ["total_amount"] = m.TotalAmount.HasValue ? FormatMoney(m.TotalAmount.Value) : PriceNotSetText,
+            ["weighed_at"] = FormatTime(m.WeighedAt),
+            ["trader_name"] = m.TraderDisplayName
+        };
+        if (!string.IsNullOrWhiteSpace(m.ShortLink))
+            p["link"] = m.ShortLink!;
+        return p;
+    }
+
+    /// <summary>SMS không dấu, tối đa 160 ký tự. Cắt tên hàng, rồi tên thương lái, rồi bỏ link, cuối cùng cắt cứng.</summary>
+    public static string RenderSms(WeighingTicketMessageModel m)
+    {
+        var trader = RemoveDiacritics(m.TraderDisplayName).Trim();
+        var product = RemoveDiacritics(m.ProductName).Trim();
+        var ticketNo = RemoveDiacritics(m.TicketNo).Trim();
+        var link = string.IsNullOrWhiteSpace(m.ShortLink) ? null : m.ShortLink!.Trim();
+        var kg = FormatNumber(m.PayableKg, "#,##0.##");
+        var amount = m.UnitPrice.HasValue && m.TotalAmount.HasValue
+            ? $" x {FormatNumber(VndMoney.Round(m.UnitPrice.Value), "#,##0")}d = {FormatNumber(VndMoney.Round(m.TotalAmount.Value), "#,##0")}d"
+            : ", chua chot gia";
+        var time = ToVn(m.WeighedAt).ToString("HH:mm dd/MM", CultureInfo.InvariantCulture);
+
+        string Build() =>
+            $"{trader}: Phieu can {ticketNo} {product} {kg}kg{amount} luc {time}"
+            + (link == null ? "" : $". Xem: {link}");
+
+        var text = Build();
+        if (text.Length > SmsMaxLength)
+        {
+            product = Shrink(product, text.Length - SmsMaxLength);
+            text = Build();
+        }
+        if (text.Length > SmsMaxLength)
+        {
+            trader = Shrink(trader, text.Length - SmsMaxLength);
+            text = Build();
+        }
+        if (text.Length > SmsMaxLength && link != null)
+        {
+            link = null;
+            text = Build();
+        }
+        return text.Length > SmsMaxLength ? text[..SmsMaxLength] : text;
+    }
+
+    private static string Shrink(string value, int overflow)
+    {
+        var target = Math.Max(MinNameLength, value.Length - overflow);
+        return target >= value.Length ? value : value[..target].TrimEnd();
+    }
+
+    public static string RemoveDiacritics(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return string.Empty;
+        var sb = new StringBuilder(text.Length);
+        foreach (var ch in text.Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark)
+                continue;
+            sb.Append(ch switch { 'đ' => 'd', 'Đ' => 'D', _ => ch });
+        }
+        return sb.ToString().Normalize(NormalizationForm.FormC);
+    }
+}

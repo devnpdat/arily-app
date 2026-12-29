@@ -1,0 +1,79 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Arily.Enums;
+using Volo.Abp.Domain.Entities.Auditing;
+using Volo.Abp.MultiTenancy;
+
+namespace Arily.Notifications;
+
+/// <summary>Cấu hình thông báo của tenant (1 dòng/tenant, P1-01 §3.4). Token ZNS chỉ lưu dạng mã hoá, không trả ra DTO.</summary>
+public class TenantNotificationSetting : AuditedAggregateRoot<Guid>, IMultiTenant
+{
+    public const string DefaultChannelsOrder = "ZaloZns,PrintOnly";
+    public const int ChannelsOrderMaxLength = 100;
+    public const int ZnsOaIdMaxLength = 100;
+    public const int ZnsTemplateIdMaxLength = 100;
+    public const int DefaultRetentionMonths = 12;
+
+    public Guid? TenantId { get; private set; }
+    public string EnabledChannelsOrder { get; private set; } = DefaultChannelsOrder;
+    public string? ZnsOaId { get; private set; }
+    public string? ZnsTemplateIdTicket { get; private set; }
+    public string? ZnsAccessTokenEncrypted { get; private set; }
+    public int RetentionMonthsLog { get; private set; } = DefaultRetentionMonths;
+    public bool IsEnabled { get; private set; }
+
+    protected TenantNotificationSetting() { }
+
+    public TenantNotificationSetting(Guid id, Guid? tenantId) : base(id)
+    {
+        TenantId = tenantId;
+    }
+
+    public bool HasZnsAccessToken => !string.IsNullOrEmpty(ZnsAccessTokenEncrypted);
+
+    public void Update(
+        string enabledChannelsOrder,
+        string? znsOaId,
+        string? znsTemplateIdTicket,
+        int retentionMonthsLog,
+        bool isEnabled)
+    {
+        EnabledChannelsOrder = enabledChannelsOrder;
+        ZnsOaId = string.IsNullOrWhiteSpace(znsOaId) ? null : znsOaId.Trim();
+        ZnsTemplateIdTicket = string.IsNullOrWhiteSpace(znsTemplateIdTicket) ? null : znsTemplateIdTicket.Trim();
+        RetentionMonthsLog = retentionMonthsLog;
+        IsEnabled = isEnabled;
+    }
+
+    /// <summary>Đặt token đã mã hoá. null = giữ nguyên (write-only).</summary>
+    public void SetZnsAccessTokenEncrypted(string encrypted)
+    {
+        ZnsAccessTokenEncrypted = encrypted;
+    }
+
+    public bool ZnsConfigured => !string.IsNullOrEmpty(ZnsOaId) && !string.IsNullOrEmpty(ZnsTemplateIdTicket) && HasZnsAccessToken;
+
+    /// <summary>Danh sách kênh theo thứ tự ưu tiên; bỏ qua tên lạ và trùng.</summary>
+    public IReadOnlyList<NotificationChannel> GetChannels() => ParseChannels(EnabledChannelsOrder);
+
+    public static List<NotificationChannel> ParseChannels(string? order)
+    {
+        var result = new List<NotificationChannel>();
+        foreach (var part in (order ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (Enum.TryParse<NotificationChannel>(part, true, out var ch) && Enum.IsDefined(ch) && !result.Contains(ch))
+                result.Add(ch);
+        }
+        return result;
+    }
+
+    public static bool IsValidOrder(string? order)
+    {
+        if (string.IsNullOrWhiteSpace(order) || order.Length > ChannelsOrderMaxLength)
+            return false;
+        var parts = order.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length > 0 && parts.All(p => Enum.TryParse<NotificationChannel>(p, true, out var ch) && Enum.IsDefined(ch));
+    }
+}

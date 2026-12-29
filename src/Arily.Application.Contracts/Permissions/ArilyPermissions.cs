@@ -198,6 +198,14 @@ public static class ArilyPermissions
         public const string Revoke = Default + ".Revoke";
     }
 
+    // Thông báo nông dân (P1-01)
+    public static class Notifications
+    {
+        public const string Default = GroupName + ".Notifications";
+        public const string Resend = Default + ".Resend";
+        public const string Settings = Default + ".Settings";
+    }
+
     public static class Pii
     {
         public const string Default = GroupName + ".Pii";

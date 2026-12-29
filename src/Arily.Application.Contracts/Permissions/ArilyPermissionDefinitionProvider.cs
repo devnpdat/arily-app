@@ -82,6 +82,11 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         var policies = g.AddPermission(ArilyPermissions.PrivacyPolicies.Default, L("Permission:PrivacyPolicies"));
         policies.AddChild(ArilyPermissions.PrivacyPolicies.Manage, L("Permission:PrivacyPolicies.Manage"));
 
+        // Thông báo nông dân (P1-01)
+        var notifications = g.AddPermission(ArilyPermissions.Notifications.Default, L("Permission:Notifications"));
+        notifications.AddChild(ArilyPermissions.Notifications.Resend, L("Permission:Notifications.Resend"));
+        notifications.AddChild(ArilyPermissions.Notifications.Settings, L("Permission:Notifications.Settings"));
+
         g.AddPermission(ArilyPermissions.Pii.ViewFullPhone, L("Permission:Pii.ViewFullPhone"));
 
         // Link xem công nợ cho nông dân (P1-02)

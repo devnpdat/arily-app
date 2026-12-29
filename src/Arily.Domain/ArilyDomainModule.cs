@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using System;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Arily.MultiTenancy;
 using Volo.Abp.AuditLogging;
@@ -15,6 +16,7 @@ using Volo.Abp.PermissionManagement.Identity;
 using Volo.Abp.PermissionManagement.OpenIddict;
 using Volo.Abp.SettingManagement;
 using Volo.Abp.TenantManagement;
+using Volo.Abp.Timing;
 
 namespace Arily;
 
@@ -57,6 +59,8 @@ public class ArilyDomainModule : AbpModule
             options.Languages.Add(new LanguageInfo("de-DE", "de-DE", "Deutsch"));
             options.Languages.Add(new LanguageInfo("es", "es", "Español"));
         });
+
+        Configure<AbpClockOptions>(options => options.Kind = DateTimeKind.Utc);
 
         Configure<AbpMultiTenancyOptions>(options =>
         {

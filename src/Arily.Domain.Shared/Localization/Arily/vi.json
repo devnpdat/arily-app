@@ -99,6 +99,17 @@
     "Arily:FarmerLink:NoConsent": "Nông dân chưa đồng ý xem công nợ qua đường link.",
     "Arily:FarmerLink:InvalidValidDays": "Thời hạn link phải từ 1 đến 30 ngày.",
     "Arily:FarmerLink:FarmerInactive": "Nông dân này không còn hoạt động.",
-    "Arily:FarmerLink:NotFound": "Không tìm thấy link."
+    "Arily:FarmerLink:NotFound": "Không tìm thấy link.",
+    "Arily:Notification:NotFound": "Không tìm thấy thông báo.",
+    "Arily:Notification:SettingInvalid": "Cấu hình thông báo không hợp lệ.",
+    "Arily:Notification:ZnsNotConfigured": "Cần nhập OA ID, mã mẫu và access token trước khi bật Zalo ZNS.",
+    "Arily:Notification:ResendLimit": "Phiếu này đã hết lượt gửi lại trong ngày.",
+    "Arily:Notification:ResendNotAllowed": "Chỉ gửi lại được thông báo đã lỗi hoặc đã huỷ.",
+    "Arily:Notification:NoConsent": "Nông dân chưa đồng ý nhận tin qua kênh này.",
+    "Arily:Notification:ResendInProgress": "Thông báo đang chờ gửi hoặc đang gửi, chưa thể gửi lại.",
+    "Permission:Notifications": "Thông báo nông dân",
+    "Permission:Notifications.Resend": "Gửi lại thông báo",
+    "Permission:Notifications.Settings": "Cấu hình thông báo",
+    "Permission:Pii.ViewFullPhone": "Xem đầy đủ số điện thoại"
   }
 }

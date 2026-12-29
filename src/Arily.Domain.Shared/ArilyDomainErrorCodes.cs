@@ -75,4 +75,11 @@ public static class ArilyDomainErrorCodes
     public const string FarmerLinkInvalidValidDays = "Arily:FarmerLink:InvalidValidDays";
     public const string FarmerLinkFarmerInactive = "Arily:FarmerLink:FarmerInactive";
     public const string FarmerLinkNotFound = "Arily:FarmerLink:NotFound";
+    public const string NotificationNotFound = "Arily:Notification:NotFound";
+    public const string NotificationSettingInvalid = "Arily:Notification:SettingInvalid";
+    public const string NotificationZnsNotConfigured = "Arily:Notification:ZnsNotConfigured";
+    public const string NotificationResendLimit = "Arily:Notification:ResendLimit";
+    public const string NotificationResendNotAllowed = "Arily:Notification:ResendNotAllowed";
+    public const string NotificationNoConsent = "Arily:Notification:NoConsent";
+    public const string NotificationResendInProgress = "Arily:Notification:ResendInProgress";
 }

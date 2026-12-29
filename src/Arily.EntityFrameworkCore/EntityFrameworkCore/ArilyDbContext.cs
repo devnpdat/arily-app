@@ -5,6 +5,7 @@ using Arily.Crm;
 using Arily.Disputes;
 using Arily.Finance;
 using Arily.Inventory;
+using Arily.Notifications;
 using Arily.Sales;
 using Microsoft.EntityFrameworkCore;
 using Volo.Abp.AuditLogging.EntityFrameworkCore;
@@ -120,6 +121,14 @@ public class ArilyDbContext :
 
     public DbSet<Arily.FarmerLinks.FarmerAccessLink> FarmerAccessLinks { get; set; }
     public DbSet<Arily.FarmerLinks.FarmerLinkAccessLog> FarmerLinkAccessLogs { get; set; }
+
+    #endregion
+
+    #region Notifications
+
+    public DbSet<NotificationOutbox> NotificationOutbox { get; set; }
+    public DbSet<NotificationLog> NotificationLogs { get; set; }
+    public DbSet<TenantNotificationSetting> TenantNotificationSettings { get; set; }
 
     #endregion
 

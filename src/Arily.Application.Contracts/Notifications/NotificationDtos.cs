@@ -1,0 +1,67 @@
+using System;
+using System.ComponentModel.DataAnnotations;
+using Arily.Enums;
+using Volo.Abp.Application.Dtos;
+
+namespace Arily.Notifications;
+
+/// <summary>SĐT luôn ở dạng che (090****123). Không có trường nào chứa SĐT thô.</summary>
+public class NotificationDto
+{
+    public Guid Id { get; set; }
+    public Guid CorrelationId { get; set; }
+    public NotificationChannel Channel { get; set; }
+    public NotificationStatus Status { get; set; }
+    public string TemplateCode { get; set; } = null!;
+    public Guid SubjectId { get; set; }
+    public Guid FarmerId { get; set; }
+    public string RecipientMasked { get; set; } = null!;
+    public int AttemptCount { get; set; }
+    public int MaxAttempts { get; set; }
+    public DateTime NextAttemptAt { get; set; }
+    public NotificationFailureKind LastFailureKind { get; set; }
+    public string? LastError { get; set; }
+    public DateTime? SentAt { get; set; }
+    public DateTime CreationTime { get; set; }
+}
+
+public class GetNotificationListInput : PagedResultRequestDto
+{
+    public Guid? WeighingTicketId { get; set; }
+    public Guid? FarmerId { get; set; }
+    public NotificationStatus? Status { get; set; }
+}
+
+public class TenantNotificationSettingDto
+{
+    public string EnabledChannelsOrder { get; set; } = null!;
+    public string? ZnsOaId { get; set; }
+    public string? ZnsTemplateIdTicket { get; set; }
+
+    /// <summary>Token ghi một chiều: API chỉ báo đã có hay chưa.</summary>
+    public bool HasZnsAccessToken { get; set; }
+    public int RetentionMonthsLog { get; set; }
+    public bool IsEnabled { get; set; }
+}
+
+public class UpdateTenantNotificationSettingInput
+{
+    [Required]
+    [StringLength(100)]
+    public string EnabledChannelsOrder { get; set; } = null!;
+
+    [StringLength(100)]
+    public string? ZnsOaId { get; set; }
+
+    [StringLength(100)]
+    public string? ZnsTemplateIdTicket { get; set; }
+
+    /// <summary>null hoặc rỗng = giữ token cũ.</summary>
+    [StringLength(2000)]
+    public string? ZnsAccessToken { get; set; }
+
+    [Range(1, 120)]
+    public int RetentionMonthsLog { get; set; } = 12;
+
+    public bool IsEnabled { get; set; }
+}

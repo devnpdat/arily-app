@@ -36,5 +36,6 @@ public class ArilyApplicationModule : AbpModule
     public override async Task OnApplicationInitializationAsync(ApplicationInitializationContext context)
     {
         await context.AddBackgroundWorkerAsync<DisputeOverdueWorker>();
+        await context.AddBackgroundWorkerAsync<Arily.Notifications.NotificationDispatchWorker>();
     }
 }

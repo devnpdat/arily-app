@@ -19,13 +19,16 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
 
     private readonly IRepository<ProductQualityRule, Guid> _ruleRepository;
     private readonly FarmerDebtLedgerManager _debtLedgerManager;
+    private readonly Arily.Notifications.NotificationOutboxEnqueuer _notificationEnqueuer;
 
     public WeighingTicketAppService(
         IRepository<WeighingTicket, Guid> weighingTicketRepository,
         IRepository<PurchaseOrder, Guid> purchaseOrderRepository,
         IRepository<ProductQualityRule, Guid> ruleRepository,
-        FarmerDebtLedgerManager debtLedgerManager)
+        FarmerDebtLedgerManager debtLedgerManager,
+        Arily.Notifications.NotificationOutboxEnqueuer notificationEnqueuer)
     {
+        _notificationEnqueuer = notificationEnqueuer;
         _ruleRepository = ruleRepository;
         _debtLedgerManager = debtLedgerManager;
         _weighingTicketRepository = weighingTicketRepository;
@@ -94,6 +97,8 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
         ticket.ApplyQuality(input.ImpurityPercent, input.MoisturePercent, rule?.ToParameters(), input.ConfirmOverThreshold);
 
         await _weighingTicketRepository.InsertAsync(ticket);
+        // Xếp thông báo vào outbox trong cùng UoW; không gọi mạng.
+        await _notificationEnqueuer.EnqueueWeighingTicketAsync(ticket);
 
         // Ghi sổ công nợ: giá trị = PayableWeightKg (sau trừ tạp chất/ẩm) × đơn giá đơn mua, làm tròn VND một lần. Chưa có đơn giá thì bỏ qua.
         var value = VndMoney.Round(ticket.PayableWeightKg * order.UnitPrice);

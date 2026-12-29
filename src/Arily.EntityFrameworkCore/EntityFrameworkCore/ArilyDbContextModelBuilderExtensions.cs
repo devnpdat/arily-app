@@ -6,6 +6,7 @@ using Arily.Disputes;
 using Arily.FarmerLinks;
 using Arily.Finance;
 using Arily.Inventory;
+using Arily.Notifications;
 using Arily.Sales;
 using Microsoft.EntityFrameworkCore;
 using Volo.Abp;
@@ -28,6 +29,7 @@ public static class ArilyDbContextModelBuilderExtensions
         builder.ConfigureDisputes();
         builder.ConfigureConsents();
         builder.ConfigureFarmerLinks();
+        builder.ConfigureNotifications();
     }
 
     // ──────────────────────────────────────────────
@@ -55,6 +57,53 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.IpHash).HasMaxLength(FarmerLinkAccessLog.IpHashMaxLength);
             b.Property(x => x.UserAgent).HasMaxLength(FarmerLinkAccessLog.UserAgentMaxLength);
             b.HasIndex(x => new { x.TenantId, x.LinkId, x.CreationTime }).HasDatabaseName("IX_FarmerLinkAccessLogs_Link_Time");
+        });
+    }
+
+    // ──────────────────────────────────────────────
+    // NOTIFICATIONS (P1-01)
+    // ──────────────────────────────────────────────
+    public static void ConfigureNotifications(this ModelBuilder builder)
+    {
+        builder.Entity<NotificationOutbox>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "NotificationOutbox", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.IdempotencyKey).IsRequired().HasMaxLength(NotificationOutbox.IdempotencyKeyMaxLength);
+            b.Property(x => x.TemplateCode).IsRequired().HasMaxLength(NotificationOutbox.TemplateCodeMaxLength);
+            b.Property(x => x.SubjectType).IsRequired().HasMaxLength(NotificationOutbox.SubjectTypeMaxLength);
+            b.Property(x => x.RecipientEncrypted).IsRequired();
+            b.Property(x => x.RecipientHash).IsRequired().HasMaxLength(NotificationOutbox.RecipientHashLength);
+            b.Property(x => x.RecipientMasked).IsRequired().HasMaxLength(NotificationOutbox.RecipientMaskedMaxLength);
+            b.Property(x => x.PayloadJson).IsRequired();
+            b.Property(x => x.LastError).HasMaxLength(NotificationOutbox.LastErrorMaxLength);
+            b.Property(x => x.ProviderMessageId).HasMaxLength(NotificationOutbox.ProviderMessageIdMaxLength);
+            b.HasIndex(x => new { x.TenantId, x.IdempotencyKey }).IsUnique().HasDatabaseName("UX_NotificationOutbox_IdempotencyKey");
+            b.HasIndex(x => new { x.TenantId, x.Status, x.NextAttemptAt }).HasDatabaseName("IX_NotificationOutbox_Status_NextAttemptAt");
+            b.HasIndex(x => new { x.TenantId, x.SubjectType, x.SubjectId }).HasDatabaseName("IX_NotificationOutbox_Subject");
+            b.HasIndex(x => new { x.TenantId, x.FarmerId, x.CreationTime }).HasDatabaseName("IX_NotificationOutbox_Farmer_CreationTime");
+        });
+
+        builder.Entity<NotificationLog>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "NotificationLogs", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.ProviderCode).HasMaxLength(NotificationLog.ProviderCodeMaxLength);
+            b.Property(x => x.ProviderMessage).HasMaxLength(NotificationLog.ProviderMessageMaxLength);
+            b.Property(x => x.RecipientHash).IsRequired().HasMaxLength(NotificationOutbox.RecipientHashLength);
+            b.Property(x => x.CostVnd).HasPrecision(18, 0);
+            b.HasIndex(x => new { x.TenantId, x.OutboxId }).HasDatabaseName("IX_NotificationLogs_Outbox");
+            b.HasIndex(x => new { x.TenantId, x.CreationTime }).HasDatabaseName("IX_NotificationLogs_CreationTime");
+        });
+
+        builder.Entity<TenantNotificationSetting>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "TenantNotificationSettings", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.EnabledChannelsOrder).IsRequired().HasMaxLength(TenantNotificationSetting.ChannelsOrderMaxLength);
+            b.Property(x => x.ZnsOaId).HasMaxLength(TenantNotificationSetting.ZnsOaIdMaxLength);
+            b.Property(x => x.ZnsTemplateIdTicket).HasMaxLength(TenantNotificationSetting.ZnsTemplateIdMaxLength);
+            b.HasIndex(x => x.TenantId).IsUnique().HasDatabaseName("UX_TenantNotificationSettings_Tenant");
         });
     }
 
