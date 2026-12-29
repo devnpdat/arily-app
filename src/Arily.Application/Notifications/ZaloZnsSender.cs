@@ -74,7 +74,7 @@ public class ZaloZnsSender :INotificationSender, ITransientDependency
         try
         {
             var setting = await GetSettingAsync();
-            if (setting == null || !setting.IsZnsConfiguredFor(message.TemplateCode))
+            if (setting == null || !NotificationTemplateConfig.IsZnsConfiguredFor(_configuration, setting, message.TemplateCode))
                 return SendResult.Fail(NotificationFailureKind.Permanent, "NOT_CONFIGURED", "Chưa cấu hình Zalo ZNS.");
 
             var token = _encryption.Decrypt(setting.ZnsAccessTokenEncrypted!);
@@ -84,7 +84,7 @@ public class ZaloZnsSender :INotificationSender, ITransientDependency
             var body = JsonSerializer.Serialize(new
             {
                 phone = PhoneNumberNormalizer.ToDigitsOnly(message.RecipientE164),
-                template_id = setting.ZnsTemplateIdFor(message.TemplateCode),
+                template_id = NotificationTemplateConfig.ResolveTemplateId(_configuration, setting, message.TemplateCode),
                 template_data = message.Params,
                 // Zalo giới hạn độ dài tracking_id; IdempotencyKey dài ~100 ký tự nên dùng OutboxId (32 ký tự).
                 tracking_id = message.OutboxId.ToString("N")

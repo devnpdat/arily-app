@@ -55,7 +55,8 @@ public class NotificationAppService : ArilyAppService, INotificationAppService
         // Link công nợ: token đã bị xoá khỏi payload, gửi lại phải cấp link mới (P1-02b).
         // Báo giá: giá đã cũ, không gửi lại.
         if (source.SubjectType == NotificationOutbox.SubjectDebtLink
-            || source.SubjectType == NotificationOutbox.SubjectPriceAlert)
+            || source.SubjectType == NotificationOutbox.SubjectPriceAlert
+            || source.IsPriceCommitment)
             throw new BusinessException(ArilyDomainErrorCodes.NotificationResendNotAllowed);
 
         if (source.Status == NotificationStatus.Pending || source.Status == NotificationStatus.Sending)

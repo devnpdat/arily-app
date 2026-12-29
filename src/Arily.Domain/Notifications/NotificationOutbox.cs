@@ -26,6 +26,10 @@ public class NotificationOutbox : AuditedAggregateRoot<Guid>, IMultiTenant
     public const string TemplateDisputeResultV1 = "DISPUTE_RESULT_V1";
     public const string SubjectPriceAlert = "PriceAlert";
     public const string TemplatePriceAlertV1 = "PRICE_ALERT_V1";
+    public const string SubjectPriceCommitmentSent = "PriceCommitmentSent";
+    public const string TemplatePriceCommitmentSentV1 = "PRICE_COMMITMENT_SENT_V1";
+    public const string SubjectPriceCommitmentCancelled = "PriceCommitmentCancelled";
+    public const string TemplatePriceCommitmentCancelledV1 = "PRICE_COMMITMENT_CANCELLED_V1";
     public const string ScrubbedPayload = "{}";
 
     public Guid? TenantId { get; private set; }
@@ -166,7 +170,10 @@ public class NotificationOutbox : AuditedAggregateRoot<Guid>, IMultiTenant
     }
 
     /// <summary>Payload chứa URL kèm token xem công nợ (bí mật dùng được đến khi link hết hạn).</summary>
-    public bool HasSecretPayload => SubjectType == SubjectDebtLink;
+    public bool HasSecretPayload => SubjectType == SubjectDebtLink || SubjectType == SubjectPriceCommitmentSent;
+
+    /// <summary>Tin giá hẹn: không in giấy, mẫu ZNS đọc từ cấu hình Zalo:Templates:* thay vì cột của tenant.</summary>
+    public bool IsPriceCommitment => SubjectType == SubjectPriceCommitmentSent || SubjectType == SubjectPriceCommitmentCancelled;
 
     /// <summary>
     /// Xoá URL/token khỏi payload khi outbox không còn cần gửi (đã gửi, hủy, hết kênh). Lý do: token là bí mật

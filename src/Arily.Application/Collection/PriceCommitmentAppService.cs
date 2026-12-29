@@ -4,7 +4,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using Arily.Collection.PriceCommitments;
 using Arily.Enums;
+using Arily.FarmerLinks;
+using Arily.Notifications;
 using Arily.PriceBoard;
+using Microsoft.Extensions.Configuration;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Entities;
@@ -18,10 +21,22 @@ public class PriceCommitmentAppService : ArilyAppService, IPriceCommitmentAppSer
     private readonly IRepository<PriceCommitment, Guid> _repository;
     private readonly PriceCommitmentManager _manager;
 
-    public PriceCommitmentAppService(IRepository<PriceCommitment, Guid> repository, PriceCommitmentManager manager)
+    private readonly NotificationOutboxEnqueuer _enqueuer;
+    private readonly FarmerAccessLinkManager _linkManager;
+    private readonly IConfiguration _configuration;
+
+    public PriceCommitmentAppService(
+        IRepository<PriceCommitment, Guid> repository,
+        PriceCommitmentManager manager,
+        NotificationOutboxEnqueuer enqueuer,
+        FarmerAccessLinkManager linkManager,
+        IConfiguration configuration)
     {
         _repository = repository;
         _manager = manager;
+        _enqueuer = enqueuer;
+        _linkManager = linkManager;
+        _configuration = configuration;
     }
 
     public async Task<PriceCommitmentDto> GetAsync(Guid id)
@@ -87,14 +102,36 @@ public class PriceCommitmentAppService : ArilyAppService, IPriceCommitmentAppSer
         var entity = await _repository.GetAsync(id);
         entity.Send(Clock.Now, Today());
         await _repository.UpdateAsync(entity);
+
+        // Báo nông dân cùng UoW. Không consent/kênh thì bỏ qua; không để lỗi thông báo chặn nghiệp vụ.
+        await _enqueuer.EnqueuePriceCommitmentSentAsync(entity, () => IssuePortalUrlAsync(entity.FarmerId));
         return ToDto(entity);
+    }
+
+    /// <summary>Cấp link cổng nông dân (như P1-02b). Không cấp được hoặc URL không tuyệt đối thì trả null (gửi tin không kèm link).</summary>
+    private async Task<string?> IssuePortalUrlAsync(Guid farmerId)
+    {
+        var (_, secret) = await _linkManager.IssueAsync(farmerId, Guid.NewGuid(), null);
+        if (secret == null)
+            return null;
+
+        var baseUrl = _configuration["App:FarmerPortalUrl"];
+        if (string.IsNullOrWhiteSpace(baseUrl))
+            return null;
+        var url = baseUrl.TrimEnd('/') + "/" + secret;
+        return Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)
+            ? url
+            : null;
     }
 
     public async Task<PriceCommitmentDto> CancelAsync(Guid id, CancelPriceCommitmentDto input)
     {
         var entity = await _repository.GetAsync(id);
+        var wasConfirmed = entity.Status == PriceCommitmentStatus.Confirmed;
         entity.Cancel(input.Reason, Clock.Now);
         await _repository.UpdateAsync(entity);
+        if (wasConfirmed)
+            await _enqueuer.EnqueuePriceCommitmentCancelledAsync(entity, entity.CancelReason);
         return ToDto(entity);
     }
 

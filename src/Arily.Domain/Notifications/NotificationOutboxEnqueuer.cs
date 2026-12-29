@@ -29,6 +29,16 @@ public enum PriceAlertEnqueueStatus
     NoChannel = 4
 }
 
+public enum PriceCommitmentEnqueueStatus
+{
+    Enqueued = 0,
+    AlreadyEnqueued = 1,
+    NotificationsDisabled = 2,
+    InvalidPhone = 3,
+    NoConsent = 4,
+    NoChannel = 5
+}
+
 /// <summary>
 /// Xếp thông báo vào outbox trong cùng UoW với nghiệp vụ gốc. Không gọi mạng.
 /// Chọn kênh đầu tiên trong thứ tự của tenant mà nông dân có consent và SĐT hợp lệ; không có thì xếp PrintOnly.
@@ -49,6 +59,7 @@ public class NotificationOutboxEnqueuer : ITransientDependency
     private readonly IGuidGenerator _guidGenerator;
     private readonly ICurrentTenant _currentTenant;
     private readonly IClock _clock;
+    private readonly Microsoft.Extensions.Configuration.IConfiguration _configuration;
 
     public NotificationOutboxEnqueuer(
         IRepository<TenantNotificationSetting, Guid> settingRepository,
@@ -64,8 +75,10 @@ public class NotificationOutboxEnqueuer : ITransientDependency
         IAsyncQueryableExecuter executer,
         IGuidGenerator guidGenerator,
         ICurrentTenant currentTenant,
-        IClock clock)
+        IClock clock,
+        Microsoft.Extensions.Configuration.IConfiguration configuration)
     {
+        _configuration = configuration;
         _settingRepository = settingRepository;
         _outboxRepository = outboxRepository;
         _logRepository = logRepository;
@@ -191,6 +204,131 @@ public class NotificationOutboxEnqueuer : ITransientDependency
         }
 
         return outbox;
+    }
+
+    public static string BuildPriceCommitmentSentIdempotencyKey(Guid commitmentId) => $"pc-sent:{commitmentId}";
+
+    public static string BuildPriceCommitmentCancelledIdempotencyKey(Guid commitmentId) => $"pc-cancelled:{commitmentId}";
+
+    /// <summary>
+    /// Xếp tin "giá hẹn đã gửi" (P3-04b). Cần consent TicketNotification (tin giao dịch) theo kênh; không có consent hoặc
+    /// không kênh nào dùng được thì bỏ qua, không ném lỗi. Không dùng PrintOnly. linkFactory chỉ được gọi khi chắc chắn sẽ xếp;
+    /// trả null hoặc ném BusinessException thì tin vẫn gửi nhưng không có link. Không log SĐT/URL.
+    /// </summary>
+    public async Task<PriceCommitmentEnqueueStatus> EnqueuePriceCommitmentSentAsync(
+        PriceCommitment commitment, Func<Task<string?>>? linkFactory)
+    {
+        var key = BuildPriceCommitmentSentIdempotencyKey(commitment.Id);
+        var prepared = await PreparePriceCommitmentAsync(
+            key, commitment.FarmerId, NotificationOutbox.TemplatePriceCommitmentSentV1);
+        if (prepared.Status != PriceCommitmentEnqueueStatus.Enqueued)
+            return prepared.Status;
+
+        string? url = null;
+        if (linkFactory != null)
+        {
+            try
+            {
+                url = await linkFactory();
+            }
+            catch (Volo.Abp.BusinessException)
+            {
+                url = null;
+            }
+        }
+
+        var product = await _productRepository.FindAsync(commitment.ProductId);
+        var model = new PriceCommitmentSentMessageModel(
+            commitment.No, product?.Name ?? string.Empty, commitment.PricePerKg,
+            commitment.HarvestFrom, commitment.HarvestTo, url);
+
+        await InsertPriceCommitmentOutboxAsync(
+            prepared, key, NotificationOutbox.TemplatePriceCommitmentSentV1, NotificationOutbox.SubjectPriceCommitmentSent,
+            commitment.Id, JsonSerializer.Serialize(TemplateRenderer.BuildPriceCommitmentSentZnsParams(model)));
+        return PriceCommitmentEnqueueStatus.Enqueued;
+    }
+
+    /// <summary>Xếp tin "giá hẹn đã bị huỷ" (P3-04b). Người gọi chỉ gọi khi trạng thái trước đó là Confirmed.</summary>
+    public async Task<PriceCommitmentEnqueueStatus> EnqueuePriceCommitmentCancelledAsync(
+        PriceCommitment commitment, string? reason)
+    {
+        var key = BuildPriceCommitmentCancelledIdempotencyKey(commitment.Id);
+        var prepared = await PreparePriceCommitmentAsync(
+            key, commitment.FarmerId, NotificationOutbox.TemplatePriceCommitmentCancelledV1);
+        if (prepared.Status != PriceCommitmentEnqueueStatus.Enqueued)
+            return prepared.Status;
+
+        var model = new PriceCommitmentCancelledMessageModel(commitment.No, reason);
+        await InsertPriceCommitmentOutboxAsync(
+            prepared, key, NotificationOutbox.TemplatePriceCommitmentCancelledV1, NotificationOutbox.SubjectPriceCommitmentCancelled,
+            commitment.Id, JsonSerializer.Serialize(TemplateRenderer.BuildPriceCommitmentCancelledZnsParams(model)));
+        return PriceCommitmentEnqueueStatus.Enqueued;
+    }
+
+    private sealed record PriceCommitmentPrepared(
+        PriceCommitmentEnqueueStatus Status, Farmer? Farmer, string E164, NotificationChannel Channel);
+
+    private async Task<PriceCommitmentPrepared> PreparePriceCommitmentAsync(string key, Guid farmerId, string templateCode)
+    {
+        PriceCommitmentPrepared Stop(PriceCommitmentEnqueueStatus s) => new(s, null, string.Empty, NotificationChannel.PrintOnly);
+
+        var setting = await GetSettingAsync();
+        if (setting == null || !setting.IsEnabled)
+            return Stop(PriceCommitmentEnqueueStatus.NotificationsDisabled);
+
+        if (await ExistsAsync(key))
+            return Stop(PriceCommitmentEnqueueStatus.AlreadyEnqueued);
+
+        var farmer = await _farmerRepository.FindAsync(farmerId);
+        if (farmer == null || !PhoneNumberNormalizer.TryNormalize(farmer.PhoneNumber, out var e164))
+            return Stop(PriceCommitmentEnqueueStatus.InvalidPhone);
+
+        var anyConsent = false;
+        foreach (var channel in setting.GetChannels())
+        {
+            if (channel == NotificationChannel.PrintOnly)
+                break;
+
+            var consentChannel = ToConsentChannel(channel)!.Value;
+            if (!await _consentChecker.HasConsentAsync(farmer.Id, ConsentPurpose.TicketNotification, consentChannel))
+                continue;
+
+            anyConsent = true;
+
+            var sender = _senderResolver.Resolve(channel);
+            var znsReady = channel != NotificationChannel.ZaloZns
+                           || NotificationTemplateConfig.IsZnsConfiguredFor(_configuration, setting, templateCode);
+            if (sender == null || !await sender.IsAvailableAsync(_currentTenant.Id) || !znsReady)
+                continue;
+
+            return new PriceCommitmentPrepared(PriceCommitmentEnqueueStatus.Enqueued, farmer, e164, channel);
+        }
+
+        return Stop(anyConsent ? PriceCommitmentEnqueueStatus.NoChannel : PriceCommitmentEnqueueStatus.NoConsent);
+    }
+
+    private Task InsertPriceCommitmentOutboxAsync(
+        PriceCommitmentPrepared p, string key, string templateCode, string subjectType, Guid subjectId, string payloadJson)
+    {
+        var farmer = p.Farmer!;
+        var outbox = NotificationOutbox.Create(
+            _guidGenerator.Create(),
+            _currentTenant.Id,
+            _guidGenerator.Create(),
+            key,
+            p.Channel,
+            templateCode,
+            1,
+            subjectType,
+            subjectId,
+            farmer.Id,
+            _encryption.Encrypt(p.E164) ?? string.Empty,
+            _hasher.Hash(p.E164),
+            PiiMasker.MaskPhone(farmer.PhoneNumber) ?? string.Empty,
+            payloadJson,
+            NotificationBackoff.DefaultMaxAttempts,
+            _clock.Now);
+        return _outboxRepository.InsertAsync(outbox);
     }
 
     public static string BuildDebtLinkIdempotencyKey(Guid linkId) => $"debtlink:{linkId}";
@@ -485,7 +623,7 @@ public class NotificationOutboxEnqueuer : ITransientDependency
         foreach (var channel in remaining)
         {
             // Báo giá không in giấy: giá đã cũ khi in.
-            if (isPriceAlert && channel == NotificationChannel.PrintOnly)
+            if ((isPriceAlert || failed.IsPriceCommitment) && channel == NotificationChannel.PrintOnly)
                 continue;
 
             if (channel != NotificationChannel.PrintOnly)
@@ -498,7 +636,8 @@ public class NotificationOutboxEnqueuer : ITransientDependency
                 if (!await _consentChecker.HasConsentAsync(failed.FarmerId, channelPurpose, consentChannel))
                     continue;
 
-                if (channel == NotificationChannel.ZaloZns && !setting.IsZnsConfiguredFor(failed.TemplateCode))
+                if (channel == NotificationChannel.ZaloZns
+                    && !NotificationTemplateConfig.IsZnsConfiguredFor(_configuration, setting, failed.TemplateCode))
                     continue;
             }
 
@@ -509,7 +648,7 @@ public class NotificationOutboxEnqueuer : ITransientDependency
             // Tin kết quả khiếu nại: lấy khoá gốc (có resolutionVersion) làm tiền tố để lần kết thúc sau không đụng khoá fallback cũ.
             var key = isDebtLink
                 ? $"{BuildDebtLinkIdempotencyKey(failed.SubjectId)}:{channel}"
-                : (isPriceAlert || failed.SubjectType == NotificationOutbox.SubjectDisputeResult)
+                : (isPriceAlert || failed.IsPriceCommitment || failed.SubjectType == NotificationOutbox.SubjectDisputeResult)
                     ? $"{failed.IdempotencyKey}:{channel}"
                     : BuildIdempotencyKey(failed.TenantId, failed.SubjectId, channel);
             if (await ExistsAsync(key))

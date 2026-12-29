@@ -41,6 +41,18 @@ public record PriceAlertMessageModel(
     decimal PricePerKg,
     DateOnly EffectiveDate);
 
+/// <summary>Dữ liệu template giá hẹn đã gửi (P3-04b). Url null thì bỏ khoá "link".</summary>
+public record PriceCommitmentSentMessageModel(
+    string No,
+    string ProductName,
+    decimal PricePerKg,
+    DateOnly HarvestFrom,
+    DateOnly HarvestTo,
+    string? Url);
+
+/// <summary>Dữ liệu template giá hẹn bị huỷ (P3-04b).</summary>
+public record PriceCommitmentCancelledMessageModel(string No, string? Reason);
+
 /// <summary>Định dạng nội dung thông báo (P1-01 §4.4): tiền 1.250.000đ, kg 1.234,5 kg, giờ HH:mm dd/MM/yyyy giờ Việt Nam.</summary>
 public static class TemplateRenderer
 {
@@ -107,6 +119,33 @@ public static class TemplateRenderer
     public static string FormatPricePerKg(decimal price) => FormatNumber(VndMoney.Round(price), "#,##0") + " đ/kg";
 
     public static string FormatDate(DateOnly date) => date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+    public const int CancelReasonMaxLength = 100;
+
+    /// <summary>Tham số ZNS giá hẹn đã gửi. Tên khoá phải khớp mẫu đăng ký với Zalo (cần kiểm chứng).</summary>
+    public static Dictionary<string, string> BuildPriceCommitmentSentZnsParams(PriceCommitmentSentMessageModel m)
+    {
+        var p = new Dictionary<string, string>
+        {
+            ["commitment_no"] = m.No,
+            ["product_name"] = m.ProductName,
+            ["price"] = FormatPricePerKg(m.PricePerKg),
+            ["harvest_range"] = FormatDate(m.HarvestFrom) + " - " + FormatDate(m.HarvestTo)
+        };
+        if (!string.IsNullOrWhiteSpace(m.Url))
+            p["link"] = m.Url!;
+        return p;
+    }
+
+    /// <summary>Tham số ZNS giá hẹn bị huỷ. Lý do cắt 100 ký tự; rỗng thì bỏ khoá "reason".</summary>
+    public static Dictionary<string, string> BuildPriceCommitmentCancelledZnsParams(PriceCommitmentCancelledMessageModel m)
+    {
+        var p = new Dictionary<string, string> { ["commitment_no"] = m.No };
+        var reason = m.Reason?.Trim();
+        if (!string.IsNullOrEmpty(reason))
+            p["reason"] = reason.Length <= CancelReasonMaxLength ? reason : reason[..CancelReasonMaxLength];
+        return p;
+    }
 
     /// <summary>Tham số ZNS báo giá. Tên khoá phải khớp mẫu đăng ký với Zalo (cần kiểm chứng). Hạng rỗng thì bỏ khoá "grade".</summary>
     public static Dictionary<string, string> BuildPriceAlertZnsParams(PriceAlertMessageModel m)
