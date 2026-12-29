@@ -1,0 +1,71 @@
+# PROGRESS – Theo dõi tiến độ lộ trình Arily
+
+Nguồn hạng mục: `05-roadmap.md`. Cập nhật lần cuối: 29/12/2026.
+Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" điền link MR, commit hoặc kết quả test khi chuyển ☑.
+
+## Tổng quan tiến độ
+
+| Giai đoạn | Thời gian | Tổng | ☐ Chưa | ◐ Đang | ☑ Xong |
+|---|---|---|---|---|---|
+| 0 – Nền tiền và cân | 29/12/2026 → 15/01/2027 | 8 | 1 | 0 | 7 |
+| 1 – MVP thương lái + nông dân | 18/01 → 31/03/2027 | 12 | 10 | 0 | 2 |
+| 2 – Offline và tuân thủ thuế | 01/04 → 30/06/2027 | 8 | 8 | 0 | 0 |
+| 3 – Truy xuất, EUDR, hợp đồng | 01/07 → 31/12/2027 | 9 | 9 | 0 | 0 |
+| **Tổng** | | **37** | **28** | **0** | **9** |
+
+## Bảng hạng mục
+
+| ID | Hạng mục | Giai đoạn | Ưu tiên | Trạng thái | Người làm | Bằng chứng/MR | Ghi chú |
+|---|---|---|---|---|---|---|---|
+| P0-01 | Sửa build `main` (CS0121 `RedisService.cs`) | 0 | Cao | ☑ Xong | Kiro | build 0 lỗi (29/12) | 5 lỗi ở dòng 41, 61, 86, 145, 153 (01 §5) |
+| P0-02 | Bộ test nền: tiền, cân, vòng đời, cô lập tenant | 0 | Cao | ☑ Xong | Kiro | FoundationTests (tenant, làm tròn, tạo-xoá phiếu cân) + MoneyGuardTests; test 16/16 + 53/53 (29/12) | |
+| P0-03 | Sổ công nợ tự ghi từ phiếu cân/tạm ứng/thanh toán/hao hụt | 0 | Cao | ☑ Xong | Kiro | Ghi sổ + đảo khi xoá + unique index + khoá theo nông dân (P0-05) + thanh toán (P0-04); test 7/7 + 47/47 (29/12). Migration chưa chạy Postgres | Hao hụt ghi sổ ngay khi tạo (chưa có bước duyệt) |
+| P0-04 | Bản ghi thanh toán + enum `PaymentMethod` | 0 | Cao | ☑ Xong | Kiro | Enum PaymentMethod + migration chuyển dữ liệu; `FarmerPayment` + API + quyền; test 46/46 (29/12) |
+| P0-05 | Idempotency key + unique index `(TenantId, ClientRequestId)` | 0 | Cao | ☑ Xong | Kiro | ClientRequestId cho phiếu cân/tạm ứng/thanh toán + unique index; khoá Redis theo nông dân giữ tới sau commit; test 7/7 + 47/47 (29/12). Chưa chạy thật với Redis/Postgres | |
+| P0-06 | Làm tròn VND | 0 | Cao | ☑ Xong | Kiro | `VndMoney.Round` (AwayFromZero) ở PurchaseOrderDetail, PurchaseAdvance, LossAdjustment, SalesOrder, CustomerDebtLedger, sổ nợ; chặn số âm (29/12) | PurchaseOrder.Advance/Loss/NetPayable chưa có logic tính → làm tròn khi thêm |
+| P0-07 | Chặn Net âm (Tare ≤ Gross) | 0 | Cao | ☑ Xong | Kiro | `WeighingTicket.SetWeights` (setter private) + `[Range]` DTO; test (29/12) | |
+| P0-08 | Luật sư/kế toán xác nhận mục [CKC] ưu tiên (04 §8) | 0 | Cao | ☐ Chưa | | | Việc phi code |
+| P1-01 | Phiếu cân điện tử gửi Zalo/SMS + ảnh cân + hàng đợi/log | 1 | Cao | ☐ Chưa | | | Kênh: Zalo ZNS trước (anh chốt 29/12), SMS để sau. Cần P1-09. Spec: docs/specs/P1-01-farmer-ticket-notify.md |
+| P1-02 | Link công nợ nông dân tự xem | 1 | Cao | ☐ Chưa | | | Cần P0-03, P1-09. Spec: docs/specs/P1-02-farmer-debt-link.md |
+| P1-03 | Giải thích khấu trừ + "Tôi thấy sai" (khiếu nại) | 1 | Cao | ☐ Chưa | | | Cần P1-06. Spec: docs/specs/P1-03-deduction-explain-dispute.md |
+| P1-04 | VietQR + biên nhận (bản nhẹ) | 1 | Cao | ☐ Chưa | | | Không giữ/chi hộ tiền. Spec: docs/specs/P1-04-vietqr-receipt.md |
+| P1-05 | Bảng giá niêm yết theo ngày/phiên | 1 | Trung bình | ☐ Chưa | | | Nếu thiếu thời gian, dời sang P2 |
+| P1-06 | Trừ tạp chất/độ ẩm | 1 | Cao | ☑ Xong | | | Spec: docs/specs/P1-06-impurity-moisture.md |
+| P1-07 | Đơn vị tạ/tấn | 1 | Trung bình | ☐ Chưa | | | Nếu thiếu thời gian, dời sang P2 |
+| P1-08 | In phiếu cân Bluetooth | 1 | Cao | ☐ Chưa | | | Client = Flutter (anh chốt 29/12); spike 3–5 ngày trước. Xem docs/specs/00-client-platform-decision.md |
+| P1-09 | Consent dữ liệu cá nhân + che PII | 1 | Cao | ☐ Chưa | | | Luật 91/2025, NĐ 356/2025. Spec: docs/specs/P1-09-consent-pii.md |
+| P1-10 | Entity `Scale` + số hiệu/kiểm định trên phiếu cân | 1 | Trung bình | ☐ Chưa | | | Luật Đo lường (cần kiểm chứng) |
+| P1-11 | Mã hoá trường nhạy cảm + TTL cache Redis | 1 | Cao | ☐ Chưa | | | |
+| P1-12 | Vòng đời đơn mua, chặn xoá chứng từ đã chốt | 1 | Trung bình | ☑ Xong | | | |
+| P2-01 | Offline sync mobile | 2 | Cao | ☐ Chưa | | | Cần P0-05. Client = Flutter (anh chốt 29/12) |
+| P2-02 | Bảng kê mua hàng nông sản (01/TNDN) | 2 | Cao | ☐ Chưa | | | Cần P0-08, P1-09, P1-11 |
+| P2-03 | Sổ doanh thu/chi phí hộ KD + cảnh báo ngưỡng | 2 | Cao | ☐ Chưa | | | Ngưỡng cần đối chiếu văn bản gốc |
+| P2-04 | Tích hợp HĐĐT (`IEInvoiceProvider`) | 2 | Trung bình | ☐ Chưa | | | Cần P2-05 |
+| P2-05 | `SalesOrderDetail`, server tính tổng/thuế, MST khách | 2 | Trung bình | ☐ Chưa | | | |
+| P2-06 | Nối thu mua → kho/lô, `Lot.GardenId` | 2 | Trung bình | ☐ Chưa | | | Cần cho truy xuất |
+| P2-07 | Thu toạ độ/polygon vườn sơ bộ | 2 | Trung bình | ☐ Chưa | | | Có điều kiện: khách xuất khẩu; hạn EUDR DN nhỏ 30/06/2027 |
+| P2-08 | Export và ẩn danh hoá dữ liệu chủ thể | 2 | Trung bình | ☐ Chưa | | | |
+| P3-01 | Truy xuất QR tới hộ/vườn (không lộ PII) | 3 | Trung bình | ☐ Chưa | | | |
+| P3-02 | Mã số vùng trồng + chứng nhận VietGAP/GlobalGAP | 3 | Trung bình | ☐ Chưa | | | |
+| P3-03 | Polygon đầy đủ + báo cáo thẩm định EUDR | 3 | Cao | ☐ Chưa | | | Cà phê, cao su |
+| P3-04 | Hợp đồng bao tiêu (nhẹ: xác nhận giá hẹn) | 3 | Thấp | ☐ Chưa | | | Bản đầy đủ chờ P3-09 |
+| P3-05 | Nhật ký canh tác ảnh + giọng nói | 3 | Thấp | ☐ Chưa | | | |
+| P3-06 | Lịch thu hoạch/dự báo sản lượng | 3 | Thấp | ☐ Chưa | | | Cần đủ nông dân dùng P1-02 |
+| P3-07 | Xuất sổ giao dịch có chữ ký cho tín dụng | 3 | Thấp | ☐ Chưa | | | Chờ P3-09, không tự chấm điểm |
+| P3-08 | Kết quả kiểm Cd/vàng O gắn `Lot` | 3 | Trung bình | ☐ Chưa | | | Chỉ sầu riêng xuất TQ |
+| P3-09 | Tư vấn pháp lý: HĐ điện tử, dữ liệu tín dụng, chuyển dữ liệu | 3 | Cao | ☐ Chưa | | | Việc phi code; nên làm sớm hơn nếu quyết định làm P3-04/P3-07 |
+
+## Nhật ký
+
+| Ngày | Nội dung |
+|---|---|
+| 29/12/2026 | Hoàn thành đánh giá (01–05). Bắt đầu P0-01 "Sửa build main" (Kiro). |
+| 29/12/2026 | P0-01 xong. P0-03/06/07 vòng 1 xong (chưa commit); vòng 2: async query, số dư theo thứ tự ghi sổ, unique index, bút toán đảo, Redis giả cho test EF. Scout đang viết spec P1. |
+| 29/12/2026 | Sổ nợ vòng 3: khoá chống trùng theo id chứng từ (trước dùng số phiếu client gõ → mất dòng). Em tự chạy test: 7/7 + 30/30 xanh. Bắt đầu P0-04 thanh toán + enum PaymentMethod. |
+| 29/12/2026 | P0-04 xong (thanh toán nông dân, enum, API + quyền). Em tự chạy test 7/7 + 39/39. Bắt đầu P0-05 chống gửi trùng + khoá ghi sổ. |
+| 29/12/2026 | P0-05 xong sau 2 vòng (vòng 2: khoá nhả sau commit, kiểm tra trùng sau khi khoá). Em tự chạy test 7/7 + 47/47. |
+| 29/12/2026 | P0-02/06/07 xong: làm tròn VND mọi chỗ lưu tiền, chặn số âm, test cô lập tenant. Em tự chạy test 16/16 + 53/53. Giai đoạn 0 còn P0-08 (phi code). Scout đã ghi 5/7 spec P1. |
+| 29/12/2026 | Đủ 7 spec P1 trong docs/specs/ (P1-01/02/03/04/06/09 + 00-client-platform-decision). Bắt đầu code P1-06 (Kiro): Formula, trừ tạp trước rồi ẩm, quy tắc theo sản phẩm. |
+| 29/12/2026 | P1-06 xong sau 2 vòng (vòng 2: sửa cân lại thì tính lại khoản trừ theo % và chuẩn ẩm đã lưu). Em tự chạy test 34/34 + 59/59. Bắt đầu P1-12 vòng đời đơn mua (Kiro). |
+| 29/12/2026 | Anh chốt: gửi tin Zalo ZNS trước; client Flutter; KHÔNG lưu CCCD, định danh nông dân bằng số điện thoại; cho tạo nhánh + commit (nhánh feat/vn-market-phase0-1). |
+| 29/12/2026 | P1-12 xong sau 2 vòng (vòng 2: tạm ứng phải cùng nông dân với đơn, chỉ khoá 1 nông dân). Em tự chạy test 50/50 + 70/70. Commit nhánh feat/vn-market-phase0-1 (chưa push). Tiếp: P1-03. |
