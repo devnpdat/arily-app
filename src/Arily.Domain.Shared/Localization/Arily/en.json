@@ -180,6 +180,18 @@
     "Arily:SalesOrder:HasEInvoice": "This order already has an issued e-invoice and cannot be changed or deleted.",
     "Permission:EInvoices": "E-invoices",
     "Permission:EInvoices.Issue": "Issue e-invoices",
-    "Permission:EInvoices.Cancel": "Cancel e-invoices"
+    "Permission:EInvoices.Cancel": "Cancel e-invoices",
+    "Arily:GrowingArea:CodeInvalid": "The growing area code is invalid. Use up to 50 characters: letters A-Z, digits, and - . / _ only.",
+    "Arily:Lot:PackingHouseCodeInvalid": "The packing house code is invalid. Use up to 50 characters: letters A-Z, digits, and - . / _ only.",
+    "Arily:Lot:DestinationMarketInvalid": "The destination market must be a 2-letter ISO 3166-1 country code, for example CN, VN or US.",
+    "Arily:GardenCertification:GardenNotFound": "The garden was not found.",
+    "Arily:GardenCertification:NotFound": "The certification was not found.",
+    "Arily:GardenCertification:TypeInvalid": "The certification type is invalid.",
+    "Arily:GardenCertification:NumberInvalid": "The certificate number is required and must be at most 64 characters.",
+    "Arily:GardenCertification:IssuedByTooLong": "The issuing body must be at most 256 characters.",
+    "Arily:GardenCertification:DatesInvalid": "The expiry date is required and must be after the issued date.",
+    "Arily:GardenCertification:Duplicate": "This garden already has a certification with the same type and certificate number.",
+    "Arily:GardenCertification:WithinDaysInvalid": "The number of days must be between 1 and 365.",
+    "Permission:Lots.Trace": "Manage lot traceability links"
   }
 }

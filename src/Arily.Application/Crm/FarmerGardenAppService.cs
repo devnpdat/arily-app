@@ -19,13 +19,16 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
 {
     private readonly IRepository<FarmerGarden, Guid> _gardenRepository;
     private readonly IRepository<Farmer, Guid> _farmerRepository;
+    private readonly IRepository<GardenCertification, Guid> _certificationRepository;
     private readonly IRedisService _redis;
 
     public FarmerGardenAppService(
         IRepository<FarmerGarden, Guid> gardenRepository,
         IRepository<Farmer, Guid> farmerRepository,
+        IRepository<GardenCertification, Guid> certificationRepository,
         IRedisService redis)
     {
+        _certificationRepository = certificationRepository;
         _gardenRepository = gardenRepository;
         _farmerRepository = farmerRepository;
         _redis = redis;
@@ -79,6 +82,7 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
             Status = input.Status
         };
         entity.SetBoundary(input.BoundaryGeoJson);
+        entity.SetGrowingAreaCode(input.GrowingAreaCode);
         await _gardenRepository.InsertAsync(entity);
         var dto = ObjectMapper.Map<FarmerGarden, FarmerGardenDto>(entity);
 
@@ -104,12 +108,43 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
             entity.SetBoundary(null);
         else if (!string.IsNullOrWhiteSpace(input.BoundaryGeoJson))
             entity.SetBoundary(input.BoundaryGeoJson);
+        // GrowingAreaCode null/rỗng = giữ nguyên; chỉ ClearGrowingAreaCode=true mới xoá (ưu tiên hơn GrowingAreaCode).
+        if (input.ClearGrowingAreaCode)
+            entity.SetGrowingAreaCode(null);
+        else if (!string.IsNullOrWhiteSpace(input.GrowingAreaCode))
+            entity.SetGrowingAreaCode(input.GrowingAreaCode);
         await _gardenRepository.UpdateAsync(entity);
         var dto = ObjectMapper.Map<FarmerGarden, FarmerGardenDto>(entity);
 
         await _redis.StringSetAsync(RedisKeys.FarmerGarden(CurrentTenant.Id, id), dto, RedisTtl.MasterData);
         await _redis.HashSetAsync(RedisKeys.FarmerGardenList(CurrentTenant.Id, farmerId), id.ToString(), dto, RedisTtl.MasterData);
         return dto;
+    }
+
+    public async Task<PagedResultDto<FarmerGardenDto>> GetFilteredListAsync(GetFarmerGardensInput input)
+    {
+        var query = await _gardenRepository.GetQueryableAsync();
+
+        if (input.HasGrowingAreaCode.HasValue)
+        {
+            query = input.HasGrowingAreaCode.Value
+                ? query.Where(g => g.GrowingAreaCode != null)
+                : query.Where(g => g.GrowingAreaCode == null);
+        }
+
+        if (input.CertificationType.HasValue)
+        {
+            var type = input.CertificationType.Value;
+            var today = VietnamDate.Today(Clock.Now);
+            var certs = await _certificationRepository.GetQueryableAsync();
+            // Còn hạn hôm nay: ExpiryDate >= today (ngày hết hạn là ngày cuối còn hiệu lực).
+            query = query.Where(g => certs.Any(c => c.FarmerGardenId == g.Id && c.Type == type && c.ExpiryDate >= today));
+        }
+
+        var total = await AsyncExecuter.CountAsync(query);
+        var rows = await AsyncExecuter.ToListAsync(
+            query.OrderBy(g => g.GardenName).ThenBy(g => g.Id).Skip(input.SkipCount).Take(input.MaxResultCount));
+        return new PagedResultDto<FarmerGardenDto>(total, ObjectMapper.Map<List<FarmerGarden>, List<FarmerGardenDto>>(rows));
     }
 
     public async Task<PagedResultDto<MissingLocationGardenDto>> GetMissingLocationListAsync(GetMissingLocationGardensInput input)

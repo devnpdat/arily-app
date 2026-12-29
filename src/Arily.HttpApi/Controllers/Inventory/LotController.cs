@@ -48,6 +48,14 @@ public class LotController : ArilyController
         return await _lotAppService.CreateAsync(input);
     }
 
+    [HttpPut("{id:guid}/origin")]
+    [Authorize(ArilyPermissions.Lots.Create)]
+    public async Task<LotDto> UpdateOriginAsync(Guid id, [FromBody] UpdateLotOriginDto input)
+    {
+        _logger.LogInformation("UpdateLotOrigin: id={Id}", id);
+        return await _lotAppService.UpdateOriginAsync(id, input);
+    }
+
     [HttpDelete("{id:guid}")]
     [Authorize(ArilyPermissions.Lots.Delete)]
     public async Task DeleteAsync(Guid id)

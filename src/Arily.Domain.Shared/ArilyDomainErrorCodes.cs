@@ -153,4 +153,17 @@ public static class ArilyDomainErrorCodes
     public const string EInvoiceProviderError = "Arily:EInvoice:ProviderError";
     public const string EInvoiceTotalMismatch = "Arily:EInvoice:TotalMismatch";
     public const string SalesOrderHasEInvoice = "Arily:SalesOrder:HasEInvoice";
+
+    // P3-02: hồ sơ vùng trồng, chứng nhận vườn, hồ sơ xuất khẩu của lô
+    public const string GrowingAreaCodeInvalid = "Arily:GrowingArea:CodeInvalid";
+    public const string PackingHouseCodeInvalid = "Arily:Lot:PackingHouseCodeInvalid";
+    public const string LotDestinationMarketInvalid = "Arily:Lot:DestinationMarketInvalid";
+    public const string GardenCertificationGardenNotFound = "Arily:GardenCertification:GardenNotFound";
+    public const string GardenCertificationNotFound = "Arily:GardenCertification:NotFound";
+    public const string GardenCertificationTypeInvalid = "Arily:GardenCertification:TypeInvalid";
+    public const string GardenCertificationNumberInvalid = "Arily:GardenCertification:NumberInvalid";
+    public const string GardenCertificationIssuedByTooLong = "Arily:GardenCertification:IssuedByTooLong";
+    public const string GardenCertificationDatesInvalid = "Arily:GardenCertification:DatesInvalid";
+    public const string GardenCertificationDuplicate = "Arily:GardenCertification:Duplicate";
+    public const string GardenCertificationWithinDaysInvalid = "Arily:GardenCertification:WithinDaysInvalid";
 }

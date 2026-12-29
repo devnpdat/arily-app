@@ -34,6 +34,15 @@ public class FarmerGarden : FullAuditedAggregateRoot<Guid>, IMultiTenant
     /// <summary>Diện tích ranh giới (ha), server tính từ polygon.</summary>
     public decimal? BoundaryAreaHectare { get; private set; }
 
+    /// <summary>Mã vùng trồng (PUC), đã chuẩn hoá; nhiều hộ có thể chung một mã. Chỉ đặt qua <see cref="SetGrowingAreaCode"/>.</summary>
+    public string? GrowingAreaCode { get; private set; }
+
+    /// <summary>Đặt mã vùng trồng: Trim + ToUpperInvariant, chỉ [A-Z0-9-./_], tối đa 50. null/rỗng = xoá.</summary>
+    public void SetGrowingAreaCode(string? code)
+    {
+        GrowingAreaCode = ExportCodeNormalizer.NormalizeGrowingAreaCode(code);
+    }
+
     public const int MaxBoundaryBytes = 64 * 1024;
     public const int MinBoundaryPoints = 4;
     public const int MaxBoundaryPoints = 500;

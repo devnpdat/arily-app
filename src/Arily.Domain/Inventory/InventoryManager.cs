@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Arily.Collection;
+using Arily.Crm;
 using Arily.Enums;
 using Volo.Abp;
 using Volo.Abp.DistributedLocking;
@@ -32,6 +33,7 @@ public class InventoryManager : DomainService
     private readonly IRepository<InventoryLot, Guid> _inventoryLotRepository;
     private readonly IRepository<Warehouse, Guid> _warehouseRepository;
     private readonly IRepository<WeighingTicket, Guid> _ticketRepository;
+    private readonly IRepository<FarmerGarden, Guid> _gardenRepository;
     private readonly IAbpDistributedLock _distributedLock;
 
     public InventoryManager(
@@ -39,8 +41,10 @@ public class InventoryManager : DomainService
         IRepository<InventoryLot, Guid> inventoryLotRepository,
         IRepository<Warehouse, Guid> warehouseRepository,
         IRepository<WeighingTicket, Guid> ticketRepository,
+        IRepository<FarmerGarden, Guid> gardenRepository,
         IAbpDistributedLock distributedLock)
     {
+        _gardenRepository = gardenRepository;
         _lotRepository = lotRepository;
         _inventoryLotRepository = inventoryLotRepository;
         _warehouseRepository = warehouseRepository;
@@ -82,6 +86,16 @@ public class InventoryManager : DomainService
         var lot = new Lot(GuidGenerator.Create(), CurrentTenant.Id, code, order.Id, order.FarmerId,
             order.ProductId, warehouse.Id, total, Clock.Now);
         lot.SetSource(order.Id, order.GardenId);
+        if (order.GardenId.HasValue)
+        {
+            var gardenId = order.GardenId.Value;
+            var codeQuery = (await _gardenRepository.GetQueryableAsync())
+                .Where(g => g.Id == gardenId)
+                .Select(g => g.GrowingAreaCode);
+            var codes = await AsyncExecuter.ToListAsync(codeQuery);
+            if (codes.Count > 0)
+                lot.SnapshotGrowingAreaCode(codes[0]);
+        }
         await _lotRepository.InsertAsync(lot, autoSave: true);
 
         await _inventoryLotRepository.InsertAsync(

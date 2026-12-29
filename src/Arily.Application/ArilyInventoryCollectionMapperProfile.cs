@@ -23,7 +23,8 @@ public class ArilyInventoryCollectionMapperProfile : Profile
         CreateMap<PurchaseAdvance, PurchaseAdvanceDto>();
 
         CreateMap<Warehouse, WarehouseDto>();
-        CreateMap<Lot, LotDto>();
+        CreateMap<Lot, LotDto>()
+            .ForMember(d => d.ComplianceWarnings, o => o.Ignore());
         CreateMap<InventoryLot, InventoryLotDto>();
     }
 }

@@ -181,6 +181,18 @@
     "Arily:SalesOrder:HasEInvoice": "Đơn này đã có hoá đơn điện tử phát hành, không thể sửa hoặc xoá.",
     "Permission:EInvoices": "Hoá đơn điện tử",
     "Permission:EInvoices.Issue": "Xuất hoá đơn điện tử",
-    "Permission:EInvoices.Cancel": "Huỷ hoá đơn điện tử"
+    "Permission:EInvoices.Cancel": "Huỷ hoá đơn điện tử",
+    "Arily:GrowingArea:CodeInvalid": "Mã vùng trồng không hợp lệ. Tối đa 50 ký tự, chỉ gồm chữ A-Z, chữ số và các ký tự - . / _",
+    "Arily:Lot:PackingHouseCodeInvalid": "Mã cơ sở đóng gói không hợp lệ. Tối đa 50 ký tự, chỉ gồm chữ A-Z, chữ số và các ký tự - . / _",
+    "Arily:Lot:DestinationMarketInvalid": "Thị trường đích phải là mã quốc gia 2 chữ cái theo ISO 3166-1, ví dụ CN, VN, US.",
+    "Arily:GardenCertification:GardenNotFound": "Không tìm thấy vườn.",
+    "Arily:GardenCertification:NotFound": "Không tìm thấy chứng nhận.",
+    "Arily:GardenCertification:TypeInvalid": "Loại chứng nhận không hợp lệ.",
+    "Arily:GardenCertification:NumberInvalid": "Số chứng nhận là bắt buộc và tối đa 64 ký tự.",
+    "Arily:GardenCertification:IssuedByTooLong": "Đơn vị cấp tối đa 256 ký tự.",
+    "Arily:GardenCertification:DatesInvalid": "Ngày hết hạn là bắt buộc và phải sau ngày cấp.",
+    "Arily:GardenCertification:Duplicate": "Vườn này đã có chứng nhận cùng loại và cùng số chứng nhận.",
+    "Arily:GardenCertification:WithinDaysInvalid": "Số ngày phải từ 1 đến 365.",
+    "Permission:Lots.Trace": "Quản lý link truy xuất nguồn gốc của lô"
   }
 }

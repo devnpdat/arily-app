@@ -32,6 +32,16 @@ public class CreateUpdateFarmerGardenDto
     /// <summary>Chỉ dùng khi Update: true = xoá ranh giới và diện tích (ưu tiên hơn BoundaryGeoJson).</summary>
     public bool ClearBoundary { get; set; }
 
+    /// <summary>
+    /// Mã vùng trồng (PUC). Server chuẩn hoá (Trim, chữ hoa), chỉ nhận A-Z 0-9 - . / _ tối đa 50 ký tự.
+    /// Update: null/rỗng = GIỮ NGUYÊN (muốn xoá phải đặt <see cref="ClearGrowingAreaCode"/>).
+    /// </summary>
+    [StringLength(200)]
+    public string? GrowingAreaCode { get; set; }
+
+    /// <summary>Chỉ dùng khi Update: true = xoá mã vùng trồng (ưu tiên hơn GrowingAreaCode).</summary>
+    public bool ClearGrowingAreaCode { get; set; }
+
     [StringLength(500)]
     public string? Address { get; set; }
 

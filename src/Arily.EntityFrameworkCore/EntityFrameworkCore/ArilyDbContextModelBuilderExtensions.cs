@@ -310,7 +310,22 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.Note).HasMaxLength(1000);
             b.Property(x => x.BoundaryGeoJson).HasColumnType("text");
             b.Property(x => x.BoundaryAreaHectare).HasColumnType("numeric(18,4)");
+            b.Property(x => x.GrowingAreaCode).HasMaxLength(50);
             b.HasIndex(x => new { x.TenantId, x.FarmerId });
+            // Không unique: nhiều hộ có thể chung một vùng trồng.
+            b.HasIndex(x => new { x.TenantId, x.GrowingAreaCode }).HasDatabaseName("IX_FarmerGardens_Tenant_GrowingAreaCode");
+        });
+
+        builder.Entity<GardenCertification>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "GardenCertifications", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.CertificateNo).IsRequired().HasMaxLength(GardenCertification.MaxCertificateNoLength);
+            b.Property(x => x.IssuedBy).HasMaxLength(GardenCertification.MaxIssuedByLength);
+            b.HasIndex(x => new { x.TenantId, x.FarmerGardenId, x.Type, x.CertificateNo }).IsUnique()
+                .HasFilter("\"IsDeleted\" = false")
+                .HasDatabaseName("UX_GardenCertifications_Tenant_Garden_Type_No");
+            b.HasIndex(x => new { x.TenantId, x.ExpiryDate }).HasDatabaseName("IX_GardenCertifications_Tenant_Expiry");
         });
 
         builder.Entity<Customer>(b =>
@@ -496,6 +511,9 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.ReceivedQuantityKg).HasColumnType("numeric(18,3)");
             b.Property(x => x.CurrentQuantityKg).HasColumnType("numeric(18,3)");
             b.Property(x => x.Note).HasMaxLength(1000);
+            b.Property(x => x.GrowingAreaCode).HasMaxLength(50);
+            b.Property(x => x.PackingHouseCode).HasMaxLength(50);
+            b.Property(x => x.DestinationMarket).HasMaxLength(2);
             b.HasIndex(x => new { x.TenantId, x.LotCode }).IsUnique();
             b.HasIndex(x => new { x.TenantId, x.FarmerId });
             b.HasIndex(x => new { x.TenantId, x.Status });

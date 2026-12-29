@@ -61,6 +61,7 @@ public class ArilyDbContext :
 
     public DbSet<Farmer> Farmers { get; set; }
     public DbSet<FarmerGarden> FarmerGardens { get; set; }
+    public DbSet<GardenCertification> GardenCertifications { get; set; }
     public DbSet<Customer> Customers { get; set; }
 
     #endregion

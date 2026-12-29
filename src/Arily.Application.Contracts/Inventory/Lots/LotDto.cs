@@ -18,4 +18,11 @@ public class LotDto : FullAuditedEntityDto<Guid>
     public string? Note { get; set; }
     public Guid? GardenId { get; set; }
     public Guid? SourcePurchaseOrderId { get; set; }
+    public string? GrowingAreaCode { get; set; }
+    public string? PackingHouseCode { get; set; }
+    public DateOnly? HarvestDate { get; set; }
+    public string? DestinationMarket { get; set; }
+
+    /// <summary>Cảnh báo tuân thủ xuất khẩu, tính lúc đọc, không lưu. Xem <see cref="LotComplianceWarnings"/>.</summary>
+    public string[] ComplianceWarnings { get; set; } = Array.Empty<string>();
 }

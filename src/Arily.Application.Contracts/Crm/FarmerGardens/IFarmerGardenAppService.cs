@@ -14,6 +14,9 @@ public interface IFarmerGardenAppService : IApplicationService
     Task<FarmerGardenDto> UpdateAsync(Guid farmerId, Guid id, CreateUpdateFarmerGardenDto input);
     Task DeleteAsync(Guid farmerId, Guid id);
 
+    /// <summary>Danh sách vườn toàn tenant, lọc theo chứng nhận còn hạn hôm nay và/hoặc có mã vùng trồng.</summary>
+    Task<PagedResultDto<FarmerGardenDto>> GetFilteredListAsync(GetFarmerGardensInput input);
+
     /// <summary>Vườn Active thiếu điểm (Lat hoặc Lng null) hoặc thiếu ranh giới.</summary>
     Task<PagedResultDto<MissingLocationGardenDto>> GetMissingLocationListAsync(GetMissingLocationGardensInput input);
 

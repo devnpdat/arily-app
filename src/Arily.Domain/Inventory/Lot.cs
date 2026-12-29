@@ -1,4 +1,5 @@
 using System;
+using Arily.Crm;
 using Arily.Enums;
 using Volo.Abp;
 using Volo.Abp.Domain.Entities.Auditing;
@@ -32,7 +33,39 @@ public class Lot : FullAuditedAggregateRoot<Guid>, IMultiTenant
     /// <summary>Đơn mua đã sinh ra lô này (tự động khi hoàn tất đơn); null với lô nhập tay. Duy nhất theo tenant.</summary>
     public Guid? SourcePurchaseOrderId { get; private set; }
 
+    /// <summary>Mã vùng trồng (PUC) chụp từ vườn lúc nhận lô, hoặc nhập tay.</summary>
+    public string? GrowingAreaCode { get; private set; }
+
+    /// <summary>Mã cơ sở đóng gói (PHC).</summary>
+    public string? PackingHouseCode { get; private set; }
+
+    public DateOnly? HarvestDate { get; private set; }
+
+    /// <summary>Thị trường đích, ISO 3166-1 alpha-2 viết hoa (CN, VN, US...).</summary>
+    public string? DestinationMarket { get; private set; }
+
     protected Lot() { }
+
+    /// <summary>
+    /// Đặt toàn bộ hồ sơ xuất khẩu của lô. Chuẩn hoá và kiểm tra hết trước khi gán.
+    /// null/rỗng = xoá giá trị đó (service quyết định giữ nguyên hay xoá trước khi gọi).
+    /// </summary>
+    public void SetOrigin(string? growingAreaCode, string? packingHouseCode, DateOnly? harvestDate, string? destinationMarket)
+    {
+        var gac = ExportCodeNormalizer.NormalizeGrowingAreaCode(growingAreaCode);
+        var phc = ExportCodeNormalizer.NormalizePackingHouseCode(packingHouseCode);
+        var market = ExportCodeNormalizer.NormalizeDestinationMarket(destinationMarket);
+        GrowingAreaCode = gac;
+        PackingHouseCode = phc;
+        HarvestDate = harvestDate;
+        DestinationMarket = market;
+    }
+
+    /// <summary>Chụp mã vùng trồng của vườn nguồn (đã chuẩn hoá ở vườn).</summary>
+    public void SnapshotGrowingAreaCode(string? code)
+    {
+        GrowingAreaCode = code;
+    }
 
     /// <summary>Đánh dấu lô được sinh từ đơn mua và vườn nguồn.</summary>
     public void SetSource(Guid purchaseOrderId, Guid? gardenId)
