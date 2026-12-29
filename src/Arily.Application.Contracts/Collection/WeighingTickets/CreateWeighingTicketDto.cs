@@ -35,6 +35,9 @@ public class CreateWeighingTicketDto
     /// <summary>Xác nhận lưu phiếu khi tạp chất/độ ẩm vượt ngưỡng cảnh báo của sản phẩm.</summary>
     public bool ConfirmOverThreshold { get; set; }
 
+    /// <summary>Cân dùng để cân (tuỳ chọn). Bỏ trống = không ghi cân.</summary>
+    public Guid? ScaleId { get; set; }
+
     /// <summary>Khoá idempotency (mobile offline gửi lại request).</summary>
     [StringLength(64)]
     public string? ClientRequestId { get; set; }

@@ -29,6 +29,8 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         weighing.AddChild(ArilyPermissions.WeighingTickets.Create, L("Permission:WeighingTickets.Create"));
         weighing.AddChild(ArilyPermissions.WeighingTickets.Delete, L("Permission:WeighingTickets.Delete"));
 
+        AddCrud(g, ArilyPermissions.Scales.Default, "Scales");
+
         var advances = g.AddPermission(ArilyPermissions.PurchaseAdvances.Default, L("Permission:PurchaseAdvances"));
         advances.AddChild(ArilyPermissions.PurchaseAdvances.Create, L("Permission:PurchaseAdvances.Create"));
         advances.AddChild(ArilyPermissions.PurchaseAdvances.Delete, L("Permission:PurchaseAdvances.Delete"));

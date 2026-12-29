@@ -21,4 +21,10 @@ public class WeighingTicketDto : FullAuditedEntityDto<Guid>
     public DateTime? PrintedAt { get; set; }
     public string? Note { get; set; }
     public string? ClientRequestId { get; set; }
+    public Guid? ScaleId { get; set; }
+    public string? ScaleCode { get; set; }
+    public DateOnly? ScaleVerificationExpiresAt { get; set; }
+
+    /// <summary>true nếu cân đã quá hạn kiểm định tại ngày cân (giờ VN). Chỉ là cảnh báo, không chặn.</summary>
+    public bool ScaleVerificationExpired { get; set; }
 }

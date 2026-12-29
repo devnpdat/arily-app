@@ -72,6 +72,7 @@ public class ArilyDbContext :
     public DbSet<WeighingTicket> WeighingTickets { get; set; }
     public DbSet<PurchaseAdvance> PurchaseAdvances { get; set; }
     public DbSet<ProductQualityRule> ProductQualityRules { get; set; }
+    public DbSet<Arily.Scales.Scale> Scales { get; set; }
 
     #endregion
 

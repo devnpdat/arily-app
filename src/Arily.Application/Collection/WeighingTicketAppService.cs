@@ -20,14 +20,17 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
     private readonly IRepository<ProductQualityRule, Guid> _ruleRepository;
     private readonly FarmerDebtLedgerManager _debtLedgerManager;
     private readonly Arily.Notifications.NotificationOutboxEnqueuer _notificationEnqueuer;
+    private readonly IRepository<Arily.Scales.Scale, Guid> _scaleRepository;
 
     public WeighingTicketAppService(
         IRepository<WeighingTicket, Guid> weighingTicketRepository,
         IRepository<PurchaseOrder, Guid> purchaseOrderRepository,
         IRepository<ProductQualityRule, Guid> ruleRepository,
         FarmerDebtLedgerManager debtLedgerManager,
-        Arily.Notifications.NotificationOutboxEnqueuer notificationEnqueuer)
+        Arily.Notifications.NotificationOutboxEnqueuer notificationEnqueuer,
+        IRepository<Arily.Scales.Scale, Guid> scaleRepository)
     {
+        _scaleRepository = scaleRepository;
         _notificationEnqueuer = notificationEnqueuer;
         _ruleRepository = ruleRepository;
         _debtLedgerManager = debtLedgerManager;
@@ -38,7 +41,21 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
     public async Task<WeighingTicketDto> GetAsync(Guid id)
     {
         var ticket = await _weighingTicketRepository.GetAsync(id);
-        return ObjectMapper.Map<WeighingTicket, WeighingTicketDto>(ticket);
+        return ToDto(ticket);
+    }
+
+    /// <summary>
+    /// Map phiếu sang DTO và tính cờ cảnh báo kiểm định: so ngày hết hạn đã chụp trên phiếu
+    /// với ngày cân theo giờ Việt Nam (WeighedAt là UTC).
+    /// </summary>
+    private WeighingTicketDto ToDto(WeighingTicket ticket)
+    {
+        var dto = ObjectMapper.Map<WeighingTicket, WeighingTicketDto>(ticket);
+        var weighedDateVn = Arily.Scales.Scale.ToVietnamDate(DateTime.SpecifyKind(ticket.WeighedAt, DateTimeKind.Utc));
+        dto.ScaleVerificationExpired =
+            Arily.Scales.Scale.GetVerificationStatus(ticket.ScaleVerificationExpiresAt, weighedDateVn)
+            == ScaleVerificationStatus.Expired;
+        return dto;
     }
 
     public async Task<ListResultDto<WeighingTicketDto>> GetListAsync(Guid purchaseOrderId)
@@ -50,9 +67,7 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
             .OrderByDescending(x => x.WeighedAt)
             .ToList();
 
-        return new ListResultDto<WeighingTicketDto>(
-            ObjectMapper.Map<List<WeighingTicket>, List<WeighingTicketDto>>(tickets)
-        );
+        return new ListResultDto<WeighingTicketDto>(tickets.Select(ToDto).ToList());
     }
 
     public async Task<WeighingTicketDto> CreateAsync(CreateWeighingTicketDto input)
@@ -73,7 +88,7 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
             var existing = await AsyncExecuter.FirstOrDefaultAsync(
                 query.Where(x => x.ClientRequestId == input.ClientRequestId));
             if (existing != null)
-                return ObjectMapper.Map<WeighingTicket, WeighingTicketDto>(existing);
+                return ToDto(existing);
         }
 
         PurchaseOrderGuard.EnsureOpenForDocuments(order);
@@ -90,6 +105,17 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
 
         ticket.Note = input.Note;
         ticket.ClientRequestId = string.IsNullOrWhiteSpace(input.ClientRequestId) ? null : input.ClientRequestId;
+
+        // Cân (tuỳ chọn): phải tồn tại cùng tenant (filter tenant tự áp), đang hoạt động, Gross ≤ mức cân tối đa.
+        // Hết hạn kiểm định chỉ cảnh báo qua cờ trên DTO, không chặn.
+        if (input.ScaleId.HasValue)
+        {
+            var scaleQuery = await _scaleRepository.GetQueryableAsync();
+            var scale = await AsyncExecuter.FirstOrDefaultAsync(scaleQuery.Where(x => x.Id == input.ScaleId.Value));
+            if (scale == null)
+                throw new BusinessException(ArilyDomainErrorCodes.ScaleNotFound);
+            ticket.AssignScale(scale);
+        }
 
         // Trừ tạp chất/độ ẩm theo quy tắc của sản phẩm trong đơn. Không có quy tắc hoặc không bật: Payable = Net.
         var ruleQuery = await _ruleRepository.GetQueryableAsync();
@@ -114,7 +140,7 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
                 $"Phiếu cân {ticket.TicketNo}");
         }
 
-        return ObjectMapper.Map<WeighingTicket, WeighingTicketDto>(ticket);
+        return ToDto(ticket);
     }
 
     public async Task DeleteAsync(Guid id)

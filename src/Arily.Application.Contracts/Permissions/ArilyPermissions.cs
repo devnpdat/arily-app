@@ -86,6 +86,14 @@ public static class ArilyPermissions
         public const string Delete = Default + ".Delete";
     }
 
+    public static class Scales
+    {
+        public const string Default = GroupName + ".Scales";
+        public const string Create = Default + ".Create";
+        public const string Edit = Default + ".Edit";
+        public const string Delete = Default + ".Delete";
+    }
+
     public static class PurchaseAdvances
     {
         public const string Default = GroupName + ".PurchaseAdvances";

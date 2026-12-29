@@ -50,6 +50,24 @@ public class WeighingTicket : FullAuditedAggregateRoot<Guid>, IMultiTenant
     /// <summary>Khoá idempotency do client (mobile) sinh; gửi lại cùng giá trị thì không tạo bản ghi mới.</summary>
     public string? ClientRequestId { get; set; }
 
+    /// <summary>Cân đã dùng; null với phiếu cũ hoặc phiếu không chọn cân.</summary>
+    public Guid? ScaleId { get; private set; }
+
+    /// <summary>Snapshot mã cân lúc tạo phiếu (đổi cân sau này không đổi phiếu cũ).</summary>
+    public string? ScaleCode { get; private set; }
+
+    /// <summary>Snapshot ngày hết hạn kiểm định của cân lúc tạo phiếu.</summary>
+    public DateOnly? ScaleVerificationExpiresAt { get; private set; }
+
+    /// <summary>Ghi cân dùng cho phiếu và chụp snapshot. Kiểm tra cân hoạt động và tải trọng trước.</summary>
+    public void AssignScale(Arily.Scales.Scale scale)
+    {
+        scale.EnsureCanWeigh(GrossWeightKg);
+        ScaleId = scale.Id;
+        ScaleCode = scale.Code;
+        ScaleVerificationExpiresAt = scale.VerificationExpiresAt;
+    }
+
     protected WeighingTicket() { }
 
     public WeighingTicket(Guid id, Guid? tenantId, Guid purchaseOrderId, string ticketNo, decimal grossWeightKg, decimal tareWeightKg, DateTime weighedAt) : base(id)

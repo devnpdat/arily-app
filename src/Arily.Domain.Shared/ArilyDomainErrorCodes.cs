@@ -94,4 +94,16 @@ public static class ArilyDomainErrorCodes
     public const string PriceBoardInvalidRange = "Arily:PriceBoard:InvalidRange";
     public const string PriceBoardHistoryRangeTooLong = "Arily:PriceBoard:HistoryRangeTooLong";
     public const string PriceBoardBusy = "Arily:PriceBoard:Busy";
+
+    // P1-10: cân
+    public const string ScaleNotFound = "Arily:Scale:NotFound";
+    public const string ScaleInactive = "Arily:Scale:Inactive";
+    public const string ScaleOverCapacity = "Arily:Scale:OverCapacity";
+    public const string ScaleCodeInvalid = "Arily:Scale:CodeInvalid";
+    public const string ScaleCodeAlreadyExists = "Arily:Scale:CodeAlreadyExists";
+    public const string ScaleNameInvalid = "Arily:Scale:NameInvalid";
+    public const string ScaleTextTooLong = "Arily:Scale:TextTooLong";
+    public const string ScaleCapacityMustBePositive = "Arily:Scale:CapacityMustBePositive";
+    public const string ScaleDivisionMustBePositive = "Arily:Scale:DivisionMustBePositive";
+    public const string ScaleVerificationDatesInvalid = "Arily:Scale:VerificationDatesInvalid";
 }

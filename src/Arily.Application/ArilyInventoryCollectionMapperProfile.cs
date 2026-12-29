@@ -13,7 +13,10 @@ public class ArilyInventoryCollectionMapperProfile : Profile
 {
     public ArilyInventoryCollectionMapperProfile()
     {
-        CreateMap<WeighingTicket, WeighingTicketDto>();
+        CreateMap<WeighingTicket, WeighingTicketDto>()
+            .ForMember(d => d.ScaleVerificationExpired, o => o.Ignore());
+        CreateMap<Arily.Scales.Scale, Arily.Scales.ScaleDto>()
+            .ForMember(d => d.VerificationStatus, o => o.Ignore());
         CreateMap<ProductQualityRule, Arily.Collection.ProductQualityRules.ProductQualityRuleDto>();
         CreateMap<PurchaseAdvance, PurchaseAdvanceDto>();
 

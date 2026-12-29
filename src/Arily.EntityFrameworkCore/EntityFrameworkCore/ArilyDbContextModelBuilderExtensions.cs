@@ -390,11 +390,28 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.MoistureExemptThresholdPercent).HasColumnType("numeric(5,2)");
             b.Property(x => x.Note).HasMaxLength(500);
             b.Property(x => x.ClientRequestId).HasMaxLength(64);
+            b.Property(x => x.ScaleCode).HasMaxLength(32);
             b.HasIndex(x => new { x.TenantId, x.PurchaseOrderId });
             b.HasIndex(x => new { x.TenantId, x.ClientRequestId })
                 .IsUnique()
                 .HasFilter("\"ClientRequestId\" IS NOT NULL AND \"IsDeleted\" = false")
                 .HasDatabaseName("UX_WeighingTickets_ClientRequestId");
+        });
+
+        builder.Entity<Arily.Scales.Scale>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "Scales", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Code).IsRequired().HasMaxLength(Arily.Scales.Scale.CodeMaxLength);
+            b.Property(x => x.Name).IsRequired().HasMaxLength(Arily.Scales.Scale.NameMaxLength);
+            b.Property(x => x.SerialNumber).HasMaxLength(Arily.Scales.Scale.TextMaxLength);
+            b.Property(x => x.VerificationCertificateNo).HasMaxLength(Arily.Scales.Scale.TextMaxLength);
+            b.Property(x => x.MaxCapacityKg).HasColumnType("numeric(18,3)");
+            b.Property(x => x.DivisionKg).HasColumnType("numeric(18,4)");
+            b.HasIndex(x => new { x.TenantId, x.Code })
+                .IsUnique()
+                .HasFilter("\"IsDeleted\" = false")
+                .HasDatabaseName("UX_Scales_Tenant_Code");
         });
 
         builder.Entity<ProductQualityRule>(b =>
