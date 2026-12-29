@@ -45,9 +45,8 @@ public static class FarmerPortalExplainer
                 return new PortalDeductionLine
                 {
                     Label = "Khoản trừ khác",
-                    Explanation = string.IsNullOrWhiteSpace(note)
-                        ? $"Trừ {kg}. Bác hỏi thương lái nếu chưa rõ."
-                        : $"Trừ {kg}. {note.Trim()}"
+                    // Không đưa ghi chú tự do của thương lái lên trang công khai.
+                    Explanation = $"Trừ {kg}. Bác hỏi thương lái nếu chưa rõ."
                 };
         }
     }

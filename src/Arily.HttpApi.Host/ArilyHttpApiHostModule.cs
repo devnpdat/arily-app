@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Arily.EntityFrameworkCore;
 using Arily.MultiTenancy;
 using Microsoft.OpenApi.Models;
@@ -110,6 +111,12 @@ public class ArilyHttpApiHostModule : AbpModule
             options.EntityHistorySelectors.AddAllEntities();
         });
 
+        // URL /f/{token} chứa secret: không ghi audit log (IgnoredUrls nằm ở AspNetCoreAuditingOptions, không phải AbpAuditingOptions).
+        Configure<Volo.Abp.AspNetCore.Auditing.AbpAspNetCoreAuditingOptions>(options =>
+        {
+            options.IgnoredUrls.Add("/f/");
+        });
+
         Configure<CustomAuditLogOptions>(options =>
         {
             options.IsEnabledLogResponse = bool.Parse(configuration["AbpAuditingOptions:IsEnabledLogResponse"]!);
@@ -152,6 +159,13 @@ public class ArilyHttpApiHostModule : AbpModule
         var permitLimit = int.TryParse(configuration["App:FarmerPortal:RateLimitPerMinute"], out var configured) && configured > 0
             ? configured
             : 120;
+        // Giới hạn POST theo từng link: mặc định 30 lần / 10 phút (App:FarmerPortal:PostLimitPerLink, PostWindowMinutes).
+        var postPermitLimit = int.TryParse(configuration["App:FarmerPortal:PostLimitPerLink"], out var postConfigured) && postConfigured > 0
+            ? postConfigured
+            : 30;
+        var postWindowMinutes = int.TryParse(configuration["App:FarmerPortal:PostWindowMinutes"], out var windowConfigured) && windowConfigured > 0
+            ? windowConfigured
+            : 10;
         context.Services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = Microsoft.AspNetCore.Http.StatusCodes.Status429TooManyRequests;
@@ -164,6 +178,26 @@ public class ArilyHttpApiHostModule : AbpModule
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0
                     }));
+            // Giới hạn thứ hai: POST dưới /f/{token} theo từng link (khoá = SHA-256 của token), chống lạm dụng từ nhiều IP.
+            // Dùng GlobalLimiter để chạy cùng policy theo IP của controller (policy ở action sẽ ghi đè policy ở class).
+            options.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<Microsoft.AspNetCore.Http.HttpContext, string>(httpContext =>
+            {
+                if (!Microsoft.AspNetCore.Http.HttpMethods.IsPost(httpContext.Request.Method)
+                    || !httpContext.Request.Path.StartsWithSegments("/f", out var rest)
+                    || !rest.HasValue)
+                    return System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("none");
+                // /f/{token}/...: lấy segment đầu sau /f/, băm SHA-256 để key không chứa token.
+                var token = rest.Value!.Trim('/').Split('/')[0];
+                var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
+                return System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                    key,
+                    _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = postPermitLimit,
+                        Window = TimeSpan.FromMinutes(postWindowMinutes),
+                        QueueLimit = 0
+                    });
+            });
             options.OnRejected = (ctx, _) =>
             {
                 ctx.HttpContext.Response.Headers["Retry-After"] = "60";
@@ -215,10 +249,46 @@ public class ArilyHttpApiHostModule : AbpModule
                                    | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
                 ForwardLimit = 1
             };
+            var fwdConfig = context.ServiceProvider.GetRequiredService<IConfiguration>().GetSection("App:ForwardedHeaders");
+            var proxies = fwdConfig.GetSection("KnownProxies").Get<string[]>() ?? Array.Empty<string>();
+            var networks = fwdConfig.GetSection("KnownNetworks").Get<string[]>() ?? Array.Empty<string>();
+            var logger = context.ServiceProvider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ArilyHttpApiHostModule>>();
+
             forwardedOptions.KnownNetworks.Clear();
             forwardedOptions.KnownProxies.Clear();
+            if (proxies.Length == 0 && networks.Length == 0)
+            {
+                // Giữ hành vi cũ (tin mọi proxy) nhưng cảnh báo: client ngoài có thể giả X-Forwarded-For để né rate limit.
+                logger.LogWarning("App:ForwardedHeaders:Enabled=true nhưng KnownProxies/KnownNetworks trống; đang tin mọi nguồn X-Forwarded-For. Nên khai báo proxy/ingress.");
+            }
+            else
+            {
+                foreach (var p in proxies)
+                {
+                    if (System.Net.IPAddress.TryParse(p, out var address))
+                        forwardedOptions.KnownProxies.Add(address);
+                    else
+                        logger.LogWarning("App:ForwardedHeaders:KnownProxies có giá trị không hợp lệ, bỏ qua.");
+                }
+                foreach (var n in networks)
+                {
+                    var parts = n.Split('/');
+                    if (parts.Length == 2 && System.Net.IPAddress.TryParse(parts[0], out var prefix) && int.TryParse(parts[1], out var len))
+                        forwardedOptions.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(prefix, len));
+                    else
+                        logger.LogWarning("App:ForwardedHeaders:KnownNetworks có giá trị không đúng dạng CIDR, bỏ qua.");
+                }
+            }
             app.UseForwardedHeaders(forwardedOptions);
         }
+
+        // Header bảo mật cho mọi response dưới /f/ (cả 400 do bind lỗi và 429), đặt trước rate limiter.
+        app.Use(async (httpContext, next) =>
+        {
+            if (Arily.Controllers.FarmerLinks.FarmerPortalSecurityHeaders.AppliesTo(httpContext.Request.Path))
+                Arily.Controllers.FarmerLinks.FarmerPortalSecurityHeaders.Apply(httpContext.Response.Headers);
+            await next();
+        });
 
         app.UseRouting();
         app.UseRateLimiter();

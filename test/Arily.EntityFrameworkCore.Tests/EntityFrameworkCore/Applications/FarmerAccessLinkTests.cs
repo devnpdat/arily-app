@@ -108,6 +108,25 @@ public class FarmerAccessLinkTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Wrong_Tokens_Do_Not_Write_Access_Log_Rows()
+    {
+        var dataFilter = GetRequiredService<Volo.Abp.Data.IDataFilter>();
+
+        async Task<int> CountAllAsync()
+        {
+            using (dataFilter.Disable<Volo.Abp.MultiTenancy.IMultiTenant>())
+                return await WithUnitOfWorkAsync(async () => (await _logRepository.GetListAsync()).Count);
+        }
+
+        var before = await CountAllAsync();
+        for (var i = 0; i < 20; i++)
+            (await ViewAsync(FarmerAccessLinkManager.GenerateSecret())).Status.ShouldBe(FarmerLinkAccessResult.NotFound);
+        (await ViewAsync("short")).Status.ShouldBe(FarmerLinkAccessResult.NotFound);
+
+        (await CountAllAsync()).ShouldBe(before);
+    }
+
+    [Fact]
     public async Task Expired_Link_Is_Expired()
     {
         string secret;

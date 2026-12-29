@@ -14,6 +14,9 @@ using Volo.Abp;
 using Volo.Abp.Data;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
+using Microsoft.Extensions.Logging;
+using Volo.Abp.Auditing;
+using Volo.Abp.MultiTenancy;
 using Volo.Abp.Uow;
 
 namespace Arily.FarmerLinks;
@@ -23,6 +26,7 @@ namespace Arily.FarmerLinks;
 /// Không log token, SĐT hay IP gốc.
 /// </summary>
 [RemoteService(IsEnabled = false)]
+[DisableAuditing]
 public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
 {
     public const int PageSize = 20;
@@ -42,6 +46,8 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
     private readonly IRepository<PurchaseOrder, Guid> _orderRepository;
     private readonly IRepository<WeighingDeductionLine, Guid> _lineRepository;
     private readonly IRepository<Product, Guid> _productRepository;
+    private readonly FarmerDebtLedgerManager _ledgerManager;
+    private readonly ITenantStore _tenantStore;
 
     public FarmerPortalAppService(
         FarmerAccessLinkManager linkManager,
@@ -58,8 +64,12 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         IRepository<WeighingTicket, Guid> ticketRepository,
         IRepository<PurchaseOrder, Guid> orderRepository,
         IRepository<WeighingDeductionLine, Guid> lineRepository,
-        IRepository<Product, Guid> productRepository)
+        IRepository<Product, Guid> productRepository,
+        FarmerDebtLedgerManager ledgerManager,
+        ITenantStore tenantStore)
     {
+        _ledgerManager = ledgerManager;
+        _tenantStore = tenantStore;
         _disputeManager = disputeManager;
         _disputeRepository = disputeRepository;
         _eventRepository = eventRepository;
@@ -98,7 +108,8 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         var link = await _linkManager.FindBySecretAsync(token);
         if (link == null)
         {
-            await LogAsync(null, null, FarmerLinkAccessResult.NotFound, ipHash, userAgent);
+            // Token sai/không tồn tại: không ghi DB (tránh bị spam làm phình bảng log), chỉ log ứng dụng với IpHash.
+            Logger.LogInformation("FarmerPortal: link not found, ipHash={IpHash}", ipHash);
             return onDeny(FarmerLinkAccessResult.NotFound);
         }
 
@@ -110,6 +121,14 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
             {
                 await LogAsync(link.TenantId, link.Id, result, ipHash, userAgent);
                 return onDeny(result);
+            }
+
+            // Tenant đã ngừng hoạt động hoặc không còn: xử lý như link bị thu hồi.
+            if (link.TenantId.HasValue)
+            {
+                var tenant = await _tenantStore.FindAsync(link.TenantId.Value);
+                if (tenant == null || !tenant.IsActive)
+                    return await DenyAsync(FarmerLinkAccessResult.Revoked);
             }
 
             if (link.IsRevoked)
@@ -195,6 +214,10 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
 
                 if (await FindTicketOfFarmerAsync(ctx.Farmer.Id, input.TicketId) == null)
                     return NotFoundAction();
+
+                // Khoá theo (tenant, nông dân) trước khi đếm để giới hạn 5/ngày không bị vượt khi gửi đồng thời.
+                // Giữ tới hết UoW; DisputeManager.CreateAsync lấy lại cùng khoá (reentrant) nên không khoá đôi.
+                await _ledgerManager.AcquireFarmerLockAsync(ctx.Farmer.Id);
 
                 var disputes = await _disputeRepository.GetQueryableAsync();
 
@@ -301,7 +324,20 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
                 // Mở lại thành công = vòng xử lý mới, để trống phản hồi cho lần Resolved kế tiếp.
                 // Không mở lại được thì ghi phản hồi để không hỏi lại.
                 dispute.FarmerFeedback = reopened ? null : agree ? DisputeFarmerFeedback.Ack : DisputeFarmerFeedback.NotAgree;
-                await _disputeRepository.UpdateAsync(dispute, autoSave: true);
+                try
+                {
+                    await _disputeRepository.UpdateAsync(dispute, autoSave: true);
+                }
+                catch (AbpDbConcurrencyException)
+                {
+                    // Request khác đã ghi phản hồi cùng lúc: đọc lại, đã có phản hồi thì trả kết quả như gửi lặp.
+                    var current = await FindDisputeOfFarmerAsync(ctx.Farmer.Id, disputeNo);
+                    if (current == null)
+                        return NotFoundAction();
+                    if (current.FarmerFeedback != null)
+                        return ExistingDispute(current.DisputeNo);
+                    return ActionOutcome(FarmerPortalOutcome.InvalidInput, current.DisputeNo);
+                }
 
                 return new FarmerPortalActionResult
                 {

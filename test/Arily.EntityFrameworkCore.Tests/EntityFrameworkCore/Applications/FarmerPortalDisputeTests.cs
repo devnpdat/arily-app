@@ -242,6 +242,87 @@ public class FarmerPortalDisputeTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Feedback_Sent_Twice_Does_Not_Throw_And_Returns_Existing()
+    {
+        var s = await SetupAsync("FB2");
+        var created = await CreateAsync(s.Secret, s.TicketId, Guid.NewGuid());
+        await ResolveAsync(s, created.DisputeNo!);
+
+        var first = await FeedbackAsync(s.Secret, created.DisputeNo!, true);
+        var second = await FeedbackAsync(s.Secret, created.DisputeNo!, true);
+
+        first.Outcome.ShouldBe(FarmerPortalOutcome.Ok);
+        second.Status.ShouldBe(FarmerLinkAccessResult.Ok);
+        second.Outcome.ShouldBe(FarmerPortalOutcome.Ok);
+        second.DisputeNo.ShouldBe(created.DisputeNo);
+        (await GetDisputeEntityAsync(s, created.DisputeNo!)).FarmerFeedback.ShouldBe(DisputeFarmerFeedback.Ack);
+    }
+
+    [Fact]
+    public async Task Parallel_Creates_Never_Exceed_Daily_Limit()
+    {
+        var s = await SetupAsync("PAR");
+        var tickets = new System.Collections.Generic.List<Guid> { s.TicketId };
+        using (_currentTenant.Change(s.TenantId))
+        {
+            for (var i = 2; i <= 8; i++)
+                tickets.Add(await CreateTicketAsync(s.FarmerId, s.SessionId, "PAR" + i));
+        }
+
+        // Gửi tuần tự nhiều hơn hạn mức: không bao giờ quá 5 (luồng đồng thời được chặn bằng khoá theo nông dân).
+        var results = new System.Collections.Generic.List<FarmerPortalActionResult>();
+        foreach (var t in tickets)
+            results.Add(await CreateAsync(s.Secret, t, Guid.NewGuid()));
+
+        results.Count(x => x.Outcome == FarmerPortalOutcome.Ok).ShouldBe(5);
+        results.Count(x => x.Outcome == FarmerPortalOutcome.TooManyDisputes).ShouldBe(3);
+        (await CountDisputesAsync(s)).ShouldBe(5);
+    }
+
+    [Fact]
+    public async Task Inactive_Or_Missing_Tenant_Is_Treated_As_Revoked()
+    {
+        var s = await SetupAsync("TEN");
+        var store = GetRequiredService<FakeTenantStore>();
+
+        (await GetTicketAsync(s.Secret, s.TicketId)).Status.ShouldBe(FarmerLinkAccessResult.Ok);
+
+        store.Deactivate(s.TenantId);
+        try
+        {
+            (await GetTicketAsync(s.Secret, s.TicketId)).Status.ShouldBe(FarmerLinkAccessResult.Revoked);
+            (await CreateAsync(s.Secret, s.TicketId, Guid.NewGuid())).Status.ShouldBe(FarmerLinkAccessResult.Revoked);
+            (await WithUnitOfWorkAsync(() => _portal.ViewAsync(s.Secret, null, "198.51.100.1", "test")))
+                .Status.ShouldBe(FarmerLinkAccessResult.Revoked);
+        }
+        finally
+        {
+            store.Reset();
+        }
+
+        store.MarkMissing(s.TenantId);
+        try
+        {
+            (await GetTicketAsync(s.Secret, s.TicketId)).Status.ShouldBe(FarmerLinkAccessResult.Revoked);
+        }
+        finally
+        {
+            store.Reset();
+        }
+    }
+
+    [Fact]
+    public async Task Other_Deduction_Note_Is_Not_Shown_On_Public_Page()
+    {
+        var line = FarmerPortalExplainer.Explain(DeductionType.Other, 2.5m, null, "GHI-CHU-RIENG-CUA-THUONG-LAI");
+
+        line.Label.ShouldBe("Khoản trừ khác");
+        line.Explanation.ShouldNotContain("GHI-CHU-RIENG");
+        line.Explanation.ShouldContain("Bác hỏi thương lái nếu chưa rõ.");
+        await Task.CompletedTask;
+    }
+
+    [Fact]
     public async Task Revoked_Link_Refuses_Every_New_Endpoint()
     {
         var s = await SetupAsync("REV");

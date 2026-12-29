@@ -47,6 +47,10 @@ public class ArilyEntityFrameworkCoreTestModule : AbpModule
         // Giống AlwaysAllow, nhưng cho phép test bật cờ từ chối quyền Arily.Pii.ViewFullPhone.
         context.Services.Replace(ServiceDescriptor.Singleton<IAuthorizationService, DenyPermissionAuthorizationService>());
 
+        // Tenant trong test là Guid ngẫu nhiên, không có trong DB: dùng store giả mặc định "active".
+        context.Services.Replace(ServiceDescriptor.Singleton<Volo.Abp.MultiTenancy.ITenantStore, FakeTenantStore>());
+        context.Services.AddSingleton(sp => (FakeTenantStore)sp.GetRequiredService<Volo.Abp.MultiTenancy.ITenantStore>());
+
         ConfigureInMemorySqlite(context.Services);
     }
 

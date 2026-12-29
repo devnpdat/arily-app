@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Volo.Abp;
 using Volo.Abp.DependencyInjection;
 
 namespace Arily.FarmerLinks;
@@ -14,11 +15,16 @@ public class IpHasher : ISingletonDependency
 
     private readonly byte[] _key;
 
-    public IpHasher(IConfiguration configuration, ILogger<IpHasher> logger)
+    public IpHasher(IConfiguration configuration, ILogger<IpHasher> logger, IAbpHostEnvironment environment)
     {
         var configured = configuration["Arily:Pii:HmacKey"];
         if (string.IsNullOrWhiteSpace(configured))
         {
+            // Fail fast: môi trường thật mà thiếu key thì IpHash đoán được (key dev nằm trong mã nguồn).
+            if (!environment.IsDevelopment() && !environment.IsEnvironment("Test"))
+                throw new InvalidOperationException(
+                    "Thiếu cấu hình Arily:Pii:HmacKey. Bắt buộc đặt khoá HMAC khi chạy ngoài môi trường Development/Test.");
+
             logger.LogWarning("Arily:Pii:HmacKey is not configured; using the fixed development key for IP hashing.");
             configured = DevKey;
         }

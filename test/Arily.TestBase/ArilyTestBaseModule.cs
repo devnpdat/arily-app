@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Volo.Abp;
 using Volo.Abp.Authorization;
 using Volo.Abp.Autofac;
@@ -25,6 +26,10 @@ public class ArilyTestBaseModule : AbpModule
         });
 
         context.Services.AddAlwaysAllowAuthorization();
+
+        // Host test mặc định là Production; IpHasher chỉ cho dùng key dev ở Development/Test.
+        context.Services.Replace(ServiceDescriptor.Singleton<IAbpHostEnvironment>(
+            new AbpHostEnvironment { EnvironmentName = "Test" }));
     }
 
     public override void OnApplicationInitialization(ApplicationInitializationContext context)

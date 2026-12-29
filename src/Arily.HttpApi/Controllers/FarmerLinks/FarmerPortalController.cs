@@ -154,11 +154,8 @@ public class FarmerPortalController : ArilyController
 
     private void SetSecurityHeaders()
     {
-        var h = Response.Headers;
-        h["Cache-Control"] = "no-store";
-        h["Referrer-Policy"] = "no-referrer";
-        h["X-Robots-Tag"] = "noindex";
-        h["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'";
+        // Middleware của host đã đặt sẵn; gán lại bằng indexer (cùng giá trị) nên không trùng header.
+        FarmerPortalSecurityHeaders.Apply(Response.Headers);
     }
 
     private static ContentResult Html(int status, string html) => new()
