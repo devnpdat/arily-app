@@ -165,6 +165,9 @@
     "Arily:SalesOrder:ProductNotFound": "Có sản phẩm trong đơn không tồn tại.",
     "Arily:SalesOrder:LotNotFound": "Có lô hàng trong đơn không tồn tại.",
     "Arily:SalesOrder:LotProductMismatch": "Có lô hàng trong đơn không thuộc sản phẩm đã chọn.",
-    "Arily:Customer:TaxCodeInvalid": "Mã số thuế phải gồm 10 chữ số, hoặc 10 chữ số kèm \"-\" và 3 chữ số."
+    "Arily:Customer:TaxCodeInvalid": "Mã số thuế phải gồm 10 chữ số, hoặc 10 chữ số kèm \"-\" và 3 chữ số.",
+    "Arily:LotTrace:LotNotFound": "Không tìm thấy lô hàng.",
+    "Arily:LotTrace:LinkNotFound": "Lô này chưa có link truy xuất nguồn gốc đang dùng.",
+    "Permission:Lots.Trace": "Quản lý link truy xuất nguồn gốc của lô"
   }
 }

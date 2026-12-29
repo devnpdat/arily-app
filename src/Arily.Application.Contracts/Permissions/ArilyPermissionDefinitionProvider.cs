@@ -41,6 +41,7 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         var lots = g.AddPermission(ArilyPermissions.Lots.Default, L("Permission:Lots"));
         lots.AddChild(ArilyPermissions.Lots.Create, L("Permission:Lots.Create"));
         lots.AddChild(ArilyPermissions.Lots.Delete, L("Permission:Lots.Delete"));
+        lots.AddChild(ArilyPermissions.Lots.Trace, L("Permission:Lots.Trace"));
 
         // Finance
         var lossAdj = g.AddPermission(ArilyPermissions.LossAdjustmentOrders.Default, L("Permission:LossAdjustmentOrders"));

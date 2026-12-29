@@ -164,6 +164,9 @@
     "Arily:SalesOrder:ProductNotFound": "A product on the order does not exist.",
     "Arily:SalesOrder:LotNotFound": "A lot on the order does not exist.",
     "Arily:SalesOrder:LotProductMismatch": "A lot on the order does not belong to the selected product.",
-    "Arily:Customer:TaxCodeInvalid": "Tax code must be 10 digits, or 10 digits followed by \"-\" and 3 digits."
+    "Arily:Customer:TaxCodeInvalid": "Tax code must be 10 digits, or 10 digits followed by \"-\" and 3 digits.",
+    "Arily:LotTrace:LotNotFound": "The lot was not found.",
+    "Arily:LotTrace:LinkNotFound": "This lot has no active traceability link.",
+    "Permission:Lots.Trace": "Manage lot traceability links"
   }
 }

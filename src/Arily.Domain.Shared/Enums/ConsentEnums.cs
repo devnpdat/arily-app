@@ -8,7 +8,10 @@ public enum ConsentPurpose
     PaymentQr = 3,
     Marketing = 4,
     PriceAlert = 5,
-    DisputeUpdates = 6
+    DisputeUpdates = 6,
+
+    /// <summary>Cho phép hiện vùng trồng và diện tích vườn trên trang truy xuất công khai /t/{token} (P3-01).</summary>
+    Traceability = 7
 }
 
 /// <summary>Kênh liên lạc. Giai đoạn này dùng ZaloZns trước; SmsBrandname để sau.</summary>

@@ -473,6 +473,20 @@ public static class ArilyDbContextModelBuilderExtensions
             b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
         });
 
+        builder.Entity<LotTraceLink>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "LotTraceLinks", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.TokenHash).IsRequired().HasMaxLength(LotTraceLink.TokenHashLength);
+            // Unique toàn cục (không kèm TenantId): tra link ẩn danh theo hash.
+            b.HasIndex(x => x.TokenHash).IsUnique().HasDatabaseName("UX_LotTraceLinks_TokenHash");
+            b.HasIndex(x => new { x.TenantId, x.LotId }).HasDatabaseName("IX_LotTraceLinks_Tenant_Lot");
+            // Mỗi lô tối đa 1 link Active (LotTraceLinkStatus.Active = 1), bảo đảm ở cấp DB.
+            b.HasIndex(x => new { x.TenantId, x.LotId }).IsUnique()
+                .HasFilter("\"Status\" = 1")
+                .HasDatabaseName("UX_LotTraceLinks_Tenant_Lot_Active");
+        });
+
         builder.Entity<Lot>(b =>
         {
             b.ToTable(ArilyConsts.DbTablePrefix + "Lots", ArilyConsts.DbSchema);

@@ -115,6 +115,7 @@ public class ArilyHttpApiHostModule : AbpModule
         Configure<Volo.Abp.AspNetCore.Auditing.AbpAspNetCoreAuditingOptions>(options =>
         {
             options.IgnoredUrls.Add("/f/");
+            options.IgnoredUrls.Add("/t/");
         });
 
         Configure<CustomAuditLogOptions>(options =>
@@ -170,6 +171,16 @@ public class ArilyHttpApiHostModule : AbpModule
         {
             options.RejectionStatusCode = Microsoft.AspNetCore.Http.StatusCodes.Status429TooManyRequests;
             options.AddPolicy(Arily.Controllers.FarmerLinks.FarmerPortalController.PolicyName, httpContext =>
+                System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = permitLimit,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
+            // Trang truy xuất công khai /t/{token}: cùng hạn mức theo IP.
+            options.AddPolicy(Arily.Controllers.Inventory.LotTracePublicController.PolicyName, httpContext =>
                 System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
                     httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
@@ -287,6 +298,8 @@ public class ArilyHttpApiHostModule : AbpModule
         {
             if (Arily.Controllers.FarmerLinks.FarmerPortalSecurityHeaders.AppliesTo(httpContext.Request.Path))
                 Arily.Controllers.FarmerLinks.FarmerPortalSecurityHeaders.Apply(httpContext.Response.Headers);
+            if (Arily.Controllers.Inventory.LotTraceSecurityHeaders.AppliesTo(httpContext.Request.Path))
+                Arily.Controllers.Inventory.LotTraceSecurityHeaders.Apply(httpContext.Response.Headers);
             await next();
         });
 

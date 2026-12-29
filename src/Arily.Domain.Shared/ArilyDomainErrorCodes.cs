@@ -140,5 +140,7 @@ public static class ArilyDomainErrorCodes
     public const string SalesOrderProductNotFound = "Arily:SalesOrder:ProductNotFound";
     public const string SalesOrderLotNotFound = "Arily:SalesOrder:LotNotFound";
     public const string SalesOrderLotProductMismatch = "Arily:SalesOrder:LotProductMismatch";
-    public const string CustomerTaxCodeInvalid ="Arily:Customer:TaxCodeInvalid";
+    public const string CustomerTaxCodeInvalid = "Arily:Customer:TaxCodeInvalid";
+    public const string LotTraceLotNotFound = "Arily:LotTrace:LotNotFound";
+    public const string LotTraceLinkNotFound = "Arily:LotTrace:LinkNotFound";
 }
