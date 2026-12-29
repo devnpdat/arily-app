@@ -205,6 +205,10 @@ public class FarmerTicketModel
     public decimal TareWeightKg { get; set; }
     public decimal NetWeightKg { get; set; }
     public decimal PayableWeightKg { get; set; }
+
+    /// <summary>Đơn vị thương lái đã nhập trên phiếu cân; null = hiển thị theo kg.</summary>
+    public WeightUnit? InputUnit { get; set; }
+
     public decimal UnitPriceVnd { get; set; }
     public decimal TotalAmountVnd { get; set; }
     public List<PortalDeductionLine> Deductions { get; set; } = new();

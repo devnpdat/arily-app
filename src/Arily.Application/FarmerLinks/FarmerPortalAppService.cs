@@ -611,6 +611,7 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
             TareWeightKg = ticket.TareWeightKg,
             NetWeightKg = ticket.NetWeightKg,
             PayableWeightKg = ticket.PayableWeightKg,
+            InputUnit = ticket.InputUnit,
             UnitPriceVnd = VndMoney.Round(order.UnitPrice),
             // Cùng công thức với bút toán sổ nợ của phiếu cân (WeighingTicketAppService).
             TotalAmountVnd = VndMoney.Round(ticket.PayableWeightKg * order.UnitPrice),

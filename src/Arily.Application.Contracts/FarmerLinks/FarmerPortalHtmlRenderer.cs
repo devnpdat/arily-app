@@ -128,7 +128,9 @@ public static class FarmerPortalHtmlRenderer
 
     private static string Base(string token) => "/f/" + UrlEncoder.Default.Encode(token);
 
-    private static string Kg(decimal v) => v.ToString("0.##", CultureInfo.GetCultureInfo("vi-VN")) + " kg";
+    private static string Kg(decimal v) => WeightUnitConverter.Format(v, WeightUnit.Kg);
+
+    private static string Weight(decimal kg, WeightUnit? unit) => WeightUnitConverter.Format(kg, unit ?? WeightUnit.Kg);
 
     private const string ExtraCss =
         "<style>button{display:block;width:100%;font-size:22px;padding:14px;margin:12px 0}" +
@@ -142,10 +144,10 @@ public static class FarmerPortalHtmlRenderer
         sb.Append("<h1>Phiếu cân ").Append(Enc(t.TicketNo)).Append("</h1>");
         sb.Append("<div class=\"m\">Ngày ").Append(Enc(FormatDate(t.Date))).Append(" · ").Append(Enc(t.ProductName)).Append("</div>");
         sb.Append("<table>");
-        Row(sb, "Cân tổng", Kg(t.GrossWeightKg));
-        Row(sb, "Trừ bì", Kg(t.TareWeightKg));
-        Row(sb, "Cân tịnh", Kg(t.NetWeightKg));
-        Row(sb, "Khối lượng tính tiền", Kg(t.PayableWeightKg));
+        Row(sb, "Cân tổng", Weight(t.GrossWeightKg, t.InputUnit));
+        Row(sb, "Trừ bì", Weight(t.TareWeightKg, t.InputUnit));
+        Row(sb, "Cân tịnh", Weight(t.NetWeightKg, t.InputUnit));
+        Row(sb, "Khối lượng tính tiền", Weight(t.PayableWeightKg, t.InputUnit));
         Row(sb, "Đơn giá", FormatMoney(t.UnitPriceVnd) + "/kg");
         sb.Append("</table>");
         sb.Append("<div class=\"b\">Thành tiền: ").Append(Enc(FormatMoney(t.TotalAmountVnd))).Append("</div>");
