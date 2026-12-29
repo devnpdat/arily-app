@@ -16,4 +16,6 @@ public class LotDto : FullAuditedEntityDto<Guid>
     public DateTime ReceivedAt { get; set; }
     public LotStatus Status { get; set; }
     public string? Note { get; set; }
+    public Guid? GardenId { get; set; }
+    public Guid? SourcePurchaseOrderId { get; set; }
 }

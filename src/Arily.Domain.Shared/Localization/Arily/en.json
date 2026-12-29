@@ -137,6 +137,12 @@
     "Arily:PriceBoard:ClientRequestConflict": "This request ID was already used for a different product.",
     "Arily:PriceBoard:InvalidRange": "The end date must not be before the start date.",
     "Arily:PriceBoard:HistoryRangeTooLong": "The date range must not exceed 92 days.",
-    "Arily:PriceBoard:Busy": "The system is busy updating this product's price. Please try again."
+    "Arily:PriceBoard:Busy": "The system is busy updating this product's price. Please try again.",
+    "Arily:Inventory:InsufficientStock": "Insufficient stock in this lot.",
+    "Arily:Inventory:QuantityInvalid": "Quantity must be greater than 0.",
+    "Arily:Inventory:LotNotFound": "Lot not found.",
+    "Arily:Inventory:Busy": "The system is busy updating this inventory. Please try again.",
+    "Arily:Inventory:LotCodeConflict": "Could not generate a unique lot code for this purchase order.",
+    "Arily:PurchaseOrder:GardenMismatch": "The garden does not belong to this farmer."
   }
 }

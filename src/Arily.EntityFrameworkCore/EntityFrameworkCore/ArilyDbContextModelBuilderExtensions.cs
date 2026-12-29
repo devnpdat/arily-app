@@ -478,6 +478,10 @@ public static class ArilyDbContextModelBuilderExtensions
             b.HasIndex(x => new { x.TenantId, x.LotCode }).IsUnique();
             b.HasIndex(x => new { x.TenantId, x.FarmerId });
             b.HasIndex(x => new { x.TenantId, x.Status });
+            b.HasIndex(x => new { x.TenantId, x.GardenId });
+            b.HasIndex(x => new { x.TenantId, x.SourcePurchaseOrderId })
+                .IsUnique()
+                .HasFilter("\"SourcePurchaseOrderId\" IS NOT NULL");
         });
 
         builder.Entity<InventoryLot>(b =>

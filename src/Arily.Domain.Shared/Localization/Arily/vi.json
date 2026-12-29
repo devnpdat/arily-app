@@ -138,6 +138,12 @@
     "Arily:PriceBoard:ClientRequestConflict": "Mã yêu cầu này đã dùng cho sản phẩm khác.",
     "Arily:PriceBoard:InvalidRange": "Ngày kết thúc không được trước ngày bắt đầu.",
     "Arily:PriceBoard:HistoryRangeTooLong": "Khoảng ngày tối đa 92 ngày.",
-    "Arily:PriceBoard:Busy": "Hệ thống đang cập nhật giá của sản phẩm này. Vui lòng thử lại."
+    "Arily:PriceBoard:Busy": "Hệ thống đang cập nhật giá của sản phẩm này. Vui lòng thử lại.",
+    "Arily:Inventory:InsufficientStock": "Lô hàng không đủ tồn kho.",
+    "Arily:Inventory:QuantityInvalid": "Số lượng phải lớn hơn 0.",
+    "Arily:Inventory:LotNotFound": "Không tìm thấy lô hàng.",
+    "Arily:Inventory:Busy": "Hệ thống đang cập nhật tồn kho này. Vui lòng thử lại.",
+    "Arily:Inventory:LotCodeConflict": "Không sinh được mã lô duy nhất cho đơn mua này.",
+    "Arily:PurchaseOrder:GardenMismatch": "Vườn không thuộc nông dân của đơn mua."
   }
 }

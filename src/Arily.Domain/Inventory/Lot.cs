@@ -1,5 +1,6 @@
 using System;
 using Arily.Enums;
+using Volo.Abp;
 using Volo.Abp.Domain.Entities.Auditing;
 using Volo.Abp.MultiTenancy;
 
@@ -25,7 +26,47 @@ public class Lot : FullAuditedAggregateRoot<Guid>, IMultiTenant
     public LotStatus Status { get; set; }
     public string? Note { get; set; }
 
+    /// <summary>Vườn nguồn của lô (truy xuất nguồn gốc); null nếu đơn mua không ghi vườn.</summary>
+    public Guid? GardenId { get; private set; }
+
+    /// <summary>Đơn mua đã sinh ra lô này (tự động khi hoàn tất đơn); null với lô nhập tay. Duy nhất theo tenant.</summary>
+    public Guid? SourcePurchaseOrderId { get; private set; }
+
     protected Lot() { }
+
+    /// <summary>Đánh dấu lô được sinh từ đơn mua và vườn nguồn.</summary>
+    public void SetSource(Guid purchaseOrderId, Guid? gardenId)
+    {
+        SourcePurchaseOrderId = purchaseOrderId;
+        GardenId = gardenId;
+    }
+
+    /// <summary>
+    /// Xuất (bán) khối lượng khỏi lô. Số lượng &gt; 0, tối đa 3 chữ số thập phân.
+    /// Không đủ hàng hoặc lô không ở trạng thái bán được: <see cref="ArilyDomainErrorCodes.InventoryInsufficientStock"/>.
+    /// Kiểm tra xong mới đổi dữ liệu nên lỗi không để lô nửa vời.
+    /// </summary>
+    public void Issue(decimal quantityKg)
+    {
+        ValidateQuantity(quantityKg);
+
+        if ((Status != LotStatus.InStock && Status != LotStatus.PartialSold) || quantityKg > CurrentQuantityKg)
+            throw new BusinessException(ArilyDomainErrorCodes.InventoryInsufficientStock)
+                .WithData("LotId", Id)
+                .WithData("Requested", quantityKg)
+                .WithData("Available", Status == LotStatus.InStock || Status == LotStatus.PartialSold ? CurrentQuantityKg : 0m);
+
+        CurrentQuantityKg -= quantityKg;
+        Status = CurrentQuantityKg == 0 ? LotStatus.Sold : LotStatus.PartialSold;
+    }
+
+    public static void ValidateQuantity(decimal quantityKg)
+    {
+        if (quantityKg <= 0)
+            throw new BusinessException(ArilyDomainErrorCodes.InventoryQuantityInvalid);
+        if (Math.Round(quantityKg, 3) != quantityKg)
+            throw new BusinessException(ArilyDomainErrorCodes.WeightTooPrecise);
+    }
 
     public Lot(Guid id, Guid? tenantId, string lotCode, Guid purchaseOrderId, Guid farmerId, Guid productId, Guid warehouseId, decimal receivedQuantityKg, DateTime receivedAt) : base(id)
     {

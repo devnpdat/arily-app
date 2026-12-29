@@ -22,6 +22,8 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
     private readonly FarmerDebtLedgerManager _debtLedgerManager;
     private readonly Arily.Disputes.DisputeManager _disputeManager;
     private readonly Arily.PriceBoard.PriceBoardManager _priceBoardManager;
+    private readonly Arily.Inventory.InventoryManager _inventoryManager;
+    private readonly IRepository<Arily.Crm.FarmerGarden, Guid> _gardenRepository;
 
     /// <summary>Ngưỡng cảnh báo: UnitPrice thấp hơn giá niêm yết quá 5%.</summary>
     private const decimal BelowPostedPriceRatio = 0.05m;
@@ -34,8 +36,12 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
         IRepository<FarmerPayment, Guid> paymentRepository,
         FarmerDebtLedgerManager debtLedgerManager,
         Arily.Disputes.DisputeManager disputeManager,
-        Arily.PriceBoard.PriceBoardManager priceBoardManager)
+        Arily.PriceBoard.PriceBoardManager priceBoardManager,
+        Arily.Inventory.InventoryManager inventoryManager,
+        IRepository<Arily.Crm.FarmerGarden, Guid> gardenRepository)
     {
+        _inventoryManager = inventoryManager;
+        _gardenRepository = gardenRepository;
         _disputeManager = disputeManager;
         _priceBoardManager = priceBoardManager;
         _purchaseOrderRepository = purchaseOrderRepository;
@@ -58,7 +64,9 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
     {
         var order = await LockAndGetOrderAsync(id);
         order.Complete();
-        await _purchaseOrderRepository.UpdateAsync(order);
+        await _purchaseOrderRepository.UpdateAsync(order, autoSave: true);
+        // Cùng UoW: lỗi tạo lô (vd chưa có kho) thì hoàn tất đơn cũng rollback.
+        await _inventoryManager.ReceiveFromPurchaseOrderAsync(order);
         return ObjectMapper.Map<PurchaseOrder, PurchaseOrderDto>(order);
     }
 
@@ -149,6 +157,15 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
 
         if (session.Status != CollectionSessionStatus.Open)
             throw new UserFriendlyException("Chỉ có thể tạo đơn mua trong phiên đang mở.");
+
+        if (input.GardenId.HasValue)
+        {
+            // Repository đã lọc theo tenant hiện tại và bỏ bản ghi đã xoá.
+            var gardenQuery = (await _gardenRepository.GetQueryableAsync())
+                .Where(x => x.Id == input.GardenId.Value && x.FarmerId == input.FarmerId);
+            if (!await AsyncExecuter.AnyAsync(gardenQuery))
+                throw new BusinessException(ArilyDomainErrorCodes.PurchaseOrderGardenMismatch);
+        }
 
         var order = new PurchaseOrder(
             GuidGenerator.Create(),

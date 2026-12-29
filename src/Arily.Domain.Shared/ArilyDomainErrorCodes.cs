@@ -97,6 +97,14 @@ public static class ArilyDomainErrorCodes
     public const string PriceBoardHistoryRangeTooLong = "Arily:PriceBoard:HistoryRangeTooLong";
     public const string PriceBoardBusy = "Arily:PriceBoard:Busy";
 
+    // P2-06: kho / lô
+    public const string InventoryInsufficientStock = "Arily:Inventory:InsufficientStock";
+    public const string InventoryQuantityInvalid = "Arily:Inventory:QuantityInvalid";
+    public const string InventoryLotNotFound = "Arily:Inventory:LotNotFound";
+    public const string InventoryBusy = "Arily:Inventory:Busy";
+    public const string InventoryLotCodeConflict = "Arily:Inventory:LotCodeConflict";
+    public const string PurchaseOrderGardenMismatch = "Arily:PurchaseOrder:GardenMismatch";
+
     // P1-10: cân
     public const string ScaleNotFound = "Arily:Scale:NotFound";
     public const string ScaleInactive = "Arily:Scale:Inactive";
