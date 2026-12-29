@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Arily.Crm.Farmers;
+using Arily.Permissions;
+using Arily.Privacy;
 using Arily.Redis;
 using Volo.Abp.Application.Dtos;
+using Microsoft.AspNetCore.Authorization;
 using Volo.Abp.Domain.Repositories;
 
 namespace Arily.Crm;
@@ -26,13 +29,49 @@ public class FarmerAppService : ArilyAppService, IFarmerAppService
     {
         var key = RedisKeys.Farmer(CurrentTenant.Id, id);
         var cached = await _redis.StringGetAsync<FarmerDto>(key);
-        if (cached != null) return cached;
+        if (cached != null) return await MaskPhoneAsync(cached);
 
         var entity = await _repository.GetAsync(id);
         var dto = ObjectMapper.Map<Farmer, FarmerDto>(entity);
         await _redis.StringSetAsync(key, dto, RedisTtl.MasterData);
-        return dto;
+        return await MaskPhoneAsync(dto);
     }
+
+    /// <summary>
+    /// Che SĐT khi người gọi không có quyền Arily.Pii.ViewFullPhone (P1-09). Che trên bản sao, vì DTO gốc đang nằm trong cache Redis
+    /// (hoặc cache in-memory) và phải giữ SĐT đầy đủ cho người có quyền.
+    /// </summary>
+    private async Task<FarmerDto> MaskPhoneAsync(FarmerDto dto)
+    {
+        if (await AuthorizationService.IsGrantedAsync(ArilyPermissions.Pii.ViewFullPhone))
+            return dto;
+        return CopyWithMaskedPhone(dto);
+    }
+
+    private static FarmerDto CopyWithMaskedPhone(FarmerDto s) => new()
+    {
+        Id = s.Id,
+        CreationTime = s.CreationTime,
+        CreatorId = s.CreatorId,
+        LastModificationTime = s.LastModificationTime,
+        LastModifierId = s.LastModifierId,
+        IsDeleted = s.IsDeleted,
+        DeleterId = s.DeleterId,
+        DeletionTime = s.DeletionTime,
+        Code = s.Code,
+        FullName = s.FullName,
+        NickName = s.NickName,
+        PhoneNumber = PiiMasker.MaskPhone(s.PhoneNumber)!,
+        ProvinceCode = s.ProvinceCode,
+        DistrictCode = s.DistrictCode,
+        WardCode = s.WardCode,
+        Address = s.Address,
+        Latitude = s.Latitude,
+        Longitude = s.Longitude,
+        ReputationScore = s.ReputationScore,
+        Note = s.Note,
+        Status = s.Status
+    };
 
     public async Task<PagedResultDto<FarmerDto>> GetListAsync(GetFarmerListInput input)
     {
@@ -60,9 +99,10 @@ public class FarmerAppService : ArilyAppService, IFarmerAppService
             filtered = filtered.Where(x => x.ProvinceCode == input.ProvinceCode);
 
         var result = filtered.OrderBy(x => x.FullName).ToList();
-        return new PagedResultDto<FarmerDto>(
-            result.Count,
-            result.Skip(input.SkipCount).Take(input.MaxResultCount).ToList());
+        var page = result.Skip(input.SkipCount).Take(input.MaxResultCount).ToList();
+        if (!await AuthorizationService.IsGrantedAsync(ArilyPermissions.Pii.ViewFullPhone))
+            page = page.Select(CopyWithMaskedPhone).ToList();
+        return new PagedResultDto<FarmerDto>(result.Count, page);
     }
 
     public async Task<FarmerDto> CreateAsync(CreateUpdateFarmerDto input)
@@ -84,7 +124,7 @@ public class FarmerAppService : ArilyAppService, IFarmerAppService
 
         await _redis.StringSetAsync(RedisKeys.Farmer(CurrentTenant.Id, entity.Id), dto, RedisTtl.MasterData);
         await _redis.HashSetAsync(RedisKeys.FarmerList(CurrentTenant.Id), entity.Id.ToString(), dto, RedisTtl.MasterData);
-        return dto;
+        return await MaskPhoneAsync(dto);
     }
 
     public async Task<FarmerDto> UpdateAsync(Guid id, CreateUpdateFarmerDto input)
@@ -107,7 +147,7 @@ public class FarmerAppService : ArilyAppService, IFarmerAppService
 
         await _redis.StringSetAsync(RedisKeys.Farmer(CurrentTenant.Id, id), dto, RedisTtl.MasterData);
         await _redis.HashSetAsync(RedisKeys.FarmerList(CurrentTenant.Id), id.ToString(), dto, RedisTtl.MasterData);
-        return dto;
+        return await MaskPhoneAsync(dto);
     }
 
     public async Task DeleteAsync(Guid id)

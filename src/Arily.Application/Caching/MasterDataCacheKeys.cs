@@ -26,6 +26,11 @@ public static class RedisKeys
     public static string ProductGrade(Guid? tenantId, Guid id)            => $"{P}product-grade:{tenantId ?? Guid.Empty}:{id}";
     public static string ProductGradeList(Guid? tenantId, Guid productId) => $"{P}product-grade:{tenantId ?? Guid.Empty}:{productId}:list";
 
+    // ── Consent (P1-09) ───────────────────────────────────────────────────────
+    // Không dùng P (arly:md:) vì đây không phải master data: TTL 60 giây và bị xoá khi grant/revoke.
+    public static string Consent(Guid? tenantId, Guid farmerId, int purpose, int channel)
+        => $"arly:consent:{tenantId ?? Guid.Empty}:{farmerId}:{purpose}:{channel}";
+
     // ── CRM ───────────────────────────────────────────────────────────────────
     public static string Farmer(Guid? tenantId, Guid id)                  => $"{P}farmer:{tenantId ?? Guid.Empty}:{id}";
     public static string FarmerList(Guid? tenantId)                        => $"{P}farmer:{tenantId ?? Guid.Empty}:list";

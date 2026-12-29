@@ -1,5 +1,6 @@
 using Arily.Catalog;
 using Arily.Collection;
+using Arily.Consents;
 using Arily.Crm;
 using Arily.Disputes;
 using Arily.Finance;
@@ -24,6 +25,38 @@ public static class ArilyDbContextModelBuilderExtensions
         builder.ConfigureFinance();
         builder.ConfigureSales();
         builder.ConfigureDisputes();
+        builder.ConfigureConsents();
+    }
+
+    // ──────────────────────────────────────────────
+    // CONSENTS (P1-09)
+    // ──────────────────────────────────────────────
+    public static void ConfigureConsents(this ModelBuilder builder)
+    {
+        builder.Entity<PrivacyPolicyVersion>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "PrivacyPolicyVersions", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Title).IsRequired().HasMaxLength(PrivacyPolicyVersion.TitleMaxLength);
+            b.Property(x => x.ContentHash).IsRequired().HasMaxLength(PrivacyPolicyVersion.ContentHashLength);
+            b.Property(x => x.ContentText).IsRequired().HasMaxLength(PrivacyPolicyVersion.ContentTextMaxLength);
+            b.Property(x => x.PurposesJson).HasMaxLength(PrivacyPolicyVersion.PurposesJsonMaxLength);
+            b.HasIndex(x => new { x.TenantId, x.VersionNo }).IsUnique().HasDatabaseName("UX_PrivacyPolicyVersions_VersionNo");
+            b.HasIndex(x => x.TenantId)
+                .IsUnique()
+                .HasFilter("\"IsCurrent\" = true AND \"IsDeleted\" = false")
+                .HasDatabaseName("UX_PrivacyPolicyVersions_Current");
+        });
+
+        builder.Entity<ConsentRecord>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "ConsentRecords", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.EvidenceBlobName).HasMaxLength(ConsentRecord.EvidenceBlobNameMaxLength);
+            b.Property(x => x.EvidenceNote).HasMaxLength(ConsentRecord.EvidenceNoteMaxLength);
+            b.HasIndex(x => new { x.TenantId, x.FarmerId, x.Purpose, x.Channel }).HasDatabaseName("IX_ConsentRecords_Farmer_Purpose_Channel");
+            b.HasIndex(x => new { x.TenantId, x.ClientRequestId }).IsUnique().HasDatabaseName("UX_ConsentRecords_ClientRequestId");
+        });
     }
 
     // ──────────────────────────────────────────────

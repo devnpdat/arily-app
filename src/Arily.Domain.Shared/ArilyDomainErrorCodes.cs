@@ -49,4 +49,12 @@ public static class ArilyDomainErrorCodes
     public const string DisputeNoteRequired = "Arily:Dispute:NoteRequired";
     public const string DisputeSubjectNotFound = "Arily:Dispute:SubjectNotFound";
     public const string DisputeNumberGenerationFailed = "Arily:Dispute:NumberGenerationFailed";
+    public const string ConsentNoCurrentPolicy = "Arily:Consent:NoCurrentPolicy";
+    public const string ConsentEvidenceTooLong = "Arily:Consent:EvidenceTooLong";
+    public const string ConsentNotFound = "Arily:Consent:NotFound";
+    public const string ConsentInvalidGrantedAt = "Arily:Consent:InvalidGrantedAt";
+    public const string ConsentEvidenceRequired = "Arily:Consent:EvidenceRequired";
+    public const string ConsentLockBusy = "Arily:Consent:Busy";
+    public const string PrivacyPolicyInvalid = "Arily:PrivacyPolicy:Invalid";
+    public const string PrivacyPolicyNotFound = "Arily:PrivacyPolicy:NotFound";
 }

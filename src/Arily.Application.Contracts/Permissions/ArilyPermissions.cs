@@ -163,4 +163,23 @@ public static class ArilyPermissions
         public const string Create = Default + ".Create";
         public const string Edit = Default + ".Edit";
     }
+
+    // Consent + PII (P1-09)
+    public static class Consents
+    {
+        public const string Default = GroupName + ".Consents";
+        public const string Manage = Default + ".Manage";
+    }
+
+    public static class PrivacyPolicies
+    {
+        public const string Default = GroupName + ".PrivacyPolicies";
+        public const string Manage = Default + ".Manage";
+    }
+
+    public static class Pii
+    {
+        public const string Default = GroupName + ".Pii";
+        public const string ViewFullPhone = Default + ".ViewFullPhone";
+    }
 }

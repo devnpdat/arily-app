@@ -1,4 +1,6 @@
-﻿using Microsoft.Data.Sqlite;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -41,6 +43,9 @@ public class ArilyEntityFrameworkCoreTestModule : AbpModule
             options.IsDynamicSettingStoreEnabled = false;
         });
         context.Services.AddAlwaysDisableUnitOfWorkTransaction();
+
+        // Giống AlwaysAllow, nhưng cho phép test bật cờ từ chối quyền Arily.Pii.ViewFullPhone.
+        context.Services.Replace(ServiceDescriptor.Singleton<IAuthorizationService, DenyPermissionAuthorizationService>());
 
         ConfigureInMemorySqlite(context.Services);
     }

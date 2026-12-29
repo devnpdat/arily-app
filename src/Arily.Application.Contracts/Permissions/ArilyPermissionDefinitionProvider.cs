@@ -66,6 +66,15 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         var deductionReasons = g.AddPermission(ArilyPermissions.DeductionReasons.Default, L("Permission:DeductionReasons"));
         deductionReasons.AddChild(ArilyPermissions.DeductionReasons.Create, L("Permission:DeductionReasons.Create"));
         deductionReasons.AddChild(ArilyPermissions.DeductionReasons.Edit, L("Permission:DeductionReasons.Edit"));
+
+        // Consent + PII (P1-09)
+        var consents = g.AddPermission(ArilyPermissions.Consents.Default, L("Permission:Consents"));
+        consents.AddChild(ArilyPermissions.Consents.Manage, L("Permission:Consents.Manage"));
+
+        var policies = g.AddPermission(ArilyPermissions.PrivacyPolicies.Default, L("Permission:PrivacyPolicies"));
+        policies.AddChild(ArilyPermissions.PrivacyPolicies.Manage, L("Permission:PrivacyPolicies.Manage"));
+
+        g.AddPermission(ArilyPermissions.Pii.ViewFullPhone, L("Permission:Pii.ViewFullPhone"));
     }
 
     private static void AddCrud(PermissionGroupDefinition g, string defaultPerm, string name)

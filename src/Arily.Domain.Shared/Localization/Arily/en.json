@@ -59,6 +59,19 @@
     "Permission:Disputes.Settings": "Dispute settings",
     "Permission:DeductionReasons": "Deduction reasons",
     "Permission:DeductionReasons.Create": "Create deduction reason",
-    "Permission:DeductionReasons.Edit": "Edit deduction reason"
+    "Permission:DeductionReasons.Edit": "Edit deduction reason",
+    "Arily:Consent:NoCurrentPolicy": "There is no current privacy policy version. Publish one before recording consent.",
+    "Arily:Consent:EvidenceTooLong": "The consent evidence file name or note is too long.",
+    "Arily:Consent:NotFound": "The consent record was not found for this farmer.",
+    "Arily:Consent:InvalidGrantedAt": "The consent time must not be in the future.",
+  "Arily:Consent:EvidenceRequired": "Consent collected on paper or verbally requires an evidence file name or note.",
+    "Arily:Consent:Busy": "This farmer's consent is being updated, please try again.",
+    "Arily:PrivacyPolicy:Invalid": "The privacy policy title and content are required and must not be too long.",
+    "Arily:PrivacyPolicy:NotFound": "The privacy policy version was not found.",
+    "Permission:Consents": "Consents",
+    "Permission:Consents.Manage": "Record and withdraw consents",
+    "Permission:PrivacyPolicies": "Privacy policies",
+    "Permission:PrivacyPolicies.Manage": "Manage privacy policy versions",
+    "Permission:Pii.ViewFullPhone": "View full phone numbers"
   }
 }

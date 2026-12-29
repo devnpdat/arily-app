@@ -59,6 +59,19 @@
     "Permission:Disputes.Settings": "Cài đặt khiếu nại",
     "Permission:DeductionReasons": "Lý do trừ",
     "Permission:DeductionReasons.Create": "Tạo lý do trừ",
-    "Permission:DeductionReasons.Edit": "Sửa lý do trừ"
+    "Permission:DeductionReasons.Edit": "Sửa lý do trừ",
+    "Arily:Consent:NoCurrentPolicy": "Chưa có phiên bản chính sách bảo mật hiện hành. Hãy phát hành một bản trước khi ghi nhận đồng ý.",
+    "Arily:Consent:EvidenceTooLong": "Tên file hoặc ghi chú chứng cứ đồng ý quá dài.",
+    "Arily:Consent:NotFound": "Không tìm thấy bản ghi đồng ý của nông dân này.",
+    "Arily:Consent:InvalidGrantedAt": "Thời điểm đồng ý không được ở tương lai.",
+  "Arily:Consent:EvidenceRequired": "Consent thu bằng giấy hoặc bằng lời phải có tên file hoặc ghi chú bằng chứng.",
+    "Arily:Consent:Busy": "Đồng ý của nông dân này đang được cập nhật, vui lòng thử lại.",
+    "Arily:PrivacyPolicy:Invalid": "Tiêu đề và nội dung chính sách là bắt buộc và không được quá dài.",
+    "Arily:PrivacyPolicy:NotFound": "Không tìm thấy phiên bản chính sách bảo mật.",
+    "Permission:Consents": "Đồng ý xử lý dữ liệu",
+    "Permission:Consents.Manage": "Ghi nhận và rút đồng ý",
+    "Permission:PrivacyPolicies": "Chính sách bảo mật",
+    "Permission:PrivacyPolicies.Manage": "Quản lý phiên bản chính sách bảo mật",
+    "Permission:Pii.ViewFullPhone": "Xem đầy đủ số điện thoại"
   }
 }

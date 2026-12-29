@@ -1,5 +1,6 @@
 ﻿using Arily.Catalog;
 using Arily.Collection;
+using Arily.Consents;
 using Arily.Crm;
 using Arily.Disputes;
 using Arily.Finance;
@@ -103,6 +104,13 @@ public class ArilyDbContext :
     public DbSet<Dispute> Disputes { get; set; }
     public DbSet<DisputeEvent> DisputeEvents { get; set; }
     public DbSet<TicketAcknowledgement> TicketAcknowledgements { get; set; }
+
+    #endregion
+
+    #region Consents
+
+    public DbSet<ConsentRecord> ConsentRecords { get; set; }
+    public DbSet<PrivacyPolicyVersion> PrivacyPolicyVersions { get; set; }
 
     #endregion
 
