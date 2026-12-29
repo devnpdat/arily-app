@@ -282,6 +282,109 @@ public class NotificationOutboxEnqueuer : ITransientDependency
     }
 
     /// <summary>
+    /// Khoá idempotency tin kết quả khiếu nại. resolutionVersion = số lần đã mở lại (ReopenCount) tại thời điểm kết thúc:
+    /// kết thúc lần đầu = 0, mở lại rồi kết thúc lại = 1 (tin mới).
+    /// </summary>
+    public static string BuildDisputeResultIdempotencyKey(Guid disputeId, int resolutionVersion)
+        => $"dispute:{disputeId:N}:{resolutionVersion}";
+
+    /// <summary>
+    /// Xếp tin báo kết quả khiếu nại (P1-03c) cho nông dân. Chỉ xếp khi khiếu nại đang Resolved, tenant bật thông báo và
+    /// nông dân có consent TicketNotification cho ít nhất một kênh (cùng cách kiểm như phiếu cân). Không có consent: không xếp,
+    /// trả cờ, không ném lỗi. Có consent nhưng kênh chưa dùng được (vd chưa có mẫu ZNS kết quả khiếu nại): xếp PrintOnly.
+    /// Payload không chứa link/token. Không log SĐT, lý do, ghi chú.
+    /// </summary>
+    /// <param name="adjustmentAmount">Số tiền điều chỉnh (VND) nếu có; ≤ 0 hoặc null thì không đưa vào tin.</param>
+    public async Task<(DisputeResultEnqueueStatus Status, NotificationOutbox? Outbox)> EnqueueDisputeResultAsync(
+        Disputes.Dispute dispute, decimal? adjustmentAmount = null)
+    {
+        if (dispute.Status != DisputeStatus.Resolved)
+            return (DisputeResultEnqueueStatus.NotResolved, null);
+
+        var setting = await GetSettingAsync();
+        if (setting == null || !setting.IsEnabled)
+            return (DisputeResultEnqueueStatus.NotificationsDisabled, null);
+
+        var key = BuildDisputeResultIdempotencyKey(dispute.Id, dispute.ReopenCount);
+        if (await ExistsAsync(key))
+            return (DisputeResultEnqueueStatus.AlreadyEnqueued, null);
+
+        var farmer = await _farmerRepository.GetAsync(dispute.FarmerId);
+
+        if (!PhoneNumberNormalizer.TryNormalize(farmer.PhoneNumber, out var e164))
+            return (DisputeResultEnqueueStatus.InvalidPhone, null);
+
+        var anyChannelConsent = false;
+        var chosen = NotificationChannel.PrintOnly;
+        var skipped = new List<(NotificationChannel Channel, NotificationFailureKind Kind, string Code)>();
+
+        foreach (var channel in setting.GetChannels())
+        {
+            if (channel == NotificationChannel.PrintOnly)
+                break;
+
+            var consentChannel = ToConsentChannel(channel)!.Value;
+            if (!await _consentChecker.HasConsentAsync(farmer.Id, ConsentPurpose.TicketNotification, consentChannel))
+            {
+                skipped.Add((channel, NotificationFailureKind.NoConsent, "NO_CONSENT"));
+                continue;
+            }
+
+            anyChannelConsent = true;
+
+            var sender = _senderResolver.Resolve(channel);
+            var znsReady = channel != NotificationChannel.ZaloZns
+                           || setting.IsZnsConfiguredFor(NotificationOutbox.TemplateDisputeResultV1);
+            if (sender == null || !await sender.IsAvailableAsync(_currentTenant.Id) || !znsReady)
+            {
+                skipped.Add((channel, NotificationFailureKind.Permanent, "CHANNEL_UNAVAILABLE"));
+                continue;
+            }
+
+            chosen = channel;
+            break;
+        }
+
+        if (!anyChannelConsent)
+            return (DisputeResultEnqueueStatus.NoChannelConsent, null);
+
+        var model = new DisputeResultMessageModel(
+            dispute.DisputeNo,
+            dispute.Outcome,
+            adjustmentAmount,
+            dispute.ResolutionNote,
+            string.IsNullOrWhiteSpace(_currentTenant.Name) ? "Thương lái" : _currentTenant.Name!);
+        var payloadJson = JsonSerializer.Serialize(TemplateRenderer.BuildDisputeResultZnsParams(model));
+
+        var outbox = NotificationOutbox.Create(
+            _guidGenerator.Create(),
+            _currentTenant.Id,
+            _guidGenerator.Create(),
+            key,
+            chosen,
+            NotificationOutbox.TemplateDisputeResultV1,
+            1,
+            NotificationOutbox.SubjectDisputeResult,
+            dispute.Id,
+            farmer.Id,
+            _encryption.Encrypt(e164) ?? string.Empty,
+            _hasher.Hash(e164),
+            PiiMasker.MaskPhone(farmer.PhoneNumber) ?? string.Empty,
+            payloadJson,
+            chosen == NotificationChannel.PrintOnly ? 1 : NotificationBackoff.DefaultMaxAttempts,
+            _clock.Now);
+
+        await _outboxRepository.InsertAsync(outbox);
+
+        foreach (var s in skipped)
+        {
+            await WriteLogAsync(outbox, 0, s.Channel, NotificationLogResult.Skipped, s.Kind, s.Code, null, 0);
+        }
+
+        return (DisputeResultEnqueueStatus.Enqueued, outbox);
+    }
+
+    /// <summary>
     /// Tạo outbox cho kênh kế tiếp (sau kênh của outbox lỗi) cùng CorrelationId. Kênh cần consent và sender khả dụng;
     /// PrintOnly không cần. Trả null nếu hết kênh.
     /// </summary>
@@ -313,9 +416,12 @@ public class NotificationOutboxEnqueuer : ITransientDependency
                 && !await _consentChecker.HasConsentAsync(failed.FarmerId, ConsentPurpose.DebtView, ConsentChannel.WebLink))
                 continue;
 
+            // Tin kết quả khiếu nại: lấy khoá gốc (có resolutionVersion) làm tiền tố để lần kết thúc sau không đụng khoá fallback cũ.
             var key = isDebtLink
                 ? $"{BuildDebtLinkIdempotencyKey(failed.SubjectId)}:{channel}"
-                : BuildIdempotencyKey(failed.TenantId, failed.SubjectId, channel);
+                : failed.SubjectType == NotificationOutbox.SubjectDisputeResult
+                    ? $"{failed.IdempotencyKey}:{channel}"
+                    : BuildIdempotencyKey(failed.TenantId, failed.SubjectId, channel);
             if (await ExistsAsync(key))
                 continue;
 

@@ -35,6 +35,18 @@ public enum NotificationLogResult
     Skipped = 2
 }
 
+/// <summary>Kết quả xếp thông báo kết quả khiếu nại (P1-03c). Chỉ Enqueued mới tạo outbox mới.</summary>
+public enum DisputeResultEnqueueStatus
+{
+    Enqueued = 0,
+    AlreadyEnqueued = 1,
+    NotificationsDisabled = 2,
+    /// <summary>Khiếu nại chưa ở trạng thái kết thúc (Resolved).</summary>
+    NotResolved = 3,
+    NoChannelConsent = 4,
+    InvalidPhone = 5
+}
+
 /// <summary>Kết quả xếp thông báo link công nợ (P1-02b). Chỉ Enqueued mới tạo outbox mới.</summary>
 public enum DebtLinkEnqueueStatus
 {

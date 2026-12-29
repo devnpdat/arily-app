@@ -23,6 +23,9 @@ public class TenantNotificationSetting : AuditedAggregateRoot<Guid>, IMultiTenan
 
     /// <summary>Mẫu ZNS riêng cho link công nợ (P1-02b). Chưa cấu hình thì link công nợ không đi qua ZNS.</summary>
     public string? ZnsTemplateIdDebtLink { get; private set; }
+
+    /// <summary>Mẫu ZNS riêng cho kết quả khiếu nại (P1-03c). Chưa cấu hình thì tin kết quả không đi qua ZNS.</summary>
+    public string? ZnsTemplateIdDisputeResult { get; private set; }
     public string? ZnsAccessTokenEncrypted { get; private set; }
     public int RetentionMonthsLog { get; private set; } = DefaultRetentionMonths;
     public bool IsEnabled { get; private set; }
@@ -42,9 +45,11 @@ public class TenantNotificationSetting : AuditedAggregateRoot<Guid>, IMultiTenan
         string? znsTemplateIdTicket,
         int retentionMonthsLog,
         bool isEnabled,
-        string? znsTemplateIdDebtLink = null)
+        string? znsTemplateIdDebtLink = null,
+        string? znsTemplateIdDisputeResult = null)
     {
         ZnsTemplateIdDebtLink = string.IsNullOrWhiteSpace(znsTemplateIdDebtLink) ? null : znsTemplateIdDebtLink.Trim();
+        ZnsTemplateIdDisputeResult = string.IsNullOrWhiteSpace(znsTemplateIdDisputeResult) ? null : znsTemplateIdDisputeResult.Trim();
         EnabledChannelsOrder = enabledChannelsOrder;
         ZnsOaId = string.IsNullOrWhiteSpace(znsOaId) ? null : znsOaId.Trim();
         ZnsTemplateIdTicket = string.IsNullOrWhiteSpace(znsTemplateIdTicket) ? null : znsTemplateIdTicket.Trim();
@@ -62,7 +67,12 @@ public class TenantNotificationSetting : AuditedAggregateRoot<Guid>, IMultiTenan
 
     /// <summary>Mã mẫu ZNS theo loại thông báo; null nếu loại đó chưa cấu hình mẫu.</summary>
     public string? ZnsTemplateIdFor(string templateCode)
-        => templateCode == NotificationOutbox.TemplateDebtLinkV1 ? ZnsTemplateIdDebtLink : ZnsTemplateIdTicket;
+        => templateCode switch
+        {
+            NotificationOutbox.TemplateDebtLinkV1 => ZnsTemplateIdDebtLink,
+            NotificationOutbox.TemplateDisputeResultV1 => ZnsTemplateIdDisputeResult,
+            _ => ZnsTemplateIdTicket
+        };
 
     /// <summary>Đủ OA, token và mẫu của đúng loại thông báo để gửi ZNS.</summary>
     public bool IsZnsConfiguredFor(string templateCode)

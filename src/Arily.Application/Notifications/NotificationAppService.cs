@@ -141,7 +141,7 @@ public class NotificationSettingAppService : ArilyAppService, INotificationSetti
         setting ??= new TenantNotificationSetting(GuidGenerator.Create(), CurrentTenant.Id);
 
         setting.Update(input.EnabledChannelsOrder.Trim(), input.ZnsOaId, input.ZnsTemplateIdTicket,
-            input.RetentionMonthsLog, input.IsEnabled, input.ZnsTemplateIdDebtLink);
+            input.RetentionMonthsLog, input.IsEnabled, input.ZnsTemplateIdDebtLink, input.ZnsTemplateIdDisputeResult);
         if (!string.IsNullOrWhiteSpace(input.ZnsAccessToken))
             setting.SetZnsAccessTokenEncrypted(_encryption.Encrypt(input.ZnsAccessToken.Trim())!);
 
@@ -169,6 +169,7 @@ public class NotificationSettingAppService : ArilyAppService, INotificationSetti
         ZnsOaId = x.ZnsOaId,
         ZnsTemplateIdTicket = x.ZnsTemplateIdTicket,
         ZnsTemplateIdDebtLink = x.ZnsTemplateIdDebtLink,
+        ZnsTemplateIdDisputeResult = x.ZnsTemplateIdDisputeResult,
         HasZnsAccessToken = x.HasZnsAccessToken,
         RetentionMonthsLog = x.RetentionMonthsLog,
         IsEnabled = x.IsEnabled

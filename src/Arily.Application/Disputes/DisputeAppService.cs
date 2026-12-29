@@ -4,6 +4,8 @@ using System.Linq;
 using System.Linq.Dynamic.Core;
 using System.Threading.Tasks;
 using Arily.Enums;
+using Arily.Notifications;
+using Microsoft.Extensions.Logging;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Authorization;
@@ -18,15 +20,18 @@ public class DisputeAppService : ArilyAppService, IDisputeAppService
     private readonly IRepository<Dispute, Guid> _disputeRepository;
     private readonly IRepository<DisputeEvent, Guid> _eventRepository;
     private readonly DisputeManager _disputeManager;
+    private readonly NotificationOutboxEnqueuer _enqueuer;
 
     public DisputeAppService(
         IRepository<Dispute, Guid> disputeRepository,
         IRepository<DisputeEvent, Guid> eventRepository,
-        DisputeManager disputeManager)
+        DisputeManager disputeManager,
+        NotificationOutboxEnqueuer enqueuer)
     {
         _disputeRepository = disputeRepository;
         _eventRepository = eventRepository;
         _disputeManager = disputeManager;
+        _enqueuer = enqueuer;
     }
 
     public async Task<DisputeDto> GetAsync(Guid id)
@@ -75,7 +80,28 @@ public class DisputeAppService : ArilyAppService, IDisputeAppService
             input.AdjustmentAmount,
             input.ClientRequestId,
             CurrentUser.Id);
+
+        await TryEnqueueResultAsync(dispute, input);
         return ObjectMapper.Map<Dispute, DisputeDto>(dispute);
+    }
+
+    /// <summary>
+    /// Xếp tin kết quả cho nông dân trong cùng UoW. Lỗi xếp tin không được làm hỏng việc xử lý khiếu nại: bắt, log (không SĐT/lý do), không ném lại.
+    /// Gọi lại cùng ClientRequestId thì khoá idempotency chặn tin thứ hai.
+    /// </summary>
+    private async Task TryEnqueueResultAsync(Dispute dispute, ResolveDisputeDto input)
+    {
+        try
+        {
+            decimal? amount = input.Outcome is DisputeOutcome.Accepted or DisputeOutcome.PartiallyAccepted
+                ? input.AdjustmentAmount
+                : null;
+            await _enqueuer.EnqueueDisputeResultAsync(dispute, amount);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning("DisputeResult enqueue failed: disputeId={DisputeId} error={Type}", dispute.Id, ex.GetType().Name);
+        }
     }
 
     public async Task<DisputeDto> CreateOnBehalfAsync(CreateDisputeOnBehalfDto input)

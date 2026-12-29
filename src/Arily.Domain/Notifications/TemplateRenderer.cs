@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Arily.Enums;
 
 namespace Arily.Notifications;
 
@@ -21,6 +22,16 @@ public record WeighingTicketMessageModel(
 
 /// <summary>Dữ liệu template link công nợ (P1-02b). Url chứa token nên không được log.</summary>
 public record DebtLinkMessageModel(string TraderDisplayName, string Url, DateTime ExpiresAt);
+
+/// <summary>
+/// Dữ liệu template kết quả khiếu nại (P1-03c). Không chứa token/link. Reason là lý do ngắn thương lái nhập, có thể chứa dữ liệu cá nhân: không log.
+/// </summary>
+public record DisputeResultMessageModel(
+    string DisputeNo,
+    DisputeOutcome Outcome,
+    decimal? AdjustmentAmount,
+    string? Reason,
+    string TraderDisplayName);
 
 /// <summary>Định dạng nội dung thông báo (P1-01 §4.4): tiền 1.250.000đ, kg 1.234,5 kg, giờ HH:mm dd/MM/yyyy giờ Việt Nam.</summary>
 public static class TemplateRenderer
@@ -136,6 +147,83 @@ public static class TemplateRenderer
             text = Build();
         }
         return text.Length > SmsMaxLength ? text[..SmsMaxLength] : text;
+    }
+
+    public const int DisputeReasonMaxLength = 100;
+
+    /// <summary>Lý do ngắn: gộp xuống dòng/khoảng trắng thành 1 dấu cách, cắt ≤ 100 ký tự.</summary>
+    public static string ShortenDisputeReason(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            return string.Empty;
+        var flat = string.Join(' ', reason.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return flat.Length <= DisputeReasonMaxLength ? flat : flat[..DisputeReasonMaxLength].TrimEnd();
+    }
+
+    public static string DisputeOutcomeText(DisputeOutcome outcome) => outcome switch
+    {
+        DisputeOutcome.Accepted => "chấp nhận",
+        DisputeOutcome.PartiallyAccepted => "điều chỉnh",
+        DisputeOutcome.Rejected => "từ chối",
+        _ => "đã xử lý"
+    };
+
+    private static decimal? PositiveAmount(decimal? amount)
+        => amount.HasValue && VndMoney.Round(amount.Value) > 0 ? VndMoney.Round(amount.Value) : null;
+
+    /// <summary>Tham số ZNS kết quả khiếu nại. Tên khoá phải khớp mẫu đăng ký với Zalo (cần kiểm chứng). Không có link.</summary>
+    public static Dictionary<string, string> BuildDisputeResultZnsParams(DisputeResultMessageModel m)
+    {
+        var p = new Dictionary<string, string>
+        {
+            ["dispute_no"] = m.DisputeNo,
+            ["result"] = DisputeOutcomeText(m.Outcome),
+            ["trader_name"] = m.TraderDisplayName
+        };
+        var amount = PositiveAmount(m.AdjustmentAmount);
+        if (amount.HasValue)
+            p["adjust_amount"] = FormatMoney(amount.Value);
+        var reason = ShortenDisputeReason(m.Reason);
+        if (reason.Length > 0)
+            p["reason"] = reason;
+        return p;
+    }
+
+    /// <summary>
+    /// SMS không dấu, tối đa 160 ký tự. Cắt lý do trước (rồi bỏ hẳn), sau đó mới cắt tên thương lái.
+    /// Không bao giờ cắt số khiếu nại và số tiền.
+    /// </summary>
+    public static string RenderDisputeResultSms(DisputeResultMessageModel m)
+    {
+        var trader = RemoveDiacritics(m.TraderDisplayName).Trim();
+        var no = RemoveDiacritics(m.DisputeNo).Trim();
+        var result = RemoveDiacritics(DisputeOutcomeText(m.Outcome));
+        var amount = PositiveAmount(m.AdjustmentAmount);
+        var amountText = amount.HasValue ? $", so tien {FormatNumber(amount.Value, "#,##0")}d" : string.Empty;
+        var reason = RemoveDiacritics(ShortenDisputeReason(m.Reason));
+
+        string Build() =>
+            $"{trader}: khieu nai {no} da xu ly: {result}{amountText}."
+            + (reason.Length == 0 ? string.Empty : $" Ly do: {reason}.")
+            + " Mo lai link cong no da nhan de xem/phan hoi.";
+
+        var text = Build();
+        if (text.Length > SmsMaxLength && reason.Length > 0)
+        {
+            reason = Shrink(reason, text.Length - SmsMaxLength);
+            text = Build();
+        }
+        if (text.Length > SmsMaxLength && reason.Length > 0)
+        {
+            reason = string.Empty;
+            text = Build();
+        }
+        if (text.Length > SmsMaxLength)
+        {
+            trader = Shrink(trader, text.Length - SmsMaxLength);
+            text = Build();
+        }
+        return text;
     }
 
     private static string Shrink(string value, int overflow)
