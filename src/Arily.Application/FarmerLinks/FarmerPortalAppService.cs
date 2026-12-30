@@ -905,6 +905,12 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         return (Clock.Normalize(startUtc), Clock.Normalize(startUtc.AddDays(1)));
     }
 
+    /// <summary>Dòng Purchase: ưu tiên SourceWeighingTicketId; chỉ khi null (dữ liệu cũ) mới đoán từ ReferenceNo.</summary>
+    public static Guid? TicketIdOf(FarmerDebtLedger row)
+        => row.LedgerType != FarmerDebtLedgerType.Purchase
+            ? null
+            : row.SourceWeighingTicketId ?? TicketIdFromReference(row.LedgerType, row.ReferenceNo);
+
     /// <summary>Quy ước sổ nợ của phiếu cân: ReferenceNo = "WT-{ticketId:N}" (dòng Purchase).</summary>
     public static Guid? TicketIdFromReference(FarmerDebtLedgerType type, string? referenceNo)
     {
@@ -991,7 +997,7 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
                 Kind = x.LedgerType,
                 KindLabel = KindLabel(x.LedgerType),
                 Ref = x.ReferenceNo,
-                TicketId = TicketIdFromReference(x.LedgerType, x.ReferenceNo),
+                TicketId = TicketIdOf(x),
                 AmountVnd = VndMoney.Round(x.Amount),
                 BalanceAfterVnd = VndMoney.Round(x.RunningBalance)
             }).ToList(),

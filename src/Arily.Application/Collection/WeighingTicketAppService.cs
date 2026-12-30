@@ -216,7 +216,8 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
                 order.Id,
                 $"WT-{ticket.Id:N}",
                 ticket.WeighedAt,
-                $"Phiếu cân {ticket.TicketNo}");
+                $"Phiếu cân {ticket.TicketNo}",
+                ticket.Id);
         }
 
         return ToDto(ticket);

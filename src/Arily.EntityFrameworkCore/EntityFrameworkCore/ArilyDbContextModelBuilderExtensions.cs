@@ -741,6 +741,8 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.Note).HasMaxLength(1000);
             b.HasIndex(x => new { x.TenantId, x.FarmerId });
             b.HasIndex(x => new { x.TenantId, x.TransactionDate });
+            b.HasIndex(x => new { x.TenantId, x.SourceWeighingTicketId })
+                .HasDatabaseName("IX_FarmerDebtLedgers_SourceWeighingTicketId");
             b.HasIndex(x => new { x.TenantId, x.FarmerId, x.LedgerType, x.ReferenceNo })
                 .IsUnique()
                 .HasFilter("\"IsDeleted\" = false")

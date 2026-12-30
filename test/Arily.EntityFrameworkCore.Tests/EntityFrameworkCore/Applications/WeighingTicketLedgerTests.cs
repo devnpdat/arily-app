@@ -5,6 +5,7 @@ using Arily.Collection;
 using Arily.Collection.PurchaseOrders;
 using Arily.Collection.WeighingTickets;
 using Arily.Enums;
+using Arily.FarmerLinks;
 using Arily.Finance;
 using Shouldly;
 using Volo.Abp.Domain.Repositories;
@@ -62,6 +63,9 @@ public class WeighingTicketLedgerTests : ArilyEntityFrameworkCoreTestBase
         rows[0].LedgerType.ShouldBe(FarmerDebtLedgerType.Purchase);
         rows[0].Amount.ShouldBe(1_225_000);
         rows[0].RunningBalance.ShouldBe(1_225_000);
+        rows[0].SourceWeighingTicketId.ShouldBe(ticket.Id);
+        rows[0].ReferenceNo.ShouldBe($"WT-{ticket.Id:N}");
+        FarmerPortalAppService.TicketIdOf(rows[0]).ShouldBe(ticket.Id);
 
         await _ticketAppService.DeleteAsync(ticket.Id);
 
@@ -70,7 +74,34 @@ public class WeighingTicketLedgerTests : ArilyEntityFrameworkCoreTestBase
         var reversal = rows.Single(x => x.LedgerType == FarmerDebtLedgerType.Reversal);
         reversal.ReferenceNo.ShouldBe($"REV-WT-{ticket.Id:N}");
         reversal.RunningBalance.ShouldBe(0);
+        reversal.SourceWeighingTicketId.ShouldBe(ticket.Id);
     }
+
+    [Fact]
+    public void Portal_Prefers_SourceWeighingTicketId_And_Falls_Back_To_ReferenceNo_For_Legacy_Rows()
+    {
+        var ticketId = Guid.NewGuid();
+        var otherId = Guid.NewGuid();
+
+        // Dòng mới: có SourceWeighingTicketId, ưu tiên dùng dù ReferenceNo trỏ phiếu khác.
+        var fresh = NewRow(FarmerDebtLedgerType.Purchase, $"WT-{otherId:N}", ticketId);
+        FarmerPortalAppService.TicketIdOf(fresh).ShouldBe(ticketId);
+
+        // Dòng cũ: không có SourceWeighingTicketId, đoán từ ReferenceNo.
+        var legacy = NewRow(FarmerDebtLedgerType.Purchase, $"WT-{ticketId:N}", null);
+        FarmerPortalAppService.TicketIdOf(legacy).ShouldBe(ticketId);
+
+        // Không phải dòng Purchase hoặc ReferenceNo không đúng quy ước: không có phiếu.
+        FarmerPortalAppService.TicketIdOf(NewRow(FarmerDebtLedgerType.Reversal, $"REV-WT-{ticketId:N}", ticketId)).ShouldBeNull();
+        FarmerPortalAppService.TicketIdOf(NewRow(FarmerDebtLedgerType.Purchase, "PO-1", null)).ShouldBeNull();
+    }
+
+    private static FarmerDebtLedger NewRow(FarmerDebtLedgerType type, string referenceNo, Guid? sourceTicketId) =>
+        new(Guid.NewGuid(), null, Guid.NewGuid(), type, 1000m, 1000m, DateTime.UtcNow)
+        {
+            ReferenceNo = referenceNo,
+            SourceWeighingTicketId = sourceTicketId
+        };
 
     [Fact]
     public async Task Two_Tickets_With_Same_TicketNo_Should_Post_Two_Purchase_Rows()

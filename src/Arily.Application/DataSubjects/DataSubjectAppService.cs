@@ -189,7 +189,7 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
         });
         dto.DebtLedger = await GroupAsync((await _ledgers.GetQueryableAsync()).Where(x => x.FarmerId == farmerId), l => new
         {
-            l.Id, l.PurchaseOrderId, l.LedgerType, l.Amount, l.RunningBalance, l.ReferenceNo, l.TransactionDate, l.Note
+            l.Id, l.PurchaseOrderId, l.LedgerType, l.Amount, l.RunningBalance, l.ReferenceNo, l.SourceWeighingTicketId, l.TransactionDate, l.Note
         });
         // Số tài khoản đầy đủ không xuất ra tệp: chỉ 4 số cuối.
         dto.BankAccounts = await GroupAsync((await _bankAccounts.GetQueryableAsync()).Where(x => x.FarmerId == farmerId), b => new

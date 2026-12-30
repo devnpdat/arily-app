@@ -90,7 +90,8 @@ public class FarmerDebtLedgerManager : DomainService
         Guid? purchaseOrderId,
         string referenceNo,
         DateTime transactionDate,
-        string? note = null)
+        string? note = null,
+        Guid? sourceWeighingTicketId = null)
     {
         Check.NotNullOrWhiteSpace(referenceNo, nameof(referenceNo));
 
@@ -108,7 +109,7 @@ public class FarmerDebtLedgerManager : DomainService
             ? magnitude
             : -magnitude;
 
-        return await InsertAsync(farmerId, ledgerType, signed, purchaseOrderId, referenceNo, transactionDate, note);
+        return await InsertAsync(farmerId, ledgerType, signed, purchaseOrderId, referenceNo, transactionDate, note, sourceWeighingTicketId);
     }
 
     /// <summary>
@@ -142,7 +143,8 @@ public class FarmerDebtLedgerManager : DomainService
             original.PurchaseOrderId,
             reversalRef,
             Clock.Now,
-            string.IsNullOrWhiteSpace(reason) ? $"Đảo {ledgerType} {referenceNo}" : reason);
+            string.IsNullOrWhiteSpace(reason) ? $"Đảo {ledgerType} {referenceNo}" : reason,
+            original.SourceWeighingTicketId);
     }
 
     private async Task<FarmerDebtLedger?> FindAsync(Guid farmerId, FarmerDebtLedgerType ledgerType, string referenceNo)
@@ -159,7 +161,8 @@ public class FarmerDebtLedgerManager : DomainService
         Guid? purchaseOrderId,
         string referenceNo,
         DateTime transactionDate,
-        string? note)
+        string? note,
+        Guid? sourceWeighingTicketId)
     {
         var query = await _repository.GetQueryableAsync();
 
@@ -181,6 +184,7 @@ public class FarmerDebtLedgerManager : DomainService
         {
             PurchaseOrderId = purchaseOrderId,
             ReferenceNo = referenceNo,
+            SourceWeighingTicketId = sourceWeighingTicketId,
             Note = note
         };
 
