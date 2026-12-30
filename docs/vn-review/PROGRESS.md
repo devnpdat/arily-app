@@ -56,6 +56,34 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | P3-08 | Kết quả kiểm Cd/vàng O gắn `Lot` | 3 | Trung bình | ☑ Xong | Kiro | commit c2a23e3 + 3da5941 (migration AddLotLabTests); em tự chạy test 228/228 + 326/326 (30/12) | Phiếu kiểm nghiệm theo lô (cadimi, vàng O, dư lượng thuốc BVTV): có giá trị đo và ngưỡng thì tự tính Đạt/Không đạt. Lô xuất TQ thiếu kết quả cadimi/vàng O, hoặc có chỉ tiêu không đạt, thì hiện cảnh báo. Còn: cảnh báo thiếu kết quả đang áp cho mọi sản phẩm xuất TQ, chưa riêng sầu riêng |
 | P3-09 | Tư vấn pháp lý: HĐ điện tử, dữ liệu tín dụng, chuyển dữ liệu | 3 | Cao | ☑ Xong | Minh Khánh | 07-legal-research.md (30/12) | Tự tra, chưa qua luật sư. B6: Zalo (VNG) đặt ở VN, không phải chuyển dữ liệu ra nước ngoài. B7: Luật GDĐT 20/2023, giữ P3-04 ở mức "xác nhận giá hẹn", không gọi là hợp đồng. B8: chưa đủ cơ sở (NĐ 58/2021 về thông tin tín dụng) nên P3-07 giữ TẮT |
 
+## Giai đoạn W – Khắc phục điểm yếu (31/12/2026 → 08:00 02/01/2027)
+
+Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do Kiro. Mục cần tài khoản/tiền của anh thì chỉ chuẩn bị sẵn.
+
+| ID | Hạng mục | Mức | Trạng thái | Người làm | Bằng chứng/MR | Ghi chú |
+|---|---|---|---|---|---|---|
+| W-01 | Push nhánh, commit docs/planning | Cao | ☐ Chưa | Minh Khánh | | |
+| W-02 | CI GitHub Actions (.NET build/test + flutter analyze/test) | Cao | ☐ Chưa | Kiro | | |
+| W-03 | Gọn hạ tầng: Kafka/ES/Kibana/APM tắt mặc định | TB | ☐ Chưa | Kiro | | |
+| W-04 | Dockerfile API + compose prod + migration trên DB sạch | Cao | ☐ Chưa | Kiro | | |
+| W-05 | Bỏ mật khẩu mặc định, CORS/SelfUrl qua biến môi trường | Cao | ☐ Chưa | Kiro | | |
+| W-06 | Quy trình cất giữ/xoay vòng khoá PII (docs/ops) | Cao | ☐ Chưa | Kiro | | |
+| W-07 | Zalo ZNS: OAuth OA + tự làm mới token | Cao | ☐ Chưa | Kiro | | Cần OA của anh để chạy thật |
+| W-08 | SMS brandname: adapter, tắt mặc định | TB | ☐ Chưa | Kiro | | Cần tài khoản nhà mạng |
+| W-09 | HĐĐT: adapter 1 nhà cung cấp, sau cờ | TB | ☐ Chưa | Kiro | | Cần tài khoản HĐĐT |
+| W-10 | In Bluetooth Classic trên Android; ghi giới hạn iOS | TB | ☐ Chưa | Kiro | | |
+| W-11 | Mobile offline: thanh toán, công nợ, tạo nông dân | Cao | ☐ Chưa | Kiro | | |
+| W-12 | Mobile: URL server theo flavor, ẩn ô URL | Cao | ☐ Chưa | Kiro | | |
+| W-13 | Integration test iPhone sau thay đổi | TB | ☐ Chưa | Anh | | Cần mở khoá máy |
+| W-14 | Phát hành TestFlight/Play: hướng dẫn + script | TB | ☐ Chưa | Kiro | | Cần tài khoản dev của anh |
+| W-15 | Tự đăng ký tenant + khung gói cước | TB | ☐ Chưa | Kiro | | Chưa nối cổng thanh toán |
+| W-16 | Chống trùng mã tự sinh khi tạo đồng thời | Thấp | ☐ Chưa | Kiro | | |
+| W-17 | Index API số dư công nợ | Thấp | ☐ Chưa | Kiro | | |
+| W-18 | Review độc lập trước khi merge main | TB | ☐ Chưa | Kiro (reviewer) | | Merge main: anh quyết |
+| W-19 | Bộ câu hỏi phỏng vấn thương lái | Cao | ☐ Chưa | Minh Khánh | | Tài liệu, không đánh Xong |
+| W-20 | Đóng băng tính năng giai đoạn 3 | TB | ☑ Xong | Minh Khánh | quyết định 31/12 | Chỉ sửa lỗi |
+| W-21 | Danh sách câu hỏi cho luật sư | TB | ☐ Chưa | Minh Khánh | | Tài liệu, không đánh Xong |
+
 ## Nhật ký
 
 | Ngày | Nội dung |
@@ -94,3 +122,4 @@ Trạng thái: ☐ Chưa · ◐ Đang · ☑ Xong. Cột "Bằng chứng/MR" đi
 | 30/12/2026 | Chiều tối 30/12, 3 đợt nhân viên Sonnet làm nốt các mục "Còn": P1-11c mã hoá toạ độ/polygon (76ac9d0 + ef7eafc), P2-08c, P1-04b, P3-01b (52222e3), P2-01c cảnh báo tiền mặt trên app (a133ea9), P1-05b cờ giá theo hạng + P3-06b form dự báo (9e64604), P1-03c sổ nợ gắn Id phiếu cân + backfill (7c5cff4 + 55874f5), P3-05b dọn tệp mồ côi + P2-06c + test SMS giờ yên lặng (c857001), P2-04b worker thử lại HĐĐT + người bán theo tenant + controller (a409c53 + 7b2da41). P3-08b, P3-01c, P3-02b đã có sẵn từ trước. 3 migration thử lên/xuống trên Postgres 16 (Kiri). Em tự chạy test 312/312 + 551/551, flutter 63/63. |
 | 30/12/2026 | App mobile đủ 5 tab (Thu mua · Kho · Bán hàng · Công nợ · Thêm) + 10 màn ở tab Thêm, thay toàn bộ màn tạm. 5 nhân viên Kiro chạy song song (Sonnet, worktree riêng), mỗi người 1 vòng, verify PASS. Em tự chạy: analyze sạch, flutter test 133/133, integration test trên iPhone 6/6 (thêm test đi qua mọi tab + thêm nông dân). Còn mở: API tổng hợp công nợ theo nông dân (app đang tự cộng tối đa 2.000 dòng), mã lý do hao hụt, tổng phiên thu mua phía server, enum gửi dạng số chưa thử với server thật. |
 | 30/12/2026 | Làm nốt các mục còn mở: tổng phiên thu mua phía server + danh mục lý do hao hụt có kiểm (1ff0d4b), API số dư công nợ theo nông dân tính trong DB, app bỏ tự cộng 2.000 dòng (9962c24), server tự sinh mã ND/KH/PM/BH/HH theo ngày VN khi để trống (3965f4f), P2-01d cờ tiền mặt khi push lặp + tên iOS "Arily" (a9bf2da), ký APK release (6a8868f). Em tự chạy test 312/312 + 572/572, flutter analyze sạch, flutter 136/136. Đủ 38/38 hạng mục. |
+| 31/12/2026 | Đánh giá điểm yếu (08-weaknesses.md, W-01…W-21). Anh giao Minh Khánh điều phối Kiro sửa tới 08:00 02/01/2027; đóng băng tính năng giai đoạn 3. |
