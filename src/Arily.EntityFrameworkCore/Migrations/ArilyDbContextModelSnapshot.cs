@@ -2973,6 +2973,10 @@ namespace Arily.Migrations
 
                     b.HasIndex("TenantId", "TransactionDate");
 
+                    b.HasIndex("TenantId", "FarmerId", "CreationTime", "Id")
+                        .IsDescending(false, false, true, true)
+                        .HasDatabaseName("IX_FarmerDebtLedgers_Farmer_Latest");
+
                     b.HasIndex("TenantId", "FarmerId", "LedgerType", "ReferenceNo")
                         .IsUnique()
                         .HasDatabaseName("UX_FarmerDebtLedgers_Ref")

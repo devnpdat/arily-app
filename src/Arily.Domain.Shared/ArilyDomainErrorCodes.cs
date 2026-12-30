@@ -14,6 +14,7 @@ public static class ArilyDomainErrorCodes
     public const string LossAdjustmentReasonCodeInvalid = "Arily:LossAdjustment:ReasonCodeInvalid";
     public const string DebtLedgerAmountMustBePositive = "Arily:DebtLedger:AmountMustBePositive";
     public const string DebtLedgerBusy = "Arily:DebtLedger:Busy";
+    public const string DocumentNumberBusy = "Arily:DocumentNumber:Busy";
     public const string FarmerPaymentAmountMustBePositive = "Arily:FarmerPayment:AmountMustBePositive";
     public const string FarmerPaymentBankReferenceTooLong = "Arily:FarmerPayment:BankReferenceTooLong";
     public const string FarmerPaymentOrderNotFound = "Arily:FarmerPayment:OrderNotFound";

@@ -28,6 +28,7 @@
     "Arily:LossAdjustment:AmountMustNotBeNegative": "Loss amount must not be negative.",
     "Arily:DebtLedger:AmountMustBePositive": "Ledger amount must be greater than 0.",
     "Arily:DebtLedger:Busy": "The farmer's debt ledger is being updated by another request. Please try again.",
+    "Arily:DocumentNumber:Busy": "Another request is generating a document number. Please try again.",
     "Arily:FarmerPayment:AmountMustBePositive": "Payment amount must be greater than 0.",
     "Arily:FarmerPayment:BankReferenceTooLong": "Bank reference must be at most 100 characters.",
     "Arily:FarmerPayment:NoteTooLong": "Payment note must be at most 500 characters.",

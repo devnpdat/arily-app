@@ -28,6 +28,7 @@
     "Arily:LossAdjustment:AmountMustNotBeNegative": "Số tiền hao hụt không được âm.",
     "Arily:DebtLedger:AmountMustBePositive": "Số tiền ghi sổ phải lớn hơn 0.",
     "Arily:DebtLedger:Busy": "Sổ công nợ của nông dân đang được cập nhật bởi yêu cầu khác. Vui lòng thử lại.",
+    "Arily:DocumentNumber:Busy": "Hệ thống đang cấp mã chứng từ cho yêu cầu khác. Vui lòng thử lại.",
     "Arily:FarmerPayment:AmountMustBePositive": "Số tiền thanh toán phải lớn hơn 0.",
     "Arily:FarmerPayment:BankReferenceTooLong": "Mã giao dịch ngân hàng tối đa 100 ký tự.",
     "Arily:FarmerPayment:NoteTooLong": "Ghi chú thanh toán tối đa 500 ký tự.",

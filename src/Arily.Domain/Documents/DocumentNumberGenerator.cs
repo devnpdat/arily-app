@@ -1,7 +1,11 @@
 using System;
 using System.Threading.Tasks;
+using Volo.Abp;
 using Volo.Abp.DependencyInjection;
+using Volo.Abp.DistributedLocking;
+using Volo.Abp.MultiTenancy;
 using Volo.Abp.Timing;
+using Volo.Abp.Uow;
 
 namespace Arily.Documents;
 
@@ -18,17 +22,65 @@ public class DocumentNumberGenerator : ITransientDependency
 
     private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
 
-    private readonly IClock _clock;
+    private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(10);
 
-    public DocumentNumberGenerator(IClock clock)
+    private readonly IClock _clock;
+    private readonly IAbpDistributedLock _distributedLock;
+    private readonly IUnitOfWorkManager _uowManager;
+    private readonly ICurrentTenant _currentTenant;
+
+    public DocumentNumberGenerator(
+        IClock clock,
+        IAbpDistributedLock distributedLock,
+        IUnitOfWorkManager uowManager,
+        ICurrentTenant currentTenant)
     {
         _clock = clock;
+        _distributedLock = distributedLock;
+        _uowManager = uowManager;
+        _currentTenant = currentTenant;
     }
 
+    /// <summary>
+    /// Sinh mã tiếp theo. Khoá phân tán theo (tenant, tiền tố, ngày VN) được giữ đến khi UoW hiện tại dispose
+    /// (sau commit/rollback), nên request song song đợi bản ghi của request trước đã commit rồi mới dò số,
+    /// không thể cùng ra một mã. Không có UoW: khoá nhả ngay khi sinh xong.
+    /// </summary>
     public async Task<string> NextAsync(string prefix, Func<string, Task<bool>> existsAsync)
     {
         var day = GetVietnamNow().ToString("yyMMdd");
         var head = prefix + day + "-";
+
+        await using var scoped = await AcquireScopedAsync($"DocNo:{_currentTenant.Id}:{head}");
+        return await NextCoreAsync(head, existsAsync);
+    }
+
+    private async Task<IAsyncDisposable> AcquireScopedAsync(string key)
+    {
+        var uow = _uowManager.Current;
+        if (uow != null && uow.Items.ContainsKey(key))
+            return NoopDisposable.Instance; // cùng UoW đã giữ khoá (reentrant)
+
+        var handle = await _distributedLock.TryAcquireAsync(key, LockTimeout);
+        if (handle == null)
+            throw new BusinessException(ArilyDomainErrorCodes.DocumentNumberBusy);
+
+        if (uow == null)
+            return handle;
+
+        uow.Items[key] = handle;
+        uow.Disposed += (_, _) => handle.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        return NoopDisposable.Instance;
+    }
+
+    private sealed class NoopDisposable : IAsyncDisposable
+    {
+        public static readonly NoopDisposable Instance = new();
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private async Task<string> NextCoreAsync(string head, Func<string, Task<bool>> existsAsync)
+    {
 
         // Dò số nhỏ nhất chưa dùng bằng galloping + chia đôi (giả định các số trong ngày liên tục).
         // Nếu không liên tục thì vòng thử lại bên dưới vẫn bảo đảm không trả mã trùng.

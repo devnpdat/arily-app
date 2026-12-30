@@ -741,6 +741,10 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.Note).HasMaxLength(1000);
             b.HasIndex(x => new { x.TenantId, x.FarmerId });
             b.HasIndex(x => new { x.TenantId, x.TransactionDate });
+            // W-17: dòng sổ gần nhất của nông dân (CreationTime desc, Id desc) cho GetBalancesAsync và FarmerDebtLedgerManager.
+            b.HasIndex(x => new { x.TenantId, x.FarmerId, x.CreationTime, x.Id })
+                .IsDescending(false, false, true, true)
+                .HasDatabaseName("IX_FarmerDebtLedgers_Farmer_Latest");
             b.HasIndex(x => new { x.TenantId, x.SourceWeighingTicketId })
                 .HasDatabaseName("IX_FarmerDebtLedgers_SourceWeighingTicketId");
             b.HasIndex(x => new { x.TenantId, x.FarmerId, x.LedgerType, x.ReferenceNo })
