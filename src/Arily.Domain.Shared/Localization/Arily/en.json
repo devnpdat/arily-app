@@ -107,6 +107,7 @@
     "Arily:PaymentIntent:NotConfirmed": "The payment request has not been confirmed yet.",
     "Arily:PaymentIntent:BankReferenceTooLong": "Bank reference is too long (max 100 characters).",
     "Arily:PaymentIntent:ClientRequestConflict": "This request ID was already used for a different payment request.",
+    "Arily:PaymentIntent:BankAccountChangedBeforeConfirm": "The farmer's receiving bank account was changed or deactivated before confirmation. Nothing was posted. Check which account the money went to, then cancel this request and create a new one.",
     "Arily:VietQr:InvalidInput": "Cannot generate QR: invalid input.",
     "Permission:FarmerAccessLinks": "Farmer access links",
     "Permission:FarmerAccessLinks.Issue": "Issue farmer access links",

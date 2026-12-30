@@ -138,8 +138,7 @@ public class FarmerPaymentIntentAppService : ArilyAppService, IFarmerPaymentInte
         var account = await _accountRepository.FindAsync(intent.BankAccountId);
         var snapshot = ReadSnapshot(intent);
         // Tài khoản đã bị đổi/xoá/ngừng dùng sau khi tạo lệnh: không dựng QR sang tài khoản khác.
-        if (account == null || !account.IsActive
-            || account.BankBin != snapshot.Bin || account.AccountNumberLast4 != snapshot.Last4)
+        if (account == null || IsAccountChanged(account, snapshot))
             throw new BusinessException(ArilyDomainErrorCodes.PaymentBankAccountChanged);
 
         var qr = VietQrPayloadBuilder.Build(account.BankBin, account.AccountNumber, intent.Amount, intent.PaymentRef);
@@ -217,7 +216,13 @@ public class FarmerPaymentIntentAppService : ArilyAppService, IFarmerPaymentInte
 
         // Pending quá hạn: Confirm() ném PaymentIntentExpired; Cancelled/Expired: PaymentIntentInvalidStatus.
         if (intent.Status == PaymentIntentStatus.Pending && now < intent.ExpiresAt)
+        {
+            // Tài khoản đã đổi/ngừng dùng từ lúc tạo lệnh: không ghi sổ, để người dùng kiểm tra tiền đã vào đâu.
+            var account = await _accountRepository.FindAsync(intent.BankAccountId);
+            if (IsAccountChanged(account, ReadSnapshot(intent)))
+                throw new BusinessException(ArilyDomainErrorCodes.PaymentIntentBankAccountChangedBeforeConfirm);
             await EnsureNotAboveDebtAsync(intent.FarmerId, paidAmount);
+        }
 
         var paidAt = input.PaidAt ?? now;
         var refNo = $"PQR-{intent.Id:N}";
@@ -362,6 +367,10 @@ public class FarmerPaymentIntentAppService : ArilyAppService, IFarmerPaymentInte
     }
 
     private static string Mask(string last4) => "****" + last4;
+
+    private static bool IsAccountChanged(FarmerBankAccount? account, AccountSnapshot snapshot) =>
+        account == null || !account.IsActive
+        || account.BankBin != snapshot.Bin || account.AccountNumberLast4 != snapshot.Last4;
 
     private static AccountSnapshot ReadSnapshot(FarmerPaymentIntent intent) =>
         JsonSerializer.Deserialize<AccountSnapshot>(intent.AccountSnapshotJson)!;

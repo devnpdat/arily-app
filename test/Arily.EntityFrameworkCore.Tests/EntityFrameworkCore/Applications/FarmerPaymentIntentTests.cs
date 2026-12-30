@@ -266,6 +266,67 @@ public class FarmerPaymentIntentTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Create_Same_ClientRequestId_Twice_Should_Return_Existing_And_Not_Insert_Second()
+    {
+        var farmerId = await CreateFarmerWithDebtAsync("C4");
+        await _accountService.CreateAsync(NewAccount(farmerId));
+
+        var a = await _intentService.CreateAsync(NewIntent(farmerId, 500_000, "req-c4"));
+        var b = await _intentService.CreateAsync(NewIntent(farmerId, 500_000, "req-c4"));
+
+        b.Id.ShouldBe(a.Id);
+        b.PaymentRef.ShouldBe(a.PaymentRef);
+
+        var intents = await WithUnitOfWorkAsync(async () =>
+            await GetRequiredService<IAsyncQueryableExecuter>().ToListAsync(
+                (await _intentRepository.GetQueryableAsync()).Where(x => x.FarmerId == farmerId)));
+        intents.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Confirm_After_Bank_Account_Changed_Should_Throw_And_Not_Post_Ledger()
+    {
+        var farmerId = await CreateFarmerWithDebtAsync("C5");
+        var account = await _accountService.CreateAsync(NewAccount(farmerId));
+        var intent = await _intentService.CreateAsync(NewIntent(farmerId, 500_000, "req-c5"));
+
+        await _accountService.UpdateAsync(account.Id, new UpdateFarmerBankAccountDto
+        {
+            BankBin = "970422",
+            AccountNumber = "9876543210",
+            AccountHolderName = "NGUYEN VAN A",
+            IsActive = true
+        });
+
+        var ex = await Should.ThrowAsync<BusinessException>(
+            () => _intentService.ConfirmAsync(intent.Id, new ConfirmFarmerPaymentIntentDto { BankReference = "FT555" }));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.PaymentIntentBankAccountChangedBeforeConfirm);
+
+        (await GetRowsAsync(farmerId)).Count(x => x.LedgerType == FarmerDebtLedgerType.Payment).ShouldBe(0);
+        (await _intentService.GetAsync(intent.Id)).Status.ShouldBe(PaymentIntentStatus.Pending);
+    }
+
+    [Fact]
+    public async Task Confirm_After_Bank_Account_Deactivated_Should_Throw()
+    {
+        var farmerId = await CreateFarmerWithDebtAsync("C6");
+        var account = await _accountService.CreateAsync(NewAccount(farmerId));
+        var intent = await _intentService.CreateAsync(NewIntent(farmerId, 500_000, "req-c6"));
+
+        await _accountService.UpdateAsync(account.Id, new UpdateFarmerBankAccountDto
+        {
+            BankBin = account.BankBin,
+            AccountNumber = AccountNumber,
+            AccountHolderName = account.AccountHolderName,
+            IsActive = false
+        });
+
+        var ex = await Should.ThrowAsync<BusinessException>(
+            () => _intentService.ConfirmAsync(intent.Id, new ConfirmFarmerPaymentIntentDto { BankReference = "FT666" }));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.PaymentIntentBankAccountChangedBeforeConfirm);
+    }
+
+    [Fact]
     public async Task Confirm_With_Actual_Amount_Should_Post_Actual_Amount()
     {
         var farmerId = await CreateFarmerWithDebtAsync("C2");

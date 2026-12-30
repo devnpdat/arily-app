@@ -47,4 +47,11 @@ public class FarmerLinkAccessLog : CreationAuditedAggregateRoot<Guid>, IMultiTen
             UserAgent = ua
         };
     }
+
+    /// <summary>Xoá dữ liệu nhận dạng (HMAC của IP, user agent). Giữ thời điểm, kết quả và LinkId để kiểm toán.</summary>
+    public void Scrub()
+    {
+        IpHash = null;
+        UserAgent = null;
+    }
 }

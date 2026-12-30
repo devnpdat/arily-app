@@ -160,6 +160,10 @@ public class ArilyHttpApiHostModule : AbpModule
         var permitLimit = int.TryParse(configuration["App:FarmerPortal:RateLimitPerMinute"], out var configured) && configured > 0
             ? configured
             : 120;
+        // Trang truy xuất /t/{token}: người mua quét QR ở chợ/siêu thị dùng chung mạng nên hạn mức theo IP cao hơn /f/ (mặc định 300).
+        var tracePermitLimit = int.TryParse(configuration["App:LotTrace:RateLimitPerMinute"], out var traceConfigured) && traceConfigured > 0
+            ? traceConfigured
+            : 300;
         // Giới hạn POST theo từng link: mặc định 30 lần / 10 phút (App:FarmerPortal:PostLimitPerLink, PostWindowMinutes).
         var postPermitLimit = int.TryParse(configuration["App:FarmerPortal:PostLimitPerLink"], out var postConfigured) && postConfigured > 0
             ? postConfigured
@@ -179,13 +183,13 @@ public class ArilyHttpApiHostModule : AbpModule
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0
                     }));
-            // Trang truy xuất công khai /t/{token}: cùng hạn mức theo IP.
+            // Trang truy xuất công khai /t/{token}: policy riêng, hạn mức theo IP cấu hình bằng App:LotTrace:RateLimitPerMinute.
             options.AddPolicy(Arily.Controllers.Inventory.LotTracePublicController.PolicyName, httpContext =>
                 System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
                     httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = permitLimit,
+                        PermitLimit = tracePermitLimit,
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0
                     }));

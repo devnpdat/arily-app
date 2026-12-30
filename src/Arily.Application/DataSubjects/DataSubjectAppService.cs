@@ -243,7 +243,9 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
         });
         dto.LinkAccessLogs = await GroupAsync(
             (await _linkLogs.GetQueryableAsync()).Where(x => x.LinkId != null && linkIds.Contains(x.LinkId.Value)),
-            l => new { l.Id, l.LinkId, l.Result, l.IpHash, l.UserAgent, l.CreationTime });
+            l => new { l.Id, l.LinkId, l.Result, l.CreationTime });
+        dto.LinkAccessLogs.TotalCount = await AsyncExecuter.CountAsync(
+            (await _linkLogs.GetQueryableAsync()).Where(x => x.LinkId != null && linkIds.Contains(x.LinkId.Value)));
         // Lịch sử tin nhắn: chỉ kênh, mẫu, trạng thái và thời gian. Không có người nhận, không có nội dung.
         dto.Messages = await GroupAsync((await _outbox.GetQueryableAsync()).Where(x => x.FarmerId == farmerId), m => new
         {
@@ -347,6 +349,16 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
             l.Revoke(now, CurrentUser.Id, "DataSubjectAnonymize");
         if (links.Count > 0)
             await _links.UpdateManyAsync(links);
+
+        // Nhật ký truy cập link: xoá IP hash và user agent, giữ thời điểm + kết quả để kiểm toán.
+        var allLinkIds = (await _links.GetQueryableAsync()).Where(x => x.FarmerId == farmerId).Select(x => x.Id);
+        var linkLogs = await AsyncExecuter.ToListAsync(
+            (await _linkLogs.GetQueryableAsync())
+            .Where(x => x.LinkId != null && allLinkIds.Contains(x.LinkId.Value) && (x.IpHash != null || x.UserAgent != null)));
+        foreach (var log in linkLogs)
+            log.Scrub();
+        if (linkLogs.Count > 0)
+            await _linkLogs.UpdateManyAsync(linkLogs);
 
         // Tin đang xếp hàng: huỷ, xoá payload (có thể chứa tên, URL kèm token).
         // Mọi outbox của nông dân (kể cả đã gửi): xoá payload nhạy cảm và thông tin người nhận.

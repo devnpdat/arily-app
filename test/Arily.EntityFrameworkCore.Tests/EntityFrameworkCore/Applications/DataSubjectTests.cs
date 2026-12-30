@@ -472,6 +472,77 @@ public class DataSubjectTests : ArilyEntityFrameworkCoreTestBase
         }
     }
 
+    private async Task<Guid> InsertLinkLogsAsync(Setup s, int count)
+    {
+        var logRepo = GetRequiredService<IRepository<FarmerLinkAccessLog, Guid>>();
+        var linkId = await WithUnitOfWorkAsync(async () =>
+            (await _executer.ToListAsync((await _linkRepository.GetQueryableAsync()).Where(x => x.FarmerId == s.FarmerId)))
+            .First().Id);
+        await WithUnitOfWorkAsync(async () =>
+        {
+            for (var i = 0; i < count; i++)
+                await logRepo.InsertAsync(FarmerLinkAccessLog.Create(
+                    Guid.NewGuid(), s.TenantId, linkId, FarmerLinkAccessResult.Ok, "IPHASH-MARKER-" + i, "UA-MARKER-" + i));
+        });
+        return linkId;
+    }
+
+    [Fact]
+    public async Task Export_Link_Access_Logs_Has_Count_And_Time_But_No_Ip_Or_UserAgent()
+    {
+        var s = await SetupAsync("L1");
+        using (_currentTenant.Change(s.TenantId))
+        {
+            await InsertLinkLogsAsync(s, 3);
+
+            using var doc = await ExportJsonAsync(s.FarmerId);
+            var group = doc.RootElement.GetProperty("LinkAccessLogs");
+            group.GetProperty("TotalCount").GetInt32().ShouldBeGreaterThanOrEqualTo(3);
+            group.GetProperty("Items").GetArrayLength().ShouldBeGreaterThanOrEqualTo(3);
+
+            var raw = group.GetRawText();
+            raw.ShouldContain("CreationTime");
+            raw.ShouldNotContain("IPHASH-MARKER");
+            raw.ShouldNotContain("UA-MARKER");
+            raw.ToLowerInvariant().ShouldNotContain("iphash");
+            raw.ToLowerInvariant().ShouldNotContain("useragent");
+        }
+    }
+
+    [Fact]
+    public async Task Anonymize_Scrubs_Link_Access_Log_Identifiers_But_Keeps_Time_And_Result()
+    {
+        var s = await SetupAsync("L2");
+        using (_currentTenant.Change(s.TenantId))
+        {
+            var logRepo = GetRequiredService<IRepository<FarmerLinkAccessLog, Guid>>();
+            var linkId = await InsertLinkLogsAsync(s, 2);
+
+            var before = await WithUnitOfWorkAsync(async () =>
+                await _executer.ToListAsync((await logRepo.GetQueryableAsync()).Where(x => x.LinkId == linkId)));
+            before.Count.ShouldBeGreaterThanOrEqualTo(2);
+            before.Any(x => x.IpHash != null).ShouldBeTrue();
+            var snapshot = before.ToDictionary(x => x.Id, x => (x.Result, x.CreationTime));
+
+            await WithUnitOfWorkAsync(() => _app.AnonymizeAsync(s.FarmerId, new AnonymizeFarmerInput
+            {
+                ConfirmFarmerCode = s.Code,
+                Reason = "Nong dan yeu cau xoa du lieu"
+            }));
+
+            var after = await WithUnitOfWorkAsync(async () =>
+                await _executer.ToListAsync((await logRepo.GetQueryableAsync()).Where(x => x.LinkId == linkId)));
+            after.Count.ShouldBe(before.Count);
+            foreach (var log in after)
+            {
+                log.IpHash.ShouldBeNull();
+                log.UserAgent.ShouldBeNull();
+                log.Result.ShouldBe(snapshot[log.Id].Result);
+                log.CreationTime.ShouldBe(snapshot[log.Id].CreationTime);
+            }
+        }
+    }
+
     [Fact]
     public async Task Anonymize_Twice_Throws_AlreadyAnonymized()
     {

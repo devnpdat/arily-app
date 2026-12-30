@@ -107,6 +107,7 @@
     "Arily:PaymentIntent:NotConfirmed": "Lệnh trả tiền chưa được xác nhận.",
     "Arily:PaymentIntent:BankReferenceTooLong": "Mã giao dịch ngân hàng quá dài (tối đa 100 ký tự).",
     "Arily:PaymentIntent:ClientRequestConflict": "Mã yêu cầu này đã được dùng cho một lệnh trả tiền khác.",
+    "Arily:PaymentIntent:BankAccountChangedBeforeConfirm": "Tài khoản nhận tiền của nông dân đã bị đổi hoặc ngừng dùng trước khi xác nhận. Chưa ghi sổ. Hãy kiểm tra tiền đã chuyển vào tài khoản nào, rồi huỷ lệnh này và tạo lệnh mới.",
     "Arily:VietQr:InvalidInput": "Không tạo được mã QR: dữ liệu không hợp lệ.",
     "Permission:DeductionReasons.Edit": "Sửa lý do trừ",
     "Permission:FarmerAccessLinks": "Link xem công nợ của nông dân",

@@ -25,6 +25,8 @@ public class DataSubjectExportGroup
 {
     public List<object> Items { get; set; } = new();
     public bool Truncated { get; set; }
+    /// <summary>Tổng số dòng thật của nhóm (chỉ điền cho nhóm cần đếm, vd nhật ký truy cập link). Null nếu không đếm.</summary>
+    public int? TotalCount { get; set; }
 }
 
 public class DataSubjectExportDto
