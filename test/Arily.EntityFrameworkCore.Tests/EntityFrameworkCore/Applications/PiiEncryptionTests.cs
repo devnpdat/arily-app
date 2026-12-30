@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Volo.Abp.Data;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Linq;
 using Volo.Abp.EntityFrameworkCore;
 using Xunit;
 
@@ -17,6 +18,8 @@ public class PiiEncryptionTests : ArilyEntityFrameworkCoreTestBase
 {
     private readonly IRepository<Farmer, Guid> _farmers;
     private readonly IRepository<Customer, Guid> _customers;
+    private readonly IRepository<FarmerGarden, Guid> _gardens;
+    private readonly IAsyncQueryableExecuter AsyncExecuter;
     private readonly IFarmerAppService _farmerAppService;
     private readonly IDbContextProvider<ArilyDbContext> _dbProvider;
 
@@ -24,6 +27,8 @@ public class PiiEncryptionTests : ArilyEntityFrameworkCoreTestBase
     {
         _farmers = GetRequiredService<IRepository<Farmer, Guid>>();
         _customers = GetRequiredService<IRepository<Customer, Guid>>();
+        _gardens = GetRequiredService<IRepository<FarmerGarden, Guid>>();
+        AsyncExecuter = GetRequiredService<IAsyncQueryableExecuter>();
         _farmerAppService = GetRequiredService<IFarmerAppService>();
         _dbProvider = GetRequiredService<IDbContextProvider<ArilyDbContext>>();
     }
@@ -191,5 +196,141 @@ public class PiiEncryptionTests : ArilyEntityFrameworkCoreTestBase
         var cipher = await RawAsync("AppFarmers", "PhoneNumber", farmerId);
         await seeder.SeedAsync(new DataSeedContext());
         (await RawAsync("AppFarmers", "PhoneNumber", farmerId)).ShouldBe(cipher);
+    }
+
+    private const string Square =
+        "{\"type\":\"Polygon\",\"coordinates\":[[[105.8,10.0],[105.801,10.0],[105.801,10.001],[105.8,10.001],[105.8,10.0]]]}";
+
+    private async Task<(Guid FarmerId, Guid GardenId)> InsertFarmerAndGardenAsync(
+        double? farmerLat, double? farmerLon, double? gardenLat, double? gardenLon, bool boundary)
+    {
+        var farmerId = Guid.NewGuid();
+        var gardenId = Guid.NewGuid();
+        await WithUnitOfWorkAsync(async () =>
+        {
+            await _farmers.InsertAsync(new Farmer(farmerId, null, "GE-" + farmerId.ToString("N")[..8], "Toa do", "0966666666")
+            {
+                Latitude = farmerLat,
+                Longitude = farmerLon
+            });
+            var garden = new FarmerGarden(gardenId, null, farmerId, Guid.NewGuid(), "Vuon toa do");
+            if (boundary) garden.SetBoundary(Square);
+            garden.Latitude = gardenLat;
+            garden.Longitude = gardenLon;
+            await _gardens.InsertAsync(garden);
+        });
+        return (farmerId, gardenId);
+    }
+
+    [Fact]
+    public async Task Garden_and_farmer_coordinates_and_polygon_are_encrypted_and_read_back_exactly()
+    {
+        var (farmerId, gardenId) = await InsertFarmerAndGardenAsync(
+            10.762622123456, 106.660172654321, 12.123456789, 108.654321987, boundary: true);
+
+        foreach (var (table, column, id) in new[]
+        {
+            ("AppFarmers", "Latitude", farmerId), ("AppFarmers", "Longitude", farmerId),
+            ("AppFarmerGardens", "Latitude", gardenId), ("AppFarmerGardens", "Longitude", gardenId),
+            ("AppFarmerGardens", "BoundaryGeoJson", gardenId)
+        })
+        {
+            var raw = await RawAsync(table, column, id);
+            raw.ShouldNotBeNull();
+            raw.ShouldStartWith("enc:v1:");
+        }
+
+        var rawLat = await RawAsync("AppFarmerGardens", "Latitude", gardenId);
+        rawLat!.ShouldNotContain("12.1234");
+        (await RawAsync("AppFarmerGardens", "BoundaryGeoJson", gardenId))!.ShouldNotContain("105.8");
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var farmer = await _farmers.GetAsync(farmerId);
+            farmer.Latitude.ShouldBe(10.762622123456);
+            farmer.Longitude.ShouldBe(106.660172654321);
+
+            var garden = await _gardens.GetAsync(gardenId);
+            garden.Latitude.ShouldBe(12.123456789);
+            garden.Longitude.ShouldBe(108.654321987);
+            garden.BoundaryGeoJson.ShouldNotBeNull();
+            garden.BoundaryGeoJson.ShouldContain("105.801");
+            garden.BoundaryAreaHectare.ShouldNotBeNull();
+        });
+    }
+
+    [Fact]
+    public async Task Null_coordinates_stay_null_and_null_checks_still_work_in_sql()
+    {
+        var (_, gardenId) = await InsertFarmerAndGardenAsync(null, null, null, 108.5, boundary: false);
+
+        (await RawAsync("AppFarmerGardens", "Latitude", gardenId)).ShouldBeNull();
+        (await RawAsync("AppFarmerGardens", "BoundaryGeoJson", gardenId)).ShouldBeNull();
+        (await RawAsync("AppFarmerGardens", "Longitude", gardenId))!.ShouldStartWith("enc:v1:");
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var q = await _gardens.GetQueryableAsync();
+            var missing = await AsyncExecuter.ToListAsync(
+                q.Where(g => g.Id == gardenId && (g.Latitude == null || g.BoundaryGeoJson == null)));
+            missing.Count.ShouldBe(1);
+            missing[0].Latitude.ShouldBeNull();
+            missing[0].Longitude.ShouldBe(108.5);
+
+            var hasPoint = await AsyncExecuter.CountAsync(
+                q.Where(g => g.Id == gardenId && g.Latitude != null && g.Longitude != null));
+            hasPoint.ShouldBe(0);
+        });
+    }
+
+    [Fact]
+    public async Task Legacy_plaintext_coordinates_are_readable_then_encrypted_by_seed_and_seed_is_idempotent()
+    {
+        var (farmerId, gardenId) = await InsertFarmerAndGardenAsync(1, 2, 3, 4, boundary: true);
+
+        // Giả lập dữ liệu trước P1-11c: toạ độ là số thô, polygon là JSON thô.
+        await ExecAsync("UPDATE \"AppFarmers\" SET \"Latitude\" = '10.5', \"Longitude\" = '106.25' WHERE \"Id\" = {0}", farmerId);
+        await ExecAsync(
+            "UPDATE \"AppFarmerGardens\" SET \"Latitude\" = '11.5', \"Longitude\" = '107.25', \"BoundaryGeoJson\" = {1} WHERE \"Id\" = {0}",
+            gardenId, Square);
+        (await RawAsync("AppFarmerGardens", "Latitude", gardenId)).ShouldBe("11.5");
+
+        // Bản thô vẫn đọc được trước khi chạy seed.
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var garden = await _gardens.GetAsync(gardenId);
+            garden.Latitude.ShouldBe(11.5);
+            garden.Longitude.ShouldBe(107.25);
+            garden.BoundaryGeoJson.ShouldBe(Square);
+            (await _farmers.GetAsync(farmerId)).Latitude.ShouldBe(10.5);
+        });
+
+        var seeder = GetRequiredService<PiiDataSeedContributor>();
+        await seeder.SeedAsync(new DataSeedContext());
+
+        foreach (var column in new[] { "Latitude", "Longitude" })
+        {
+            (await RawAsync("AppFarmers", column, farmerId))!.ShouldStartWith("enc:v1:");
+            (await RawAsync("AppFarmerGardens", column, gardenId))!.ShouldStartWith("enc:v1:");
+        }
+        (await RawAsync("AppFarmerGardens", "BoundaryGeoJson", gardenId))!.ShouldStartWith("enc:v1:");
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var garden = await _gardens.GetAsync(gardenId);
+            garden.Latitude.ShouldBe(11.5);
+            garden.Longitude.ShouldBe(107.25);
+            garden.BoundaryGeoJson.ShouldBe(Square);
+            var farmer = await _farmers.GetAsync(farmerId);
+            farmer.Latitude.ShouldBe(10.5);
+            farmer.Longitude.ShouldBe(106.25);
+        });
+
+        // Chạy lần 2: không đổi bản mã.
+        var cipherLat = await RawAsync("AppFarmerGardens", "Latitude", gardenId);
+        var cipherPoly = await RawAsync("AppFarmerGardens", "BoundaryGeoJson", gardenId);
+        await seeder.SeedAsync(new DataSeedContext());
+        (await RawAsync("AppFarmerGardens", "Latitude", gardenId)).ShouldBe(cipherLat);
+        (await RawAsync("AppFarmerGardens", "BoundaryGeoJson", gardenId)).ShouldBe(cipherPoly);
     }
 }

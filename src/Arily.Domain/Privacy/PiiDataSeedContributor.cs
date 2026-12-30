@@ -27,6 +27,7 @@ public class PiiDataSeedContributor : IDataSeedContributor, ITransientDependency
     {
         await RunAsync((after, size) => _migrator.RewriteFarmersBatchAsync(after, size));
         await RunAsync((after, size) => _migrator.RewriteCustomersBatchAsync(after, size));
+        await RunAsync((after, size) => _migrator.RewriteGardensBatchAsync(after, size));
     }
 
     private async Task RunAsync(Func<Guid?, int, Task<(int Rewritten, Guid? LastId)>> batch)

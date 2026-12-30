@@ -338,6 +338,11 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.WardCode).HasMaxLength(20);
             b.Property(x => x.Address).HasMaxLength(PiiColumns.MaxLength)
                 .HasConversion(new PiiValueConverter());
+            // P1-11c: toạ độ nông dân mã hoá ở mức cột (double precision -> varchar).
+            b.Property(x => x.Latitude).HasMaxLength(PiiColumns.MaxLength)
+                .HasConversion(new PiiDoubleValueConverter());
+            b.Property(x => x.Longitude).HasMaxLength(PiiColumns.MaxLength)
+                .HasConversion(new PiiDoubleValueConverter());
             b.Property(x => x.Note).HasMaxLength(1000);
             b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
             b.HasIndex(x => new { x.TenantId, x.PhoneHash });
@@ -353,7 +358,13 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.EstimatedYieldKg).HasColumnType("numeric(18,3)");
             b.Property(x => x.Address).HasMaxLength(500);
             b.Property(x => x.Note).HasMaxLength(1000);
-            b.Property(x => x.BoundaryGeoJson).HasColumnType("text");
+            // P1-11c: toạ độ tâm và polygon mã hoá ở mức cột. Polygon giữ kiểu text (bản mã của 64 KB vẫn đủ).
+            b.Property(x => x.Latitude).HasMaxLength(PiiColumns.MaxLength)
+                .HasConversion(new PiiDoubleValueConverter());
+            b.Property(x => x.Longitude).HasMaxLength(PiiColumns.MaxLength)
+                .HasConversion(new PiiDoubleValueConverter());
+            b.Property(x => x.BoundaryGeoJson).HasColumnType("text")
+                .HasConversion(new PiiValueConverter());
             b.Property(x => x.BoundaryAreaHectare).HasColumnType("numeric(18,4)");
             b.Property(x => x.GrowingAreaCode).HasMaxLength(50);
             b.Property(x => x.DeforestationFreeDeclarationSource).HasConversion<int?>();

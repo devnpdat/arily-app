@@ -87,7 +87,8 @@ public class LotAppService : ArilyAppService, ILotAppService
     /// <summary>
     /// Điều kiện Blocker được dịch sang SQL (join vườn bằng subquery), phân trang trên DB; MaxResultCount tối đa
     /// <see cref="GetEudrNotReadyLotsInput.MaxPageSize"/>. Phải khớp <see cref="EudrReadinessEvaluator"/>;
-    /// riêng "có polygon" ở SQL coi chuỗi rỗng như không có (dữ liệu đã chuẩn hoá nên không khác biệt thực tế).
+    /// riêng "có polygon" ở SQL chỉ so sánh null: cột BoundaryGeoJson và Latitude/Longitude được mã hoá (P1-11c) nên
+    /// không so sánh giá trị hay chuỗi rỗng trên SQL được. SetBoundary đã đổi chuỗi rỗng thành null nên không khác biệt thực tế.
     /// </summary>
     public async Task<PagedResultDto<LotDto>> GetEudrNotReadyListAsync(GetEudrNotReadyLotsInput input)
     {
@@ -103,7 +104,7 @@ public class LotAppService : ArilyAppService, ILotAppService
                 || l.GardenId == null
                 || !gardens.Any(g => g.Id == l.GardenId)
                 || gardens.Any(g => g.Id == l.GardenId
-                    && (g.BoundaryGeoJson == null || g.BoundaryGeoJson == "")
+                    && g.BoundaryGeoJson == null
                     && ((g.Latitude == null || g.Longitude == null)
                         || (g.BoundaryAreaHectare ?? g.AreaHectare) > threshold)));
 

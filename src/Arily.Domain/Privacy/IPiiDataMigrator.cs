@@ -13,4 +13,7 @@ public interface IPiiDataMigrator
     Task<(int Rewritten, Guid? LastId)> RewriteFarmersBatchAsync(Guid? afterId, int batchSize);
 
     Task<(int Rewritten, Guid? LastId)> RewriteCustomersBatchAsync(Guid? afterId, int batchSize);
+
+    /// <summary>P1-11c: mã hoá toạ độ tâm và polygon vườn còn dạng rõ.</summary>
+    Task<(int Rewritten, Guid? LastId)> RewriteGardensBatchAsync(Guid? afterId, int batchSize);
 }
