@@ -115,8 +115,49 @@ class FakeBackend {
     if (r.method == 'GET' && path.startsWith('/api/app/weighing-tickets/') && path.endsWith('/receipt')) {
       return _json(r, 200, {'lines': <Object>[], 'escPosBase64': base64.encode(_receiptBytes)});
     }
+    // ---- API online cho các tab mới (nông dân, kho, bán hàng, công nợ, báo cáo...) ----
+    if (path == '/api/app/farmers' && r.method == 'POST') {
+      final body = jsonDecode(await utf8.decodeStream(r)) as Map<String, dynamic>;
+      final f = {...body, 'id': 'f${farmers.length + 10}'};
+      farmers.add(f);
+      return _json(r, 200, f);
+    }
+    if (path == '/api/app/farmers' && r.method == 'GET') {
+      return _json(r, 200, {'items': farmers, 'totalCount': farmers.length});
+    }
+    if (path == '/api/app/business-ledger/summary') {
+      final m = {
+        'year': 2026,
+        'month': 12,
+        'salesRevenue': 50000000,
+        'salesVat': 0,
+        'purchaseCost': 40000000,
+        'expenses': 2000000,
+        'expensesByCategory': [
+          {'category': 1, 'amount': 2000000},
+        ],
+        'grossProfit': 8000000,
+      };
+      return _json(r, 200, {
+        'from': '2026-12-01',
+        'to': '2026-12-31',
+        'months': [m],
+        'total': m,
+        'yearToDateRevenue': 50000000,
+        'thresholdStatus': 'Below',
+        'thresholdVnd': 500000000,
+        'revenueRatio': 0.1,
+      });
+    }
+    if (r.method == 'GET' && path.startsWith('/api/app/')) {
+      return _json(r, 200, {'items': <Object>[], 'totalCount': 0});
+    }
     return _json(r, 404, {'error': 'not found'});
   }
+
+  final farmers = <Map<String, dynamic>>[
+    {'id': 'f1', 'code': 'ND1', 'fullName': _farmerName, 'phone': '0900000000', 'status': 1},
+  ];
 }
 
 /// Token giữ trong bộ nhớ, không đụng Keychain của máy thật.
@@ -375,5 +416,62 @@ void main() {
     expect((p['payload'] as Map)['amount'], 2000000);
     expect((p['payload'] as Map)['paymentMethod'], 'Cash');
     expect((p['payload'] as Map)['farmerId'], 'f1');
+  });
+
+  testWidgets('Đi qua mọi tab và mọi màn ở tab Thêm không lỗi; thêm nông dân mới hiện trong danh sách',
+      (tester) async {
+    final h = await _launch(tester);
+    await _loginAndSync(tester, h);
+
+    void noError() => expect(find.text('Thử lại'), findsNothing,
+        reason: 'Màn đang báo lỗi. Backend nhận: ${h.backend.requests}');
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    for (final tab in ['Kho', 'Bán hàng', 'Công nợ', 'Thêm']) {
+      await _tap(tester, find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));
+      await settle();
+      noError();
+    }
+
+    for (final item in [
+      'Báo cáo lãi lỗ',
+      'Bảng giá hôm nay',
+      'Đơn mua',
+      'Phiên thu mua',
+      'Bảng kê thu mua',
+      'Khách hàng',
+      'Chi phí',
+      'Thông báo',
+    ]) {
+      await _tap(tester, find.widgetWithText(ListTile, item));
+      await settle();
+      noError();
+      expect(find.text('Đang làm'), findsNothing, reason: '$item vẫn là màn tạm');
+      await tester.pageBack();
+      await settle();
+    }
+
+    // Báo cáo hiện đúng số lãi từ máy chủ.
+    await _tap(tester, find.widgetWithText(ListTile, 'Báo cáo lãi lỗ'));
+    await _waitFor(tester, find.textContaining('8.000.000'));
+    await tester.pageBack();
+    await settle();
+
+    // Thêm nông dân mới.
+    await _tap(tester, find.widgetWithText(ListTile, 'Nông dân'));
+    await _waitFor(tester, find.text(_farmerName));
+    await _tap(tester, find.text('Thêm nông dân'));
+    await _waitFor(tester, find.text('Họ và tên *'));
+    await _type(tester, 'Họ và tên *', 'Nông dân Mới');
+    await _type(tester, 'Số điện thoại *', '0911111111');
+    _hideKeyboard();
+    await _tap(tester, find.widgetWithText(FilledButton, 'Lưu'));
+    await _waitFor(tester, find.text('Nông dân Mới'));
+    expect(h.backend.farmers.last['fullName'], 'Nông dân Mới');
+    expect(h.backend.requests, contains('POST /api/app/farmers'));
   });
 }
