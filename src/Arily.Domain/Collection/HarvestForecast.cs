@@ -86,6 +86,13 @@ public class HarvestForecast : FullAuditedAggregateRoot<Guid>, IMultiTenant
         Status = HarvestForecastStatus.Harvested;
     }
 
+    /// <summary>P2-08: xoá ghi chú tự do và hash IP khi ẩn danh hoá. Giữ ngày, sản lượng, trạng thái.</summary>
+    public void Scrub()
+    {
+        Note = null;
+        ReportedIpHash = null;
+    }
+
     private void SetDetails(Guid? gardenId, DateOnly from, DateOnly to, decimal? estimatedKg, string? note, DateOnly todayVn)
     {
         if (from > to)

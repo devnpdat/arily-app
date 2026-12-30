@@ -9,6 +9,7 @@ using Arily.Consents;
 using Arily.Crm;
 using Arily.Crm.Farmers;
 using Arily.DataSubjects;
+using Arily.Disputes;
 using Arily.Enums;
 using Arily.FarmerLinks;
 using Arily.Finance;
@@ -196,7 +197,7 @@ public class DataSubjectTests : ArilyEntityFrameworkCoreTestBase
             foreach (var group in new[]
                      {
                          "Gardens", "Consents", "PurchaseOrders", "WeighingTickets", "Advances", "Payments", "DebtLedger",
-                         "BankAccounts", "Disputes", "PriceCommitments", "HarvestForecasts", "FarmingDiary",
+                         "BankAccounts", "Disputes", "PriceCommitments", "HarvestForecasts", "CreditStatementIssues", "FarmingDiary",
                          "AccessLinks", "LinkAccessLogs", "Messages"
                      })
             {
@@ -307,6 +308,167 @@ public class DataSubjectTests : ArilyEntityFrameworkCoreTestBase
             using var doc = await ExportJsonAsync(s.FarmerId);
             doc.RootElement.GetProperty("Farmer").GetProperty("FullName").GetString().ShouldBe("Đã ẩn danh");
             doc.RootElement.GetProperty("DebtLedger").GetProperty("Items").GetArrayLength().ShouldBe(2);
+        }
+    }
+
+    [Fact]
+    public async Task Anonymize_Scrubs_Free_Text_Of_Disputes_Commitments_Forecasts_Consent_And_Revokes_Active_Credit_Statements()
+    {
+        var s = await SetupAsync("G");
+        using (_currentTenant.Change(s.TenantId))
+        {
+            var disputeRepo = GetRequiredService<IRepository<Dispute, Guid>>();
+            var eventRepo = GetRequiredService<IRepository<DisputeEvent, Guid>>();
+            var commitmentRepo = GetRequiredService<IRepository<PriceCommitment, Guid>>();
+            var forecastRepo = GetRequiredService<IRepository<HarvestForecast, Guid>>();
+            var issueRepo = GetRequiredService<IRepository<CreditStatementIssue, Guid>>();
+
+            var now = DateTime.UtcNow;
+            var today = PriceBoardManager.ToVnDate(now);
+
+            // Consent có tham chiếu tệp bằng chứng.
+            await _consentAppService.GrantAsync(s.FarmerId, new GrantConsentInput
+            {
+                Purpose = ConsentPurpose.Marketing,
+                Channel = ConsentChannel.Any,
+                CollectedVia = ConsentCollectedVia.Paper,
+                EvidenceBlobName = "evidence-g.jpg",
+                EvidenceNote = "Ong A ky tai nha",
+                ClientRequestId = Guid.NewGuid()
+            });
+
+            var disputeId = Guid.NewGuid();
+            var farmerEventId = Guid.NewGuid();
+            var staffEventId = Guid.NewGuid();
+            var commitmentId = Guid.NewGuid();
+            var forecastId = Guid.NewGuid();
+            var activeIssueId = Guid.NewGuid();
+            var revokedIssueId = Guid.NewGuid();
+
+            await WithUnitOfWorkAsync(async () =>
+            {
+                var dispute = Dispute.Create(
+                    disputeId, s.TenantId, "KN-G-1", s.FarmerId, DisputeSubjectType.PurchaseOrder, Guid.NewGuid(), null,
+                    DisputeReasonQuick.Other, "Goi 0911 222 333 gap", now, 48, Guid.NewGuid(), null,
+                    DisputeActorType.Farmer, null, Guid.NewGuid(), out var created);
+                await disputeRepo.InsertAsync(dispute);
+                await eventRepo.InsertAsync(created);
+                await eventRepo.InsertAsync(new DisputeEvent(farmerEventId, s.TenantId, disputeId, DisputeEventType.Reopened,
+                    DisputeActorType.Farmer, null, DisputeStatus.Resolved, DisputeStatus.Reopened, "Ghi chu cua nong dan"));
+                await eventRepo.InsertAsync(new DisputeEvent(staffEventId, s.TenantId, disputeId, DisputeEventType.Note,
+                    DisputeActorType.User, Guid.NewGuid(), DisputeStatus.Open, DisputeStatus.Open, "Ghi chu noi bo"));
+
+                var commitment = new PriceCommitment(commitmentId, s.TenantId, "GH-G-1", s.FarmerId, Guid.NewGuid(), null,
+                    50_000m, 1000m, today, today.AddDays(5), "Ghi chu gia hen");
+                commitment.Send(now, today);
+                commitment.Confirm(now, today, "iphash-commit");
+                await commitmentRepo.InsertAsync(commitment);
+
+                var forecast = new HarvestForecast(forecastId, s.TenantId, s.FarmerId, null, Guid.NewGuid(),
+                    today, today.AddDays(5), 2000m, "Ghi chu du bao", HarvestForecastSource.Portal, "iphash-forecast", today);
+                await forecastRepo.InsertAsync(forecast);
+
+                await issueRepo.InsertAsync(new CreditStatementIssue(activeIssueId, s.TenantId, s.FarmerId, "ST-G-ACTIVE",
+                    today.AddMonths(-3), today, 5_000_000m, 1_000_000m, 4_000_000m, new string('a', 64), "SIG1", now));
+                var revoked = new CreditStatementIssue(revokedIssueId, s.TenantId, s.FarmerId, "ST-G-REVOKED",
+                    today.AddMonths(-3), today, 1m, 1m, 0m, new string('b', 64), "SIG2", now);
+                revoked.Revoke(now, "Nong dan tu thu hoi");
+                await issueRepo.InsertAsync(revoked);
+            });
+
+            await WithUnitOfWorkAsync(() => _app.AnonymizeAsync(s.FarmerId, new AnonymizeFarmerInput
+            {
+                ConfirmFarmerCode = s.Code,
+                Reason = "Yeu cau"
+            }));
+
+            // Consent: bỏ tham chiếu tệp và ghi chú.
+            var consents = await WithUnitOfWorkAsync(async () =>
+                await _executer.ToListAsync((await _consentRepository.GetQueryableAsync()).Where(x => x.FarmerId == s.FarmerId)));
+            consents.ShouldAllBe(c => c.EvidenceBlobName == null && c.EvidenceNote == null);
+
+            // Khiếu nại: xoá ghi chú nông dân, giữ trạng thái; sự kiện của nông dân xoá ghi chú, của nhân viên giữ.
+            var d = await WithUnitOfWorkAsync(() => disputeRepo.GetAsync(disputeId));
+            d.FarmerNote.ShouldBeNull();
+            d.DisputeNo.ShouldBe("KN-G-1");
+            d.Status.ShouldBe(DisputeStatus.Open);
+            (await WithUnitOfWorkAsync(() => eventRepo.GetAsync(farmerEventId))).Note.ShouldBeNull();
+            (await WithUnitOfWorkAsync(() => eventRepo.GetAsync(staffEventId))).Note.ShouldBe("Ghi chu noi bo");
+
+            // Giá hẹn: xoá chữ và hash IP, giữ giá, ngày, trạng thái.
+            var c1 = await WithUnitOfWorkAsync(() => commitmentRepo.GetAsync(commitmentId));
+            c1.Note.ShouldBeNull();
+            c1.RejectReason.ShouldBeNull();
+            c1.CancelReason.ShouldBeNull();
+            c1.ConfirmedIpHash.ShouldBeNull();
+            c1.PricePerKg.ShouldBe(50_000m);
+            c1.EstimatedKg.ShouldBe(1000m);
+            c1.HarvestFrom.ShouldBe(today);
+            c1.Status.ShouldBe(PriceCommitmentStatus.Confirmed);
+
+            // Dự báo: xoá ghi chú và hash IP, giữ ngày, sản lượng.
+            var f1 = await WithUnitOfWorkAsync(() => forecastRepo.GetAsync(forecastId));
+            f1.Note.ShouldBeNull();
+            f1.ReportedIpHash.ShouldBeNull();
+            f1.EstimatedKg.ShouldBe(2000m);
+            f1.ExpectedFrom.ShouldBe(today);
+            f1.Status.ShouldBe(HarvestForecastStatus.Active);
+
+            // Bản sao sổ: bản còn hiệu lực bị thu hồi với lý do cố định, bản đã thu hồi giữ nguyên lý do cũ, số liệu giữ.
+            var active = await WithUnitOfWorkAsync(() => issueRepo.GetAsync(activeIssueId));
+            active.RevokedAt.ShouldNotBeNull();
+            active.RevokeReason.ShouldBe(DataSubjectAppService.CreditStatementRevokeReasonOnAnonymize);
+            active.TotalGoodsAmount.ShouldBe(5_000_000m);
+            active.ReferenceNo.ShouldBe("ST-G-ACTIVE");
+            var old = await WithUnitOfWorkAsync(() => issueRepo.GetAsync(revokedIssueId));
+            old.RevokeReason.ShouldBe("Nong dan tu thu hoi");
+
+            // Export vẫn có các mục mới.
+            using var doc = await ExportJsonAsync(s.FarmerId);
+            var root = doc.RootElement;
+            root.GetProperty("Disputes").GetProperty("Items").GetArrayLength().ShouldBe(1);
+            root.GetProperty("PriceCommitments").GetProperty("Items").GetArrayLength().ShouldBe(1);
+            root.GetProperty("HarvestForecasts").GetProperty("Items").GetArrayLength().ShouldBe(1);
+            root.GetProperty("CreditStatementIssues").GetProperty("Items").GetArrayLength().ShouldBe(2);
+            var raw = root.GetRawText();
+            raw.ShouldNotContain("SIG1");
+            raw.ShouldNotContain("iphash-");
+        }
+    }
+
+    [Fact]
+    public async Task Export_Includes_New_Groups_With_Rows_Before_Anonymize()
+    {
+        var s = await SetupAsync("H");
+        using (_currentTenant.Change(s.TenantId))
+        {
+            var disputeRepo = GetRequiredService<IRepository<Dispute, Guid>>();
+            var commitmentRepo = GetRequiredService<IRepository<PriceCommitment, Guid>>();
+            var forecastRepo = GetRequiredService<IRepository<HarvestForecast, Guid>>();
+            var issueRepo = GetRequiredService<IRepository<CreditStatementIssue, Guid>>();
+            var now = DateTime.UtcNow;
+            var today = PriceBoardManager.ToVnDate(now);
+
+            await WithUnitOfWorkAsync(async () =>
+            {
+                var dispute = Dispute.Create(
+                    Guid.NewGuid(), s.TenantId, "KN-H-1", s.FarmerId, DisputeSubjectType.PurchaseOrder, Guid.NewGuid(), null,
+                    DisputeReasonQuick.WrongWeight, "Ghi chu", now, 48, Guid.NewGuid(), null,
+                    DisputeActorType.Farmer, null, Guid.NewGuid(), out _);
+                await disputeRepo.InsertAsync(dispute);
+                await commitmentRepo.InsertAsync(new PriceCommitment(Guid.NewGuid(), s.TenantId, "GH-H-1", s.FarmerId,
+                    Guid.NewGuid(), null, 40_000m, null, today, today.AddDays(3), null));
+                await forecastRepo.InsertAsync(new HarvestForecast(Guid.NewGuid(), s.TenantId, s.FarmerId, null, Guid.NewGuid(),
+                    today, today.AddDays(3), null, null, HarvestForecastSource.Staff, null, today));
+                await issueRepo.InsertAsync(new CreditStatementIssue(Guid.NewGuid(), s.TenantId, s.FarmerId, "ST-H-1",
+                    today.AddMonths(-3), today, 1m, 1m, 0m, new string('c', 64), "SIGH", now));
+            });
+
+            using var doc = await ExportJsonAsync(s.FarmerId);
+            var root = doc.RootElement;
+            foreach (var group in new[] { "Disputes", "PriceCommitments", "HarvestForecasts", "CreditStatementIssues" })
+                root.GetProperty(group).GetProperty("Items").GetArrayLength().ShouldBe(1, group);
+            root.GetRawText().ShouldNotContain("SIGH");
         }
     }
 

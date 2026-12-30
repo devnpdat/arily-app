@@ -35,6 +35,7 @@ namespace Arily.DataSubjects;
 public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
 {
     public const int MaxRowsPerGroup = 10_000;
+    public const string CreditStatementRevokeReasonOnAnonymize = "Chủ thể dữ liệu yêu cầu xoá";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -53,6 +54,8 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
     private readonly IRepository<FarmerBankAccount, Guid> _bankAccounts;
     private readonly IRepository<FarmerPaymentIntent, Guid> _paymentIntents;
     private readonly IRepository<Dispute, Guid> _disputes;
+    private readonly IRepository<DisputeEvent, Guid> _disputeEvents;
+    private readonly IRepository<CreditStatementIssue, Guid> _creditIssues;
     private readonly IRepository<PriceCommitment, Guid> _commitments;
     private readonly IRepository<HarvestForecast, Guid> _forecasts;
     private readonly IRepository<FarmingDiaryEntry, Guid> _diaryEntries;
@@ -77,6 +80,8 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
         IRepository<FarmerBankAccount, Guid> bankAccounts,
         IRepository<FarmerPaymentIntent, Guid> paymentIntents,
         IRepository<Dispute, Guid> disputes,
+        IRepository<DisputeEvent, Guid> disputeEvents,
+        IRepository<CreditStatementIssue, Guid> creditIssues,
         IRepository<PriceCommitment, Guid> commitments,
         IRepository<HarvestForecast, Guid> forecasts,
         IRepository<FarmingDiaryEntry, Guid> diaryEntries,
@@ -100,6 +105,8 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
         _bankAccounts = bankAccounts;
         _paymentIntents = paymentIntents;
         _disputes = disputes;
+        _disputeEvents = disputeEvents;
+        _creditIssues = creditIssues;
         _commitments = commitments;
         _forecasts = forecasts;
         _diaryEntries = diaryEntries;
@@ -204,6 +211,13 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
             f.Id, f.GardenId, f.ProductId, f.ExpectedFrom, f.ExpectedTo, f.EstimatedKg, f.Source, f.Status, f.Note
         });
 
+        // Bản sao sổ giao dịch đã phát hành: chỉ siêu dữ liệu, không có chữ ký và mã băm.
+        dto.CreditStatementIssues = await GroupAsync((await _creditIssues.GetQueryableAsync()).Where(x => x.FarmerId == farmerId), s => new
+        {
+            s.Id, s.ReferenceNo, s.PeriodFrom, s.PeriodTo, s.TotalGoodsAmount, s.TotalPaidAmount, s.EndingBalance,
+            s.IssuedAt, s.ExpiresAt, s.RevokedAt, s.RevokeReason
+        });
+
         // Nhật ký canh tác: nhóm "FarmingDiary" gồm bản ghi, kèm siêu dữ liệu tệp (không có nội dung tệp, không có khoá lưu trữ).
         var entryGroup = await GroupAsync((await _diaryEntries.GetQueryableAsync()).Where(x => x.FarmerId == farmerId), e => new
         {
@@ -298,6 +312,9 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
             if (c.WithdrawnAt == null)
                 c.Withdraw(now, ConsentCollectedVia.InApp, CurrentUser.Id);
             c.ClearEvidenceNote();
+            // Repo không có chỗ nào ghi tệp bằng chứng (EvidenceBlobName chỉ là chuỗi client gửi lên, không qua IFarmerMediaStore),
+            // nên chỉ bỏ tham chiếu, không có tệp để xoá.
+            c.ClearEvidenceBlobName();
         }
         if (consents.Count > 0)
             await _consents.UpdateManyAsync(consents);
@@ -363,11 +380,49 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
 
         // Khiếu nại: xoá lời nhập tự do của nông dân, giữ số tiền/trạng thái/kết quả.
         var disputes = await AsyncExecuter.ToListAsync(
-            (await _disputes.GetQueryableAsync()).Where(x => x.FarmerId == farmerId && x.FarmerNote != null));
+            (await _disputes.GetQueryableAsync()).Where(x => x.FarmerId == farmerId));
         foreach (var d in disputes)
             d.ClearFarmerNote();
         if (disputes.Count > 0)
             await _disputes.UpdateManyAsync(disputes);
+
+        // Nhật ký khiếu nại: chỉ xoá ghi chú của sự kiện do nông dân tạo (vd lý do mở lại). Ghi chú của nhân viên giữ nguyên.
+        var disputeIds = disputes.Select(x => x.Id).ToList();
+        if (disputeIds.Count > 0)
+        {
+            var disputeEvents = await AsyncExecuter.ToListAsync(
+                (await _disputeEvents.GetQueryableAsync())
+                .Where(x => disputeIds.Contains(x.DisputeId) && x.ActorType == DisputeActorType.Farmer && x.Note != null));
+            foreach (var e in disputeEvents)
+                e.ClearNote();
+            if (disputeEvents.Count > 0)
+                await _disputeEvents.UpdateManyAsync(disputeEvents);
+        }
+
+        // Giá hẹn: xoá ghi chú, lý do từ chối/huỷ và hash IP; giữ giá, ngày, trạng thái.
+        var commitments = await AsyncExecuter.ToListAsync(
+            (await _commitments.GetQueryableAsync()).Where(x => x.FarmerId == farmerId));
+        foreach (var c in commitments)
+            c.Scrub();
+        if (commitments.Count > 0)
+            await _commitments.UpdateManyAsync(commitments);
+
+        // Dự báo thu hoạch: xoá ghi chú và hash IP; giữ ngày, sản lượng, trạng thái.
+        var forecasts = await AsyncExecuter.ToListAsync(
+            (await _forecasts.GetQueryableAsync()).Where(x => x.FarmerId == farmerId));
+        foreach (var f in forecasts)
+            f.Scrub();
+        if (forecasts.Count > 0)
+            await _forecasts.UpdateManyAsync(forecasts);
+
+        // Bản sao sổ giao dịch: giữ bản ghi (bằng chứng đã phát hành), chỉ thu hồi các bản còn hiệu lực.
+        var issues = await AsyncExecuter.ToListAsync(
+            (await _creditIssues.GetQueryableAsync())
+            .Where(x => x.FarmerId == farmerId && x.RevokedAt == null && x.ExpiresAt > now));
+        foreach (var issue in issues)
+            issue.Revoke(now, CreditStatementRevokeReasonOnAnonymize);
+        if (issues.Count > 0)
+            await _creditIssues.UpdateManyAsync(issues);
 
         await _requests.InsertAsync(new DataSubjectRequest(
             GuidGenerator.Create(), CurrentTenant.Id, farmerId, DataSubjectRequestType.Anonymize, CurrentUser.Id, now, input.Reason));

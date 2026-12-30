@@ -43,6 +43,7 @@ public class DataSubjectExportDto
     public DataSubjectExportGroup Disputes { get; set; } = new();
     public DataSubjectExportGroup PriceCommitments { get; set; } = new();
     public DataSubjectExportGroup HarvestForecasts { get; set; } = new();
+    public DataSubjectExportGroup CreditStatementIssues { get; set; } = new();
     public DataSubjectExportGroup FarmingDiary { get; set; } = new();
     public DataSubjectExportGroup AccessLinks { get; set; } = new();
     public DataSubjectExportGroup LinkAccessLogs { get; set; } = new();

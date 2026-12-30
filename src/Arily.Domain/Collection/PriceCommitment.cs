@@ -187,6 +187,15 @@ public class PriceCommitment : FullAuditedAggregateRoot<Guid>, IMultiTenant
         CancelReason = reason;
     }
 
+    /// <summary>P2-08: xoá ghi chú, lý do từ chối/huỷ (văn bản tự do) và hash IP khi ẩn danh hoá. Giữ giá, ngày, trạng thái.</summary>
+    public void Scrub()
+    {
+        Note = null;
+        RejectReason = null;
+        CancelReason = null;
+        ConfirmedIpHash = null;
+    }
+
     /// <summary>
     /// Đơn mua có nằm dưới giá hẹn không: chỉ khi Confirmed, ngày đơn (giờ VN) trong [HarvestFrom, HarvestTo] và giá đơn &lt; giá hẹn.
     /// </summary>

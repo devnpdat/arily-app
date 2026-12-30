@@ -41,4 +41,7 @@ public class DisputeEvent : CreationAuditedAggregateRoot<Guid>, IMultiTenant
         ToStatus = toStatus;
         Note = note;
     }
+
+    /// <summary>P2-08: xoá ghi chú do nông dân nhập (vd lý do mở lại) khi ẩn danh hoá. Các trường khác giữ nguyên.</summary>
+    public void ClearNote() => Note = null;
 }

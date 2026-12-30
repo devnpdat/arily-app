@@ -97,6 +97,9 @@ public class ConsentRecord : AuditedAggregateRoot<Guid>, IMultiTenant
     /// <summary>Xoá ghi chú bằng chứng (văn bản tự do, có thể chứa thông tin cá nhân) khi ẩn danh hoá.</summary>
     public void ClearEvidenceNote() => EvidenceNote = null;
 
+    /// <summary>Bỏ tham chiếu tới tệp bằng chứng khi ẩn danh hoá (nơi gọi chịu trách nhiệm xoá tệp nếu có).</summary>
+    public void ClearEvidenceBlobName() => EvidenceBlobName = null;
+
     public bool HasEvidence => !string.IsNullOrWhiteSpace(EvidenceBlobName) || !string.IsNullOrWhiteSpace(EvidenceNote);
 
     private static string? Normalize(string? value, int maxLength, string errorCode)
