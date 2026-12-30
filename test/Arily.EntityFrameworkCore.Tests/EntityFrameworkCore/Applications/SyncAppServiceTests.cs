@@ -434,6 +434,51 @@ public class SyncAppServiceTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Push_Advance_Duplicate_Of_Flagged_Advance_Should_Keep_Flag()
+    {
+        var order = await CreateOrderAsync("PO-SYNC-C4");
+        var (todayStart, _) = CashPaymentWarning.VietnamDayRangeUtc(DateTime.UtcNow);
+        var day = todayStart.AddDays(-1);
+        var small = AdvanceItem(NewRid(), order.Id, order.FarmerId, 1_000_000, day.AddHours(1));
+        var big = AdvanceItem(NewRid(), order.Id, order.FarmerId, 4_500_000, day.AddHours(2)); // 1tr + 4,5tr = 5,5tr
+
+        var r1 = await _sync.PushAsync(new SyncPushInput { Items = new List<SyncPushItemDto> { small, big } });
+        r1.Results[0].CashOverNonCashThreshold.ShouldBeFalse();
+        r1.Results[1].CashOverNonCashThreshold.ShouldBeTrue();
+
+        // App mất mạng trước khi nhận kết quả rồi gửi lại cả lô: cờ phải giống lần đầu, không tự cộng chính nó.
+        var r2 = await _sync.PushAsync(new SyncPushInput { Items = new List<SyncPushItemDto> { small, big } });
+        r2.Results.ShouldAllBe(x => x.Status == SyncPushStatus.Duplicate);
+        r2.Results[0].CashOverNonCashThreshold.ShouldBeFalse();
+        r2.Results[1].CashOverNonCashThreshold.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Push_Advance_With_Numeric_Payment_Method_Should_Be_Accepted()
+    {
+        // App Flutter gửi enum dạng số (PaymentMethod.Cash = 1).
+        var order = await CreateOrderAsync("PO-SYNC-N1");
+        var item = new SyncPushItemDto
+        {
+            ClientRequestId = NewRid(),
+            Type = SyncItemTypes.PurchaseAdvance,
+            ClientCreatedAt = DateTime.UtcNow,
+            Payload = Json(new
+            {
+                purchaseOrderId = order.Id,
+                farmerId = order.FarmerId,
+                amount = 5_000_000,
+                paymentMethod = 1,
+                advancedAt = DateTime.UtcNow
+            })
+        };
+
+        var result = await _sync.PushAsync(new SyncPushInput { Items = new List<SyncPushItemDto> { item } });
+        result.Results[0].Status.ShouldBe(SyncPushStatus.Created, result.Results[0].ErrorCode);
+        result.Results[0].CashOverNonCashThreshold.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Pull_Should_Return_Non_Cash_Threshold()
     {
         var result = await _sync.PullAsync(new SyncPullInput { Take = 1 });

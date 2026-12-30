@@ -35,7 +35,7 @@ public class PurchaseAdvanceAppService : ArilyAppService, IPurchaseAdvanceAppSer
     public async Task<PurchaseAdvanceDto> GetAsync(Guid id)
     {
         var advance = await _purchaseAdvanceRepository.GetAsync(id);
-        return ObjectMapper.Map<PurchaseAdvance, PurchaseAdvanceDto>(advance);
+        return await MapWithCashFlagAsync(advance);
     }
 
     public async Task<ListResultDto<PurchaseAdvanceDto>> GetListAsync(Guid purchaseOrderId)
@@ -73,7 +73,7 @@ public class PurchaseAdvanceAppService : ArilyAppService, IPurchaseAdvanceAppSer
             var existing = await AsyncExecuter.FirstOrDefaultAsync(
                 query.Where(x => x.ClientRequestId == input.ClientRequestId));
             if (existing != null)
-                return ObjectMapper.Map<PurchaseAdvance, PurchaseAdvanceDto>(existing);
+                return await MapWithCashFlagAsync(existing);
         }
 
         PurchaseOrderGuard.EnsureOpenForDocuments(order);
@@ -92,19 +92,7 @@ public class PurchaseAdvanceAppService : ArilyAppService, IPurchaseAdvanceAppSer
         advance.ClientRequestId = string.IsNullOrWhiteSpace(input.ClientRequestId) ? null : input.ClientRequestId;
 
         // Cảnh báo tiền mặt vượt ngưỡng (không chặn). Tính trước khi insert nên tổng trong ngày chưa gồm khoản này.
-        var cashOver = false;
-        var threshold = CashPaymentWarning.ReadThreshold(_configuration);
-        if (threshold > 0 && advance.PaymentMethod == PaymentMethod.Cash)
-        {
-            var (dayStart, dayEnd) = CashPaymentWarning.VietnamDayRangeUtc(advance.AdvancedAt);
-            var sameDay = (await _purchaseAdvanceRepository.GetQueryableAsync())
-                .Where(x => x.TenantId == CurrentTenant.Id && x.FarmerId == advance.FarmerId
-                            && x.PaymentMethod == PaymentMethod.Cash
-                            && x.AdvancedAt >= dayStart && x.AdvancedAt < dayEnd)
-                .Select(x => (decimal?)x.Amount);
-            var before = await AsyncExecuter.SumAsync(sameDay) ?? 0m;
-            cashOver = CashPaymentWarning.IsOverThreshold(advance.PaymentMethod, advance.Amount, before, threshold);
-        }
+        var cashOver = await IsCashOverAsync(advance, persisted: false);
 
         await _purchaseAdvanceRepository.InsertAsync(advance);
 
@@ -149,5 +137,38 @@ public class PurchaseAdvanceAppService : ArilyAppService, IPurchaseAdvanceAppSer
             FarmerDebtLedgerType.Advance,
             $"ADV-{advance.Id:N}",
             "Xoá phiếu tạm ứng");
+    }
+
+    private async Task<PurchaseAdvanceDto> MapWithCashFlagAsync(PurchaseAdvance advance)
+    {
+        var dto = ObjectMapper.Map<PurchaseAdvance, PurchaseAdvanceDto>(advance);
+        dto.CashOverNonCashThreshold = await IsCashOverAsync(advance, persisted: true);
+        return dto;
+    }
+
+    /// <summary>
+    /// Cờ tiền mặt vượt ngưỡng (NĐ 320). Khoản đã lưu (đọc lại / gửi lặp) chỉ cộng các khoản Cash cùng nông dân,
+    /// cùng ngày VN được tạo TRƯỚC nó, để kết quả giống lần tạo đầu tiên.
+    /// </summary>
+    private async Task<bool> IsCashOverAsync(PurchaseAdvance advance, bool persisted)
+    {
+        var threshold = CashPaymentWarning.ReadThreshold(_configuration);
+        if (threshold <= 0 || advance.PaymentMethod != PaymentMethod.Cash)
+            return false;
+
+        var (dayStart, dayEnd) = CashPaymentWarning.VietnamDayRangeUtc(advance.AdvancedAt);
+        var query = (await _purchaseAdvanceRepository.GetQueryableAsync())
+            .Where(x => x.TenantId == advance.TenantId && x.FarmerId == advance.FarmerId
+                        && x.PaymentMethod == PaymentMethod.Cash
+                        && x.AdvancedAt >= dayStart && x.AdvancedAt < dayEnd);
+        if (persisted)
+        {
+            var id = advance.Id;
+            var createdAt = advance.CreationTime;
+            query = query.Where(x => x.Id != id && x.CreationTime < createdAt);
+        }
+
+        var before = await AsyncExecuter.SumAsync(query.Select(x => (decimal?)x.Amount)) ?? 0m;
+        return CashPaymentWarning.IsOverThreshold(advance.PaymentMethod, advance.Amount, before, threshold);
     }
 }

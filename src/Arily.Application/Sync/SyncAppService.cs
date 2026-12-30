@@ -130,7 +130,9 @@ public class SyncAppService : ArilyAppService, ISyncAppService
                 var existingId = await TryFindExistingIdAsync(item!);
                 if (existingId != null)
                 {
-                    return Duplicate(result, existingId.Value);
+                    Duplicate(result, existingId.Value);
+                    await TryFillDuplicateCashFlagAsync(item!, result);
+                    return result;
                 }
             }
 
@@ -157,6 +159,7 @@ public class SyncAppService : ArilyAppService, ISyncAppService
         if (existingId != null)
         {
             Duplicate(result, existingId.Value);
+            await TryFillDuplicateCashFlagAsync(item, result);
             return;
         }
 
@@ -214,6 +217,22 @@ public class SyncAppService : ArilyAppService, ISyncAppService
             .Where(x => x.ClientRequestId == requestId)
             .Select(x => (Guid?)x.Id);
         return await AsyncExecuter.FirstOrDefaultAsync(advanceQuery);
+    }
+
+    /// <summary>Bản gửi lặp của tạm ứng: trả lại cờ tiền mặt như lần tạo đầu để app không mất cảnh báo khi mất mạng giữa chừng.</summary>
+    private async Task TryFillDuplicateCashFlagAsync(SyncPushItemDto item, SyncPushItemResultDto result)
+    {
+        if (item.Type != SyncItemTypes.PurchaseAdvance || result.ServerId == null)
+            return;
+        try
+        {
+            var existing = await _purchaseAdvanceAppService.GetAsync(result.ServerId.Value);
+            result.CashOverNonCashThreshold = existing.CashOverNonCashThreshold;
+        }
+        catch (Exception)
+        {
+            // Cờ chỉ là cảnh báo; đọc lỗi thì giữ false, không đổi trạng thái Duplicate.
+        }
     }
 
     private static void MarkCreated(SyncPushItemResultDto result, Guid id)
