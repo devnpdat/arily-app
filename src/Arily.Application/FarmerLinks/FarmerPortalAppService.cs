@@ -56,6 +56,9 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
     private readonly IRepository<FarmerGarden, Guid> _gardenRepository;
     private readonly FarmingDiaryManager _diaryManager;
     private readonly IFarmerMediaStore _mediaStore;
+    private readonly ConsentManager _consentManager;
+    private readonly CreditStatementSigner _statementSigner;
+    private readonly IRepository<CreditStatementIssue, Guid> _statementRepository;
 
     public FarmerPortalAppService(
         FarmerAccessLinkManager linkManager,
@@ -82,8 +85,14 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         IRepository<FarmingDiaryAttachment, Guid> diaryAttachmentRepository,
         IRepository<FarmerGarden, Guid> gardenRepository,
         FarmingDiaryManager diaryManager,
-        IFarmerMediaStore mediaStore)
+        IFarmerMediaStore mediaStore,
+        ConsentManager consentManager,
+        CreditStatementSigner statementSigner,
+        IRepository<CreditStatementIssue, Guid> statementRepository)
     {
+        _consentManager = consentManager;
+        _statementSigner = statementSigner;
+        _statementRepository = statementRepository;
         _diaryRepository = diaryRepository;
         _diaryAttachmentRepository = diaryAttachmentRepository;
         _gardenRepository = gardenRepository;
@@ -1080,6 +1089,165 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         {
             return false;
         }
+    }
+
+    public const int MaxCreditStatementsPerDay = 5;
+
+    private bool CreditStatementEnabled()
+    {
+        var config = LazyServiceProvider.LazyGetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+        return bool.TryParse(config["App:CreditStatement:Enabled"], out var enabled) && enabled;
+    }
+
+    public async Task<CreditStatementFormResult> GetCreditStatementFormAsync(string? token, string? ip, string? userAgent)
+    {
+        // Tính năng tắt: 404 như chưa có endpoint, không kiểm link, không ghi log.
+        if (!CreditStatementEnabled())
+            return new CreditStatementFormResult { Status = FarmerLinkAccessResult.NotFound };
+
+        return await WithValidLinkAsync(token, ip, userAgent,
+            _ => Task.FromResult(new CreditStatementFormResult { Status = FarmerLinkAccessResult.Ok }),
+            status => new CreditStatementFormResult { Status = status });
+    }
+
+    public async Task<CreditStatementIssueResult> IssueCreditStatementAsync(
+        string? token, int months, bool consent, string? ip, string? userAgent)
+    {
+        if (!CreditStatementEnabled())
+            return new CreditStatementIssueResult { Status = FarmerLinkAccessResult.NotFound };
+
+        return await WithValidLinkAsync(token, ip, userAgent,
+            async ctx =>
+            {
+                CreditStatementIssueResult Fail(CreditStatementIssueOutcome outcome)
+                    => new() { Status = FarmerLinkAccessResult.Ok, Outcome = outcome };
+
+                if (months != 3 && months != 6 && months != 12)
+                    return Fail(CreditStatementIssueOutcome.InvalidPeriod);
+                // Chưa tick đồng ý: không ghi gì cả.
+                if (!consent)
+                    return Fail(CreditStatementIssueOutcome.ConsentRequired);
+
+                await _ledgerManager.AcquireFarmerLockAsync(ctx.Farmer.Id);
+
+                var (dayStart, dayEnd) = VietnamDayRange(ctx.Now);
+                var issuedToday = await AsyncExecuter.CountAsync(
+                    (await _statementRepository.GetQueryableAsync())
+                        .Where(x => x.FarmerId == ctx.Farmer.Id && x.IssuedAt >= dayStart && x.IssuedAt < dayEnd));
+                if (issuedToday >= MaxCreditStatementsPerDay)
+                    return Fail(CreditStatementIssueOutcome.TooManyPerDay);
+
+                await _consentManager.GrantAsync(
+                    ctx.Farmer.Id, ConsentPurpose.CreditStatement, ConsentChannel.WebLink, ConsentCollectedVia.Link,
+                    null, null, "Nông dân tự đánh dấu: " + CreditStatementHtmlRenderer.ConsentText, null, Guid.NewGuid());
+
+                var model = await BuildCreditStatementAsync(ctx.Farmer, months, ctx.Now);
+                var payload = CreditStatementPayload.Build(model);
+                var signature = _statementSigner.Sign(payload);
+                model.VerificationCode = CreditStatementSigner.CodeOf(signature);
+
+                var issue = new CreditStatementIssue(
+                    GuidGenerator.Create(), CurrentTenant.Id, ctx.Farmer.Id, model.ReferenceNo,
+                    model.PeriodFrom, model.PeriodTo, model.TotalGoodsAmount, model.TotalPaidAmount, model.EndingBalance,
+                    CreditStatementSigner.Hash(payload), signature, model.IssuedAt);
+                await _statementRepository.InsertAsync(issue, autoSave: true);
+                model.ExpiresAt = issue.ExpiresAt;
+
+                Logger.LogInformation("CreditStatement issued, months={Months}", months);
+                return new CreditStatementIssueResult
+                {
+                    Status = FarmerLinkAccessResult.Ok,
+                    Outcome = CreditStatementIssueOutcome.Ok,
+                    Model = model
+                };
+            },
+            status => new CreditStatementIssueResult { Status = status });
+    }
+
+    private DateTime VnDateStartUtc(DateOnly vnDate)
+        => Clock.Normalize(DateTime.SpecifyKind(vnDate.ToDateTime(TimeOnly.MinValue).AddHours(-7), DateTimeKind.Utc));
+
+    /// <summary>Số liệu theo tháng (giờ VN) của một nông dân: phiếu cân, tiền hàng, đã trả (thanh toán + ứng), số dư cuối tháng.</summary>
+    private async Task<CreditStatementModel> BuildCreditStatementAsync(Farmer farmer, int months, DateTime now)
+    {
+        var today = Arily.PriceBoard.PriceBoardManager.ToVnDate(now.ToUniversalTime());
+        var firstMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(-(months - 1));
+        var rangeStart = VnDateStartUtc(firstMonth);
+        var rangeEnd = VnDateStartUtc(new DateOnly(today.Year, today.Month, 1).AddMonths(1));
+
+        var ticketQuery =
+            from t in await _ticketRepository.GetQueryableAsync()
+            join o in await _orderRepository.GetQueryableAsync() on t.PurchaseOrderId equals o.Id
+            where o.FarmerId == farmer.Id && t.WeighedAt >= rangeStart && t.WeighedAt < rangeEnd
+            select new { t.WeighedAt, t.PayableWeightKg, o.UnitPrice };
+        var tickets = await AsyncExecuter.ToListAsync(ticketQuery);
+
+        var paidQuery = (await _ledgerRepository.GetQueryableAsync())
+            .Where(x => x.FarmerId == farmer.Id
+                        && (x.LedgerType == FarmerDebtLedgerType.Payment || x.LedgerType == FarmerDebtLedgerType.Advance)
+                        && x.TransactionDate >= rangeStart && x.TransactionDate < rangeEnd)
+            .Select(x => new { x.TransactionDate, x.Amount });
+        var payments = await AsyncExecuter.ToListAsync(paidQuery);
+
+        static DateOnly VnDateOf(DateTime d)
+            => Arily.PriceBoard.PriceBoardManager.ToVnDate(
+                d.Kind == DateTimeKind.Local ? d.ToUniversalTime() : DateTime.SpecifyKind(d, DateTimeKind.Utc));
+
+        var rows = new List<CreditStatementMonthRow>();
+        for (var i = 0; i < months; i++)
+        {
+            var month = firstMonth.AddMonths(i);
+            var monthEnd = VnDateStartUtc(month.AddMonths(1));
+            var inMonthTickets = tickets.Where(x => { var d = VnDateOf(x.WeighedAt); return d.Year == month.Year && d.Month == month.Month; }).ToList();
+            var inMonthPaid = payments.Where(x => { var d = VnDateOf(x.TransactionDate); return d.Year == month.Year && d.Month == month.Month; }).ToList();
+
+            var balanceQuery = (await _ledgerRepository.GetQueryableAsync())
+                .Where(x => x.FarmerId == farmer.Id && x.TransactionDate < monthEnd)
+                .OrderByDescending(x => x.TransactionDate)
+                .ThenByDescending(x => x.CreationTime)
+                .ThenByDescending(x => x.Id)
+                .Select(x => x.RunningBalance);
+            var balance = await AsyncExecuter.FirstOrDefaultAsync(balanceQuery);
+
+            rows.Add(new CreditStatementMonthRow
+            {
+                Year = month.Year,
+                Month = month.Month,
+                TicketCount = inMonthTickets.Count,
+                PayableKg = inMonthTickets.Sum(x => x.PayableWeightKg),
+                GoodsAmount = inMonthTickets.Sum(x => VndMoney.Round(x.PayableWeightKg * x.UnitPrice)),
+                PaidAmount = inMonthPaid.Sum(x => Math.Abs(x.Amount)),
+                EndBalance = balance
+            });
+        }
+
+        string tenantName = "Arily";
+        if (CurrentTenant.Id.HasValue)
+        {
+            var tenant = await _tenantStore.FindAsync(CurrentTenant.Id.Value);
+            if (tenant != null && !string.IsNullOrWhiteSpace(tenant.Name))
+                tenantName = tenant.Name;
+        }
+
+        var issuedAt = now.Kind == DateTimeKind.Local ? now.ToUniversalTime() : DateTime.SpecifyKind(now, DateTimeKind.Utc);
+        return new CreditStatementModel
+        {
+            FarmerId = farmer.Id,
+            ReferenceNo = $"ST-{today:yyyyMMdd}-{CreditStatementSigner.RandomSuffix()}",
+            TenantName = tenantName,
+            FarmerName = farmer.FullName,
+            MaskedPhone = PiiMasker.MaskPhone(farmer.PhoneNumber) ?? string.Empty,
+            PeriodFrom = firstMonth,
+            PeriodTo = today,
+            IssuedAt = issuedAt,
+            ExpiresAt = issuedAt.AddDays(CreditStatementIssue.ValidDays),
+            Rows = rows,
+            TotalTicketCount = rows.Sum(x => x.TicketCount),
+            TotalPayableKg = rows.Sum(x => x.PayableKg),
+            TotalGoodsAmount = rows.Sum(x => x.GoodsAmount),
+            TotalPaidAmount = rows.Sum(x => x.PaidAmount),
+            EndingBalance = rows[^1].EndBalance
+        };
     }
 
     /// <summary>"Nguyễn Văn An" → "Bác Nguyễn A."; chỉ họ + chữ cái đầu tên cuối.</summary>

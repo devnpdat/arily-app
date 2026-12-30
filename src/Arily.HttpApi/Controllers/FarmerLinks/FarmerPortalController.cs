@@ -25,9 +25,12 @@ public class FarmerPortalController : ArilyController
 
     private readonly IFarmerPortalAppService _appService;
 
-    public FarmerPortalController(IFarmerPortalAppService appService)
+    private readonly ICreditStatementAppService _verifyService;
+
+    public FarmerPortalController(IFarmerPortalAppService appService, ICreditStatementAppService verifyService)
     {
         _appService = appService;
+        _verifyService = verifyService;
     }
 
     [HttpGet("/f/{token}")]
@@ -236,6 +239,52 @@ public class FarmerPortalController : ArilyController
         // Content-Type lấy từ nhận dạng magic bytes lúc lưu, không từ tên/Content-Type người gửi. nosniff đã đặt ở SetSecurityHeaders.
         Response.Headers["Content-Disposition"] = "inline";
         return File(result.Content, result.ContentType ?? "application/octet-stream", enableRangeProcessing: true);
+    }
+
+    // P3-07: nông dân tự xuất bản sao sổ giao dịch. Công tắc App:CreditStatement:Enabled tắt → 404.
+    [HttpGet("/f/{token}/statement")]
+    public async Task<IActionResult> StatementFormAsync(string token)
+    {
+        SetSecurityHeaders();
+        var result = await _appService.GetCreditStatementFormAsync(token, Ip(), UserAgent());
+        return result.Status == FarmerLinkAccessResult.Ok
+            ? Html(200, CreditStatementHtmlRenderer.RenderForm(token))
+            : Refused(result.Status);
+    }
+
+    // Secret trong URL đóng vai trò chống CSRF (xem ghi chú ở AckAsync).
+    [HttpPost("/f/{token}/statement")]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> StatementIssueAsync(string token, [FromForm] int months, [FromForm] bool consent)
+    {
+        SetSecurityHeaders();
+        var result = await _appService.IssueCreditStatementAsync(token, months, consent, Ip(), UserAgent());
+        if (result.Status != FarmerLinkAccessResult.Ok)
+            return Refused(result.Status);
+
+        switch (result.Outcome)
+        {
+            case CreditStatementIssueOutcome.Ok:
+                return Html(200, CreditStatementHtmlRenderer.RenderStatement(result.Model!));
+            case CreditStatementIssueOutcome.ConsentRequired:
+                return Html(400, CreditStatementHtmlRenderer.RenderNotice(
+                    "Bác cần đánh dấu ô đồng ý trước khi xuất sổ.", token));
+            case CreditStatementIssueOutcome.TooManyPerDay:
+                return Html(429, CreditStatementHtmlRenderer.RenderNotice(
+                    "Hôm nay bác đã xuất 5 bản rồi. Bác xuất tiếp vào ngày mai nhé.", token));
+            default:
+                return Html(400, CreditStatementHtmlRenderer.RenderNotice(
+                    "Kỳ xuất sổ chỉ được chọn 3, 6 hoặc 12 tháng.", token));
+        }
+    }
+
+    // P3-07: xác minh công khai. Không trả SĐT, không trả tên đầy đủ. Cùng rate limit "farmer-portal".
+    [HttpGet("/verify/statement")]
+    public async Task<IActionResult> VerifyStatementAsync([FromQuery(Name = "ref")] string? referenceNo, [FromQuery] string? code)
+    {
+        SetSecurityHeaders();
+        var result = await _verifyService.VerifyAsync(referenceNo, code);
+        return Html(200, CreditStatementHtmlRenderer.RenderVerify(result));
     }
 
     private const long DiaryRequestMaxBytes = 18L * 1024 * 1024 + 64 * 1024;

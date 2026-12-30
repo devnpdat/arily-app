@@ -303,6 +303,15 @@
     "Arily:Farmer:AnonymizedCannotUpdate": "Nông dân đã ẩn danh hoá, không thể sửa thông tin.",
     "Permission:DataSubject": "Quyền của chủ thể dữ liệu",
     "Permission:DataSubject.Export": "Xuất toàn bộ dữ liệu của nông dân",
-    "Permission:DataSubject.Anonymize": "Ẩn danh hoá nông dân"
+    "Permission:DataSubject.Anonymize": "Ẩn danh hoá nông dân",
+    "Permission:CreditStatements": "Bản sao sổ giao dịch nông dân tự xuất",
+    "Permission:CreditStatements.Revoke": "Thu hồi bản sao sổ đã xuất",
+    "Arily:CreditStatement:NotFound": "Không tìm thấy bản sao sổ.",
+    "Arily:CreditStatement:PeriodInvalid": "Kỳ xuất sổ chỉ được chọn 3, 6 hoặc 12 tháng.",
+    "Arily:CreditStatement:TooManyPerDay": "Hôm nay bác đã xuất 5 bản rồi. Mai bác xuất tiếp nhé.",
+    "Arily:CreditStatement:ConsentRequired": "Bác cần đánh dấu đồng ý trước khi xuất sổ.",
+    "Arily:CreditStatement:AlreadyRevoked": "Bản sao sổ này đã được thu hồi.",
+    "Arily:CreditStatement:RevokeReasonRequired": "Cần nhập lý do thu hồi.",
+    "Arily:CreditStatement:SigningKeyMissing": "Chưa cấu hình khoá ký bản sao sổ."
   }
 }

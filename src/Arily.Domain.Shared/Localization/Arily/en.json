@@ -302,6 +302,15 @@
     "Arily:Farmer:AnonymizedCannotUpdate": "The farmer is anonymized and cannot be updated.",
     "Permission:DataSubject": "Data subject rights",
     "Permission:DataSubject.Export": "Export all data of a farmer",
-    "Permission:DataSubject.Anonymize": "Anonymize a farmer"
+    "Permission:DataSubject.Anonymize": "Anonymize a farmer",
+    "Permission:CreditStatements": "Farmer-issued transaction statements",
+    "Permission:CreditStatements.Revoke": "Revoke issued statements",
+    "Arily:CreditStatement:NotFound": "Statement not found.",
+    "Arily:CreditStatement:PeriodInvalid": "The period must be 3, 6 or 12 months.",
+    "Arily:CreditStatement:TooManyPerDay": "This farmer already issued 5 statements today.",
+    "Arily:CreditStatement:ConsentRequired": "The farmer must tick the consent box before a statement is issued.",
+    "Arily:CreditStatement:AlreadyRevoked": "The statement is already revoked.",
+    "Arily:CreditStatement:RevokeReasonRequired": "A revoke reason is required.",
+    "Arily:CreditStatement:SigningKeyMissing": "The statement signing key is not configured."
   }
 }

@@ -288,4 +288,11 @@ public static class ArilyPermissions
         public const string Export = Default + ".Export";
         public const string Anonymize = Default + ".Anonymize";
     }
+
+    // Bản sao sổ giao dịch nông dân tự xuất (P3-07)
+    public static class CreditStatements
+    {
+        public const string Default = GroupName + ".CreditStatements";
+        public const string Revoke = Default + ".Revoke";
+    }
 }

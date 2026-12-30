@@ -102,6 +102,7 @@ public class ArilyDbContext :
     public DbSet<BusinessExpense> BusinessExpenses { get; set; }
     public DbSet<PurchaseStatement> PurchaseStatements { get; set; }
     public DbSet<PurchaseStatementLine> PurchaseStatementLines { get; set; }
+    public DbSet<CreditStatementIssue> CreditStatementIssues { get; set; }
 
     #endregion
 

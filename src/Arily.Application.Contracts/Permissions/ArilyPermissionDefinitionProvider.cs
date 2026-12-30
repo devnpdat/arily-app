@@ -135,6 +135,10 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         // Nhật ký canh tác (P3-05)
         var farmingDiary = g.AddPermission(ArilyPermissions.FarmingDiary.Default, L("Permission:FarmingDiary"));
         farmingDiary.AddChild(ArilyPermissions.FarmingDiary.Export, L("Permission:FarmingDiary.Export"));
+
+        // Bản sao sổ giao dịch nông dân tự xuất (P3-07)
+        var creditStatements = g.AddPermission(ArilyPermissions.CreditStatements.Default, L("Permission:CreditStatements"));
+        creditStatements.AddChild(ArilyPermissions.CreditStatements.Revoke, L("Permission:CreditStatements.Revoke"));
     }
 
     private static void AddCrud(PermissionGroupDefinition g, string defaultPerm, string name)

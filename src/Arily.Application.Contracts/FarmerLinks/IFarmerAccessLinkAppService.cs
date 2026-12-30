@@ -56,4 +56,10 @@ public interface IFarmerPortalAppService : IApplicationService
 
     /// <summary>P3-05: mở tệp đính kèm của chính nông dân. Tệp của người khác hoặc không có → Status = NotFound.</summary>
     Task<FarmerDiaryFileResult> OpenDiaryAttachmentAsync(string? token, Guid attachmentId, string? ip, string? userAgent);
+
+    /// <summary>P3-07: trang chọn kỳ xuất sổ. Tính năng tắt (App:CreditStatement:Enabled) → Status = NotFound.</summary>
+    Task<CreditStatementFormResult> GetCreditStatementFormAsync(string? token, string? ip, string? userAgent);
+
+    /// <summary>P3-07: nông dân tự xuất bản sao sổ (3/6/12 tháng). Chưa tick đồng ý → ConsentRequired, không ghi gì. Tối đa 5 bản/ngày (giờ VN).</summary>
+    Task<CreditStatementIssueResult> IssueCreditStatementAsync(string? token, int months, bool consent, string? ip, string? userAgent);
 }

@@ -11,7 +11,10 @@ public enum ConsentPurpose
     DisputeUpdates = 6,
 
     /// <summary>Cho phép hiện vùng trồng và diện tích vườn trên trang truy xuất công khai /t/{token} (P3-01).</summary>
-    Traceability = 7
+    Traceability = 7,
+
+    /// <summary>Nông dân tự xuất bản sao sổ giao dịch có chữ ký để đưa cho tổ chức mình chọn (P3-07).</summary>
+    CreditStatement = 8
 }
 
 /// <summary>Kênh liên lạc. Giai đoạn này dùng ZaloZns trước; SmsBrandname để sau.</summary>

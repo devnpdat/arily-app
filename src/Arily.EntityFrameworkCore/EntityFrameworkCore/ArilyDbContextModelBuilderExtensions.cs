@@ -35,6 +35,7 @@ public static class ArilyDbContextModelBuilderExtensions
         builder.ConfigureNotifications();
         builder.ConfigurePriceBoard();
         builder.ConfigureDataSubjects();
+        builder.ConfigureCreditStatements();
     }
 
     // ──────────────────────────────────────────────
@@ -49,6 +50,28 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.Type).HasConversion<int>();
             b.Property(x => x.Note).HasMaxLength(Arily.DataSubjects.DataSubjectRequest.NoteMaxLength);
             b.HasIndex(x => new { x.TenantId, x.FarmerId, x.RequestedAt });
+        });
+    }
+
+    // ──────────────────────────────────────────────
+    // CREDIT STATEMENTS (P3-07)
+    // ──────────────────────────────────────────────
+    public static void ConfigureCreditStatements(this ModelBuilder builder)
+    {
+        builder.Entity<CreditStatementIssue>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "CreditStatementIssues", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.ReferenceNo).IsRequired().HasMaxLength(CreditStatementIssue.ReferenceNoMaxLength);
+            b.Property(x => x.PayloadHash).IsRequired().HasMaxLength(CreditStatementIssue.PayloadHashLength);
+            b.Property(x => x.Signature).IsRequired().HasMaxLength(CreditStatementIssue.SignatureMaxLength);
+            b.Property(x => x.RevokeReason).HasMaxLength(CreditStatementIssue.RevokeReasonMaxLength);
+            b.Property(x => x.TotalGoodsAmount).HasColumnType("numeric(18,2)");
+            b.Property(x => x.TotalPaidAmount).HasColumnType("numeric(18,2)");
+            b.Property(x => x.EndingBalance).HasColumnType("numeric(18,2)");
+            // Số tham chiếu duy nhất toàn hệ thống (trang xác minh công khai tra không có tenant).
+            b.HasIndex(x => x.ReferenceNo).IsUnique().HasDatabaseName("UX_CreditStatementIssues_ReferenceNo");
+            b.HasIndex(x => new { x.TenantId, x.FarmerId, x.IssuedAt });
         });
     }
 

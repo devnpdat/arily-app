@@ -259,4 +259,13 @@ public static class ArilyDomainErrorCodes
     public const string DataSubjectAlreadyAnonymized = "Arily:DataSubject:AlreadyAnonymized";
     public const string DataSubjectReasonRequired = "Arily:DataSubject:ReasonRequired";
     public const string FarmerAnonymizedCannotUpdate = "Arily:Farmer:AnonymizedCannotUpdate";
+
+    // P3-07: bản sao sổ giao dịch nông dân tự xuất
+    public const string CreditStatementNotFound = "Arily:CreditStatement:NotFound";
+    public const string CreditStatementPeriodInvalid = "Arily:CreditStatement:PeriodInvalid";
+    public const string CreditStatementTooManyPerDay = "Arily:CreditStatement:TooManyPerDay";
+    public const string CreditStatementConsentRequired = "Arily:CreditStatement:ConsentRequired";
+    public const string CreditStatementAlreadyRevoked = "Arily:CreditStatement:AlreadyRevoked";
+    public const string CreditStatementRevokeReasonRequired = "Arily:CreditStatement:RevokeReasonRequired";
+    public const string CreditStatementSigningKeyMissing = "Arily:CreditStatement:SigningKeyMissing";
 }
