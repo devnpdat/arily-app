@@ -17,4 +17,5 @@ public static class EudrIssueCodes
     public const string PointLowPrecision = "PointLowPrecision";
     public const string NoDeforestationDeclaration = "NoDeforestationDeclaration";
     public const string UnknownArea = "UnknownArea";
+    public const string MissingHsCode = "MissingHsCode";
 }

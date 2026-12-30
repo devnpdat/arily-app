@@ -26,5 +26,9 @@ public class CreateUpdateProductDto
     [StringLength(1000)]
     public string? Note { get; set; }
 
+    /// <summary>Mã HS, ví dụ "0901" hoặc "0901.11". Kiểm tra định dạng ở domain (Product.SetHsCode).
+    /// Không đặt StringLength để input quá dài cũng nhận đúng lỗi Arily:Product:InvalidHsCode.</summary>
+    public string? HsCode { get; set; }
+
     public CommonStatus Status { get; set; } = CommonStatus.Active;
 }

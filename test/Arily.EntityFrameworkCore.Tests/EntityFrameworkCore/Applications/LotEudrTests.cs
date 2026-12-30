@@ -56,7 +56,8 @@ public class LotEudrTests : ArilyEntityFrameworkCoreTestBase
         bool harvest = true,
         decimal quantity = 100m,
         string? market = "EU",
-        string? growingArea = null)
+        string? growingArea = null,
+        string? hsCode = "0901.11")
     {
         var farmer = new Farmer(Guid.NewGuid(), _currentTenant.Id, "F-" + suffix, FarmerName, Phone);
         await WithUnitOfWorkAsync(() => _farmerRepository.InsertAsync(farmer));
@@ -75,6 +76,7 @@ public class LotEudrTests : ArilyEntityFrameworkCoreTestBase
             await WithUnitOfWorkAsync(() => _gardenRepository.InsertAsync(garden));
 
         var product = new Product(Guid.NewGuid(), _currentTenant.Id, Guid.NewGuid(), Guid.NewGuid(), "SP-" + suffix, "Ca phe nhan");
+        product.SetHsCode(hsCode);
         await WithUnitOfWorkAsync(() => _productRepository.InsertAsync(product));
 
         var lot = new Lot(Guid.NewGuid(), _currentTenant.Id, "LOT-" + suffix, Guid.NewGuid(), farmer.Id, product.Id,
@@ -101,6 +103,33 @@ public class LotEudrTests : ArilyEntityFrameworkCoreTestBase
             var dto = await ReadinessAsync(s.LotId);
             dto.IsReady.ShouldBeTrue();
             dto.Issues.ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task Missing_HsCode_Is_Warning_Not_Blocker()
+    {
+        using (_currentTenant.Change(Guid.NewGuid()))
+        {
+            var s = await SeedAsync("H1", hsCode: null);
+            var dto = await ReadinessAsync(s.LotId);
+            dto.IsReady.ShouldBeTrue();
+            Codes(dto, EudrIssueSeverity.Blocker).ShouldBeEmpty();
+            Codes(dto, EudrIssueSeverity.Warning).ShouldContain(EudrIssueCodes.MissingHsCode);
+        }
+    }
+
+    [Fact]
+    public async Task GeoJson_HsCode_Is_Null_And_Warned_When_Product_Has_None()
+    {
+        using (_currentTenant.Change(Guid.NewGuid()))
+        {
+            var s = await SeedAsync("H2", hsCode: null);
+            var content = await WithUnitOfWorkAsync(() => _lots.GetEudrGeoJsonAsync(s.LotId));
+            using var ms = new MemoryStream();
+            await content.GetStream().CopyToAsync(ms);
+            using var doc = JsonDocument.Parse(ms.ToArray());
+            doc.RootElement.GetProperty("hsCode").ValueKind.ShouldBe(JsonValueKind.Null);
         }
     }
 
@@ -308,7 +337,7 @@ public class LotEudrTests : ArilyEntityFrameworkCoreTestBase
             root.GetProperty("productName").GetString().ShouldBe("Ca phe nhan");
             root.GetProperty("harvestDate").GetString().ShouldBe("2026-11-20");
             root.GetProperty("quantityKg").GetDecimal().ShouldBe(100m);
-            root.GetProperty("hsCode").ValueKind.ShouldBe(JsonValueKind.Null);
+            root.GetProperty("hsCode").GetString().ShouldBe("0901.11");
             root.TryGetProperty("readiness", out _).ShouldBeFalse();
 
             var feature = root.GetProperty("features")[0];

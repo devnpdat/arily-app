@@ -12,5 +12,6 @@ public class ProductDto : FullAuditedEntityDto<Guid>
     public string Name { get; set; } = null!;
     public decimal DefaultLossRate { get; set; }
     public string? Note { get; set; }
+    public string? HsCode { get; set; }
     public CommonStatus Status { get; set; }
 }

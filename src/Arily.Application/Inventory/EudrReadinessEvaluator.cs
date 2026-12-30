@@ -26,7 +26,8 @@ public static class EudrReadinessEvaluator
     public readonly record struct Issue(string Code, EudrIssueSeverity Severity, Guid? GardenId);
 
     /// <param name="garden">Vườn nguồn của lô; null khi lô không có vườn hoặc vườn không còn (xoá mềm).</param>
-    public static List<Issue> Evaluate(Lot lot, FarmerGarden? garden)
+    /// <param name="productHsCode">Mã HS của sản phẩm trong lô; thiếu thì chỉ cảnh báo (không chặn).</param>
+    public static List<Issue> Evaluate(Lot lot, FarmerGarden? garden, string? productHsCode = null)
     {
         var issues = new List<Issue>();
 
@@ -39,6 +40,8 @@ public static class EudrReadinessEvaluator
             issues.Add(new Issue(EudrIssueCodes.MissingHarvestDate, EudrIssueSeverity.Blocker, null));
         if (lot.ReceivedQuantityKg <= 0)
             issues.Add(new Issue(EudrIssueCodes.MissingQuantity, EudrIssueSeverity.Blocker, null));
+        if (string.IsNullOrWhiteSpace(productHsCode))
+            issues.Add(new Issue(EudrIssueCodes.MissingHsCode, EudrIssueSeverity.Warning, null));
 
         return issues;
     }

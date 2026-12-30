@@ -49,7 +49,8 @@ public class LotAppService : ArilyAppService, ILotAppService
     {
         var lot = await _lotRepository.GetAsync(id);
         var garden = await FindGardenAsync(lot);
-        var issues = EudrReadinessEvaluator.Evaluate(lot, garden);
+        var hsCode = await FindProductHsCodeAsync(lot.ProductId);
+        var issues = EudrReadinessEvaluator.Evaluate(lot, garden, hsCode);
         return new EudrReadinessDto
         {
             LotId = lot.Id,
@@ -70,14 +71,13 @@ public class LotAppService : ArilyAppService, ILotAppService
     {
         var lot = await _lotRepository.GetAsync(id);
         var garden = await FindGardenAsync(lot);
-        var issues = EudrReadinessEvaluator.Evaluate(lot, garden);
 
         var products = await _productRepository.GetQueryableAsync();
-        var productName = await AsyncExecuter.FirstOrDefaultAsync(
-            products.Where(p => p.Id == lot.ProductId).Select(p => p.Name));
+        var product = await AsyncExecuter.FirstOrDefaultAsync(
+            products.Where(p => p.Id == lot.ProductId).Select(p => new { p.Name, p.HsCode }));
 
-        // Product chưa có HS code nên hsCode luôn null cho tới khi thêm trường này.
-        var json = EudrGeoJsonBuilder.Build(lot, productName, null, garden, issues);
+        var issues = EudrReadinessEvaluator.Evaluate(lot, garden, product?.HsCode);
+        var json = EudrGeoJsonBuilder.Build(lot, product?.Name, product?.HsCode, garden, issues);
         return new RemoteStreamContent(
             new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)),
             EudrGeoJsonBuilder.FileName(lot.LotCode),
@@ -114,6 +114,13 @@ public class LotAppService : ArilyAppService, ILotAppService
         var dtos = ObjectMapper.Map<List<Lot>, List<LotDto>>(lots);
         await FillComplianceWarningsAsync(lots, dtos);
         return new PagedResultDto<LotDto>(total, dtos);
+    }
+
+    private async Task<string?> FindProductHsCodeAsync(Guid productId)
+    {
+        var products = await _productRepository.GetQueryableAsync();
+        return await AsyncExecuter.FirstOrDefaultAsync(
+            products.Where(p => p.Id == productId).Select(p => p.HsCode));
     }
 
     private async Task<FarmerGarden?> FindGardenAsync(Lot lot)

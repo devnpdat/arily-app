@@ -180,6 +180,8 @@ public static class ArilyDomainErrorCodes
     public const string LotLabTestSampledDateInFuture = "Arily:LotLabTest:SampledDateInFuture";
     public const string LotLabTestDuplicate = "Arily:LotLabTest:Duplicate";
     public const string LotLabTestFieldInvalid = "Arily:LotLabTest:FieldInvalid";
+    // P3-03b: mã HS của sản phẩm
+    public const string ProductInvalidHsCode = "Arily:Product:InvalidHsCode";
     // P2-03: sổ doanh thu hộ kinh doanh
     public const string BusinessExpenseNotFound = "Arily:BusinessExpense:NotFound";
     public const string BusinessExpenseAmountInvalid = "Arily:BusinessExpense:AmountInvalid";

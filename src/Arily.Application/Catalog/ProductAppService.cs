@@ -74,6 +74,7 @@ public class ProductAppService : ArilyAppService, IProductAppService
             Note = input.Note,
             Status = input.Status
         };
+        entity.SetHsCode(input.HsCode);
         await _repository.InsertAsync(entity);
         var dto = ObjectMapper.Map<Product, ProductDto>(entity);
 
@@ -85,6 +86,7 @@ public class ProductAppService : ArilyAppService, IProductAppService
     public async Task<ProductDto> UpdateAsync(Guid id, CreateUpdateProductDto input)
     {
         var entity = await _repository.GetAsync(id);
+        entity.SetHsCode(input.HsCode);
         entity.ProductCategoryId = input.ProductCategoryId;
         entity.UnitOfMeasureId = input.UnitOfMeasureId;
         entity.Code = input.Code;

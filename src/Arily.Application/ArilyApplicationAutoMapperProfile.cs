@@ -16,6 +16,8 @@ public class ArilyApplicationAutoMapperProfile : Profile
 {
     public ArilyApplicationAutoMapperProfile()
     {
+        CreateMap<Arily.Catalog.Product, Arily.Catalog.Products.ProductDto>();
+
         CreateMap<Farmer, FarmerDto>();
         CreateMap<CreateUpdateFarmerDto, Farmer>()
             .IgnoreFullAuditedObjectProperties()
