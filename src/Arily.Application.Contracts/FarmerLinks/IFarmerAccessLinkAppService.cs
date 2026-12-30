@@ -47,4 +47,13 @@ public interface IFarmerPortalAppService : IApplicationService
 
     /// <summary>P3-06: nông dân huỷ dự báo của mình. Dự báo của người khác → Status = NotFound. Đã huỷ rồi → Ok + AlreadyExisted.</summary>
     Task<FarmerPortalActionResult> CancelHarvestForecastAsync(string? token, Guid id, string? ip, string? userAgent);
+
+    /// <summary>P3-05: nhật ký canh tác của chính nông dân (keyset, 20 dòng/trang, mới nhất trước).</summary>
+    Task<FarmerDiaryResult> GetDiaryAsync(string? token, string? cursor, string? ip, string? userAgent);
+
+    /// <summary>P3-05: nông dân ghi nhật ký (kèm ảnh/ghi âm). Vườn của người khác → Status = NotFound. Quá 30 dòng/ngày → TooManyDiaryEntries.</summary>
+    Task<FarmerPortalActionResult> CreateDiaryEntryAsync(string? token, CreateFarmerDiaryEntryInput input, string? ip, string? userAgent);
+
+    /// <summary>P3-05: mở tệp đính kèm của chính nông dân. Tệp của người khác hoặc không có → Status = NotFound.</summary>
+    Task<FarmerDiaryFileResult> OpenDiaryAttachmentAsync(string? token, Guid attachmentId, string? ip, string? userAgent);
 }

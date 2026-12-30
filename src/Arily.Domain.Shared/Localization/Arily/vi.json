@@ -282,6 +282,18 @@
     "Arily:PurchaseStatement:NoOrders": "Không có đơn mua đã xác nhận hoặc hoàn tất trong kỳ này mà chưa nằm trong bảng kê đã khoá.",
     "Arily:PurchaseStatement:TooManyLines": "Bảng kê vượt quá 5.000 dòng. Vui lòng chọn kỳ ngắn hơn.",
     "Arily:PurchaseStatement:OrderAlreadyLocked": "Có đơn mua trong bảng kê này đã thuộc bảng kê khác đã khoá. Hãy tạo lại dòng trước khi khoá.",
-    "Arily:PurchaseStatement:NumberGenerationFailed": "Không cấp được số bảng kê. Vui lòng thử lại."
+    "Arily:PurchaseStatement:NumberGenerationFailed": "Không cấp được số bảng kê. Vui lòng thử lại.",
+    "Permission:FarmingDiary": "Nhật ký canh tác",
+    "Permission:FarmingDiary.Export": "Xuất sổ theo dõi vùng trồng",
+    "Arily:FarmingDiary:FarmerNotFound": "Không tìm thấy nông dân.",
+    "Arily:FarmingDiary:GardenMismatch": "Vườn không thuộc nông dân này.",
+    "Arily:FarmingDiary:DateInvalid": "Ngày làm việc không được ở tương lai hoặc quá 365 ngày trước.",
+    "Arily:FarmingDiary:FieldInvalid": "Ghi chú hoặc tên thuốc/phân quá dài.",
+    "Arily:FarmingDiary:TooManyPerDay": "Hôm nay bác đã ghi quá nhiều (tối đa 30 lần). Mai bác ghi tiếp nhé.",
+    "Arily:FarmingDiary:TooManyFiles": "Mỗi lần ghi được tối đa 3 ảnh và 1 đoạn ghi âm.",
+    "Arily:FarmingDiary:FileTooLarge": "Tệp quá lớn: ảnh tối đa 5 MB, ghi âm tối đa 3 MB.",
+    "Arily:FarmingDiary:FileInvalid": "Tệp không đúng loại. Bác chỉ gửi ảnh JPEG/PNG/WebP hoặc ghi âm m4a/aac/ogg/webm/mp3.",
+    "Arily:FarmingDiary:NotFound": "Không tìm thấy nhật ký hoặc tệp.",
+    "Arily:FarmingDiary:RangeInvalid": "Khoảng ngày không hợp lệ hoặc dài quá 366 ngày."
   }
 }

@@ -11,7 +11,7 @@ public static class FarmerPortalSecurityHeaders
     public const string PathPrefix = "/f/";
 
     public const string ContentSecurityPolicy =
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
     public static bool AppliesTo(PathString path) => path.StartsWithSegments("/f");
 

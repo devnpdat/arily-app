@@ -72,6 +72,8 @@ public class ArilyDbContext :
     public DbSet<PurchaseOrder> PurchaseOrders { get; set; }
     public DbSet<PriceCommitment> PriceCommitments { get; set; }
     public DbSet<HarvestForecast> HarvestForecasts { get; set; }
+    public DbSet<FarmingDiaryEntry> FarmingDiaryEntries { get; set; }
+    public DbSet<FarmingDiaryAttachment> FarmingDiaryAttachments { get; set; }
     public DbSet<PurchaseOrderDetail> PurchaseOrderDetails { get; set; }
     public DbSet<WeighingTicket> WeighingTickets { get; set; }
     public DbSet<PurchaseAdvance> PurchaseAdvances { get; set; }

@@ -126,6 +126,9 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         purchaseStatements.AddChild(ArilyPermissions.PurchaseStatements.Create, L("Permission:PurchaseStatements.Create"));
         purchaseStatements.AddChild(ArilyPermissions.PurchaseStatements.Lock, L("Permission:PurchaseStatements.Lock"));
         purchaseStatements.AddChild(ArilyPermissions.PurchaseStatements.Export, L("Permission:PurchaseStatements.Export"));
+        // Nhật ký canh tác (P3-05)
+        var farmingDiary = g.AddPermission(ArilyPermissions.FarmingDiary.Default, L("Permission:FarmingDiary"));
+        farmingDiary.AddChild(ArilyPermissions.FarmingDiary.Export, L("Permission:FarmingDiary.Export"));
     }
 
     private static void AddCrud(PermissionGroupDefinition g, string defaultPerm, string name)

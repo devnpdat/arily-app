@@ -160,7 +160,77 @@ public enum FarmerPortalOutcome
     TooManyDisputes = 2,
     ReopenNotAllowed = 3,
     InvalidInput = 4,
-    TooManyForecasts = 5
+    TooManyForecasts = 5,
+
+    /// <summary>P3-05: quá 30 dòng nhật ký trong ngày.</summary>
+    TooManyDiaryEntries = 6,
+
+    /// <summary>P3-05: quá 3 ảnh hoặc quá 1 ghi âm.</summary>
+    DiaryTooManyFiles = 7,
+
+    /// <summary>P3-05: ảnh &gt; 5 MB hoặc ghi âm &gt; 3 MB.</summary>
+    DiaryFileTooLarge = 8,
+
+    /// <summary>P3-05: tệp không đúng loại (kiểm theo nội dung, không theo đuôi tệp).</summary>
+    DiaryFileInvalid = 9
+}
+
+/// <summary>P3-05: tệp nông dân gửi lên, đã đọc vào bộ nhớ. Không mang tên tệp gốc.</summary>
+public class FarmerDiaryUploadInput
+{
+    public FarmingDiaryAttachmentKind Kind { get; set; }
+    public byte[] Content { get; set; } = Array.Empty<byte>();
+}
+
+public class CreateFarmerDiaryEntryInput
+{
+    public FarmingDiaryEventType EventType { get; set; }
+    public Guid? GardenId { get; set; }
+    public DateOnly PerformedOn { get; set; }
+    public string? Note { get; set; }
+    public string? InputName { get; set; }
+    public string? Dosage { get; set; }
+    public List<FarmerDiaryUploadInput> Uploads { get; set; } = new();
+}
+
+public class PortalDiaryAttachment
+{
+    public Guid Id { get; set; }
+    public FarmingDiaryAttachmentKind Kind { get; set; }
+}
+
+public class PortalDiaryEntryRow
+{
+    public Guid Id { get; set; }
+    public DateOnly PerformedOn { get; set; }
+    public FarmingDiaryEventType EventType { get; set; }
+    public string? GardenName { get; set; }
+    public string? Note { get; set; }
+    public string? InputName { get; set; }
+    public string? Dosage { get; set; }
+    public List<PortalDiaryAttachment> Attachments { get; set; } = new();
+}
+
+public class PortalGardenOption
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = null!;
+}
+
+public class FarmerDiaryResult
+{
+    public FarmerLinkAccessResult Status { get; set; }
+    public List<PortalDiaryEntryRow> Entries { get; set; } = new();
+    public List<PortalGardenOption> GardenOptions { get; set; } = new();
+    public string? NextCursor { get; set; }
+}
+
+/// <summary>Tệp đính kèm của chính nông dân. Người nhận phải Dispose <see cref="Content"/>.</summary>
+public class FarmerDiaryFileResult
+{
+    public FarmerLinkAccessResult Status { get; set; }
+    public System.IO.Stream? Content { get; set; }
+    public string? ContentType { get; set; }
 }
 
 /// <summary>

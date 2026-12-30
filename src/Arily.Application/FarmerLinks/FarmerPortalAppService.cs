@@ -51,6 +51,11 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
     private readonly IRepository<PriceCommitment, Guid> _priceCommitmentRepository;
     private readonly IRepository<HarvestForecast, Guid> _harvestForecastRepository;
     private readonly HarvestForecastManager _harvestForecastManager;
+    private readonly IRepository<FarmingDiaryEntry, Guid> _diaryRepository;
+    private readonly IRepository<FarmingDiaryAttachment, Guid> _diaryAttachmentRepository;
+    private readonly IRepository<FarmerGarden, Guid> _gardenRepository;
+    private readonly FarmingDiaryManager _diaryManager;
+    private readonly IFarmerMediaStore _mediaStore;
 
     public FarmerPortalAppService(
         FarmerAccessLinkManager linkManager,
@@ -72,8 +77,18 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         ITenantStore tenantStore,
         IRepository<PriceCommitment, Guid> priceCommitmentRepository,
         IRepository<HarvestForecast, Guid> harvestForecastRepository,
-        HarvestForecastManager harvestForecastManager)
+        HarvestForecastManager harvestForecastManager,
+        IRepository<FarmingDiaryEntry, Guid> diaryRepository,
+        IRepository<FarmingDiaryAttachment, Guid> diaryAttachmentRepository,
+        IRepository<FarmerGarden, Guid> gardenRepository,
+        FarmingDiaryManager diaryManager,
+        IFarmerMediaStore mediaStore)
     {
+        _diaryRepository = diaryRepository;
+        _diaryAttachmentRepository = diaryAttachmentRepository;
+        _gardenRepository = gardenRepository;
+        _diaryManager = diaryManager;
+        _mediaStore = mediaStore;
         _harvestForecastRepository = harvestForecastRepository;
         _harvestForecastManager = harvestForecastManager;
         _priceCommitmentRepository = priceCommitmentRepository;
@@ -518,6 +533,162 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
                 return ActionOutcome(FarmerPortalOutcome.Ok);
             },
             DeniedAction);
+
+    public const int DiaryPageSize = 20;
+
+    public Task<FarmerDiaryResult> GetDiaryAsync(string? token, string? cursor, string? ip, string? userAgent)
+        => WithValidLinkAsync(token, ip, userAgent,
+            async ctx =>
+            {
+                var farmerId = ctx.Farmer.Id;
+                var query = (await _diaryRepository.GetQueryableAsync()).Where(x => x.FarmerId == farmerId);
+                if (TryParseDiaryCursor(cursor, out var cPerformed, out var cCreated, out var cId))
+                {
+                    var cDate = DateOnly.FromDayNumber((int)cPerformed);
+                    var cTime = new DateTime(cCreated, DateTimeKind.Utc);
+                    query = query.Where(x => x.PerformedOn < cDate
+                        || (x.PerformedOn == cDate && x.CreationTime < cTime)
+                        || (x.PerformedOn == cDate && x.CreationTime == cTime && x.Id.CompareTo(cId) < 0));
+                }
+
+                var page = await AsyncExecuter.ToListAsync(query
+                    .OrderByDescending(x => x.PerformedOn).ThenByDescending(x => x.CreationTime).ThenByDescending(x => x.Id)
+                    .Take(DiaryPageSize + 1));
+                var hasMore = page.Count > DiaryPageSize;
+                if (hasMore)
+                    page.RemoveAt(page.Count - 1);
+
+                var gardens = await AsyncExecuter.ToListAsync(
+                    (await _gardenRepository.GetQueryableAsync()).Where(x => x.FarmerId == farmerId).OrderBy(x => x.GardenName));
+                var gardenNames = gardens.ToDictionary(x => x.Id, x => x.GardenName);
+
+                var entryIds = page.Select(x => x.Id).ToList();
+                var attachments = entryIds.Count == 0
+                    ? new List<FarmingDiaryAttachment>()
+                    : await AsyncExecuter.ToListAsync(
+                        (await _diaryAttachmentRepository.GetQueryableAsync())
+                        .Where(x => x.FarmerId == farmerId && entryIds.Contains(x.EntryId))
+                        .OrderBy(x => x.CreationTime));
+
+                await TryRecordAccessAsync(ctx.Link.Id, ctx.Now);
+                return new FarmerDiaryResult
+                {
+                    Status = FarmerLinkAccessResult.Ok,
+                    GardenOptions = gardens.Select(g => new PortalGardenOption { Id = g.Id, Name = g.GardenName }).ToList(),
+                    Entries = page.Select(e => new PortalDiaryEntryRow
+                    {
+                        Id = e.Id,
+                        PerformedOn = e.PerformedOn,
+                        EventType = e.EventType,
+                        GardenName = e.GardenId.HasValue && gardenNames.TryGetValue(e.GardenId.Value, out var n) ? n : null,
+                        Note = e.Note,
+                        InputName = e.InputName,
+                        Dosage = e.Dosage,
+                        Attachments = attachments.Where(a => a.EntryId == e.Id)
+                            .Select(a => new PortalDiaryAttachment { Id = a.Id, Kind = a.Kind }).ToList()
+                    }).ToList(),
+                    NextCursor = hasMore ? EncodeDiaryCursor(page[^1]) : null
+                };
+            },
+            status => new FarmerDiaryResult { Status = status });
+
+    public Task<FarmerPortalActionResult> CreateDiaryEntryAsync(
+        string? token, CreateFarmerDiaryEntryInput input, string? ip, string? userAgent)
+        => WithValidLinkAsync(token, ip, userAgent,
+            async ctx =>
+            {
+                if (input == null)
+                    return ActionOutcome(FarmerPortalOutcome.InvalidInput);
+
+                try
+                {
+                    var uploads = (input.Uploads ?? new()).Select(u => new FarmingDiaryUpload(u.Kind, u.Content)).ToList();
+                    await _diaryManager.CreateAsync(
+                        ctx.Farmer.Id, input.GardenId, input.EventType, input.PerformedOn, input.Note,
+                        input.InputName, input.Dosage, FarmingDiarySource.FarmerPortal, _ipHasher.Hash(ip), uploads);
+                }
+                catch (BusinessException ex) when (ex.Code == ArilyDomainErrorCodes.FarmingDiaryGardenMismatch)
+                {
+                    return NotFoundAction();
+                }
+                catch (BusinessException ex) when (ex.Code == ArilyDomainErrorCodes.FarmingDiaryTooManyPerDay)
+                {
+                    return ActionOutcome(FarmerPortalOutcome.TooManyDiaryEntries);
+                }
+                catch (BusinessException ex) when (ex.Code == ArilyDomainErrorCodes.FarmingDiaryTooManyFiles)
+                {
+                    return ActionOutcome(FarmerPortalOutcome.DiaryTooManyFiles);
+                }
+                catch (BusinessException ex) when (ex.Code == ArilyDomainErrorCodes.FarmingDiaryFileTooLarge)
+                {
+                    return ActionOutcome(FarmerPortalOutcome.DiaryFileTooLarge);
+                }
+                catch (BusinessException ex) when (ex.Code == ArilyDomainErrorCodes.FarmingDiaryFileInvalid)
+                {
+                    return ActionOutcome(FarmerPortalOutcome.DiaryFileInvalid);
+                }
+                catch (BusinessException)
+                {
+                    return ActionOutcome(FarmerPortalOutcome.InvalidInput);
+                }
+
+                return ActionOutcome(FarmerPortalOutcome.Ok);
+            },
+            DeniedAction);
+
+    public Task<FarmerDiaryFileResult> OpenDiaryAttachmentAsync(string? token, Guid attachmentId, string? ip, string? userAgent)
+        => WithValidLinkAsync(token, ip, userAgent,
+            async ctx =>
+            {
+                // FarmerId trong điều kiện: tệp của nông dân khác cho cùng kết quả với tệp không tồn tại.
+                var found = await AsyncExecuter.FirstOrDefaultAsync(
+                    (await _diaryAttachmentRepository.GetQueryableAsync())
+                    .Where(x => x.Id == attachmentId && x.FarmerId == ctx.Farmer.Id));
+                if (found == null)
+                    return new FarmerDiaryFileResult { Status = FarmerLinkAccessResult.NotFound };
+
+                var stream = await _mediaStore.OpenAsync(found.StorageKey);
+                if (stream == null)
+                    return new FarmerDiaryFileResult { Status = FarmerLinkAccessResult.NotFound };
+
+                return new FarmerDiaryFileResult
+                {
+                    Status = FarmerLinkAccessResult.Ok,
+                    Content = stream,
+                    ContentType = found.ContentType
+                };
+            },
+            status => new FarmerDiaryFileResult { Status = status });
+
+    /// <summary>Cursor nhật ký: Base64Url của "performedDayNumber.createdTicks.id" của dòng cuối trang.</summary>
+    public static string EncodeDiaryCursor(FarmingDiaryEntry last)
+    {
+        var raw = $"{last.PerformedOn.DayNumber}.{DateTime.SpecifyKind(last.CreationTime, DateTimeKind.Utc).Ticks}.{last.Id:N}";
+        return Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes(raw))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
+
+    public static bool TryParseDiaryCursor(string? cursor, out long dayNumber, out long createdTicks, out Guid id)
+    {
+        dayNumber = createdTicks = 0;
+        id = Guid.Empty;
+        if (string.IsNullOrEmpty(cursor) || cursor.Length > 200)
+            return false;
+        try
+        {
+            var b64 = cursor.Replace('-', '+').Replace('_', '/');
+            b64 = b64.PadRight(b64.Length + (4 - b64.Length % 4) % 4, '=');
+            var parts = System.Text.Encoding.ASCII.GetString(Convert.FromBase64String(b64)).Split('.');
+            return parts.Length == 3
+                && long.TryParse(parts[0], out dayNumber) && dayNumber >= 0 && dayNumber <= DateOnly.MaxValue.DayNumber
+                && long.TryParse(parts[1], out createdTicks) && createdTicks > 0 && createdTicks <= DateTime.MaxValue.Ticks
+                && Guid.TryParseExact(parts[2], "N", out id);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
 
     private async Task<PriceCommitment?> FindPriceCommitmentOfFarmerAsync(Guid farmerId, Guid id)
     {

@@ -265,6 +265,13 @@ public static class ArilyPermissions
         public const string Export = Default + ".Export";
     }
 
+    // Nhật ký canh tác (P3-05)
+    public static class FarmingDiary
+    {
+        public const string Default = GroupName + ".FarmingDiary";
+        public const string Export = Default + ".Export";
+    }
+
     public static class Pii
     {
         public const string Default = GroupName + ".Pii";

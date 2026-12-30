@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Arily.Enums;
 using Arily.FarmerLinks;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Volo.Abp.Auditing;
@@ -158,6 +161,104 @@ public class FarmerPortalController : ArilyController
         return result.Outcome == FarmerPortalOutcome.Ok
             ? Html(200, FarmerPortalHtmlRenderer.RenderNotice("Bác đã huỷ lịch thu hoạch này.", token))
             : Html(400, FarmerPortalHtmlRenderer.RenderNotice("Lịch này không huỷ được. Bác hãy hỏi thương lái.", token));
+    }
+
+    // P3-05: nhật ký canh tác.
+    [HttpGet("/f/{token}/diary")]
+    public async Task<IActionResult> DiaryAsync(string token, [FromQuery] string? cursor)
+    {
+        SetSecurityHeaders();
+        var result = await _appService.GetDiaryAsync(token, cursor, Ip(), UserAgent());
+        if (result.Status != FarmerLinkAccessResult.Ok)
+            return Refused(result.Status);
+        var todayVn = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        return Html(200, FarmerPortalHtmlRenderer.RenderDiary(result, token, todayVn));
+    }
+
+    // Secret trong URL đóng vai trò chống CSRF (xem ghi chú ở AckAsync). Tổng body tối đa 18 MB (3 ảnh x 5 MB + 1 ghi âm x 3 MB).
+    [HttpPost("/f/{token}/diary")]
+    [IgnoreAntiforgeryToken]
+    [RequestSizeLimit(DiaryRequestMaxBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = DiaryRequestMaxBytes, ValueCountLimit = 32, MultipartHeadersLengthLimit = 8192)]
+    public async Task<IActionResult> CreateDiaryEntryAsync(
+        string token,
+        [FromForm] FarmingDiaryEventType eventType,
+        [FromForm] DateOnly performedOn,
+        [FromForm] Guid? gardenId,
+        [FromForm] string? inputName,
+        [FromForm] string? dosage,
+        [FromForm] string? note,
+        [FromForm] IFormFileCollection? photos,
+        [FromForm] IFormFile? voice)
+    {
+        SetSecurityHeaders();
+
+        var input = new CreateFarmerDiaryEntryInput
+        {
+            EventType = eventType,
+            PerformedOn = performedOn,
+            GardenId = gardenId,
+            InputName = inputName,
+            Dosage = dosage,
+            Note = note
+        };
+
+        var photoFiles = photos?.Where(f => f.Length > 0).ToList() ?? new List<IFormFile>();
+        var voiceFile = voice is { Length: > 0 } ? voice : null;
+
+        // Kiểm số lượng/kích thước trước khi đọc vào bộ nhớ.
+        if (photoFiles.Count > 3)
+            return DiaryNotice(FarmerPortalOutcome.DiaryTooManyFiles, token);
+        if (photoFiles.Any(f => f.Length > 5L * 1024 * 1024) || (voiceFile?.Length ?? 0) > 3L * 1024 * 1024)
+            return DiaryNotice(FarmerPortalOutcome.DiaryFileTooLarge, token);
+
+        foreach (var f in photoFiles)
+            input.Uploads.Add(new FarmerDiaryUploadInput { Kind = FarmingDiaryAttachmentKind.Photo, Content = await ReadAllAsync(f) });
+        if (voiceFile != null)
+            input.Uploads.Add(new FarmerDiaryUploadInput { Kind = FarmingDiaryAttachmentKind.Voice, Content = await ReadAllAsync(voiceFile) });
+
+        var result = await _appService.CreateDiaryEntryAsync(token, input, Ip(), UserAgent());
+        if (result.Status != FarmerLinkAccessResult.Ok)
+            return Refused(result.Status);
+        return result.Outcome == FarmerPortalOutcome.Ok
+            ? SeeOther($"/f/{Uri.EscapeDataString(token)}/diary")
+            : DiaryNotice(result.Outcome, token);
+    }
+
+    [HttpGet("/f/{token}/diary/files/{attachmentId:guid}")]
+    public async Task<IActionResult> DiaryFileAsync(string token, Guid attachmentId)
+    {
+        SetSecurityHeaders();
+        var result = await _appService.OpenDiaryAttachmentAsync(token, attachmentId, Ip(), UserAgent());
+        if (result.Status != FarmerLinkAccessResult.Ok || result.Content == null)
+            return Refused(result.Status);
+
+        // Content-Type lấy từ nhận dạng magic bytes lúc lưu, không từ tên/Content-Type người gửi. nosniff đã đặt ở SetSecurityHeaders.
+        Response.Headers["Content-Disposition"] = "inline";
+        return File(result.Content, result.ContentType ?? "application/octet-stream", enableRangeProcessing: true);
+    }
+
+    private const long DiaryRequestMaxBytes = 18L * 1024 * 1024 + 64 * 1024;
+
+    private static async Task<byte[]> ReadAllAsync(IFormFile file)
+    {
+        using var ms = new System.IO.MemoryStream((int)file.Length);
+        await using var s = file.OpenReadStream();
+        await s.CopyToAsync(ms);
+        return ms.ToArray();
+    }
+
+    private IActionResult DiaryNotice(FarmerPortalOutcome outcome, string token)
+    {
+        var (status, message) = outcome switch
+        {
+            FarmerPortalOutcome.TooManyDiaryEntries => (429, "Hôm nay bác đã ghi nhiều rồi. Bác ghi tiếp vào ngày mai nhé."),
+            FarmerPortalOutcome.DiaryTooManyFiles => (400, "Mỗi lần ghi tối đa 3 ảnh và 1 file ghi âm."),
+            FarmerPortalOutcome.DiaryFileTooLarge => (400, "Ảnh quá lớn, tối đa 5 MB. Ghi âm tối đa 3 MB."),
+            FarmerPortalOutcome.DiaryFileInvalid => (400, "File không đúng loại. Bác chọn ảnh JPG, PNG, WebP hoặc file ghi âm."),
+            _ => (400, "Chưa ghi được nhật ký. Bác kiểm tra ngày làm (không quá hôm nay, không quá 1 năm trước) rồi thử lại.")
+        };
+        return Html(status, FarmerPortalHtmlRenderer.RenderNotice(message, token));
     }
 
     private IActionResult PriceCommitmentResponse(FarmerPortalActionResult result, string token, string okMessage)

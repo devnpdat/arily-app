@@ -242,4 +242,14 @@ public static class ArilyDomainErrorCodes
     public const string PurchaseStatementTooManyLines = "Arily:PurchaseStatement:TooManyLines";
     public const string PurchaseStatementOrderAlreadyLocked = "Arily:PurchaseStatement:OrderAlreadyLocked";
     public const string PurchaseStatementNumberGenerationFailed = "Arily:PurchaseStatement:NumberGenerationFailed";
+    public const string FarmingDiaryFarmerNotFound = "Arily:FarmingDiary:FarmerNotFound";
+    public const string FarmingDiaryGardenMismatch = "Arily:FarmingDiary:GardenMismatch";
+    public const string FarmingDiaryDateInvalid = "Arily:FarmingDiary:DateInvalid";
+    public const string FarmingDiaryFieldInvalid = "Arily:FarmingDiary:FieldInvalid";
+    public const string FarmingDiaryTooManyPerDay = "Arily:FarmingDiary:TooManyPerDay";
+    public const string FarmingDiaryTooManyFiles = "Arily:FarmingDiary:TooManyFiles";
+    public const string FarmingDiaryFileTooLarge = "Arily:FarmingDiary:FileTooLarge";
+    public const string FarmingDiaryFileInvalid = "Arily:FarmingDiary:FileInvalid";
+    public const string FarmingDiaryNotFound = "Arily:FarmingDiary:NotFound";
+    public const string FarmingDiaryRangeInvalid = "Arily:FarmingDiary:RangeInvalid";
 }

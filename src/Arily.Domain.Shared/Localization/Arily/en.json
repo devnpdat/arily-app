@@ -281,6 +281,18 @@
     "Arily:PurchaseStatement:NoOrders": "No confirmed or completed purchase orders in this period that are not already in a locked statement.",
     "Arily:PurchaseStatement:TooManyLines": "The statement has more than 5,000 lines. Please choose a shorter period.",
     "Arily:PurchaseStatement:OrderAlreadyLocked": "A purchase order in this statement already belongs to another locked statement. Recreate the lines before locking.",
-    "Arily:PurchaseStatement:NumberGenerationFailed": "Could not generate the statement number. Please try again."
+    "Arily:PurchaseStatement:NumberGenerationFailed": "Could not generate the statement number. Please try again.",
+    "Permission:FarmingDiary": "Farming diary",
+    "Permission:FarmingDiary.Export": "Export growing-area records",
+    "Arily:FarmingDiary:FarmerNotFound": "Farmer not found.",
+    "Arily:FarmingDiary:GardenMismatch": "The garden does not belong to this farmer.",
+    "Arily:FarmingDiary:DateInvalid": "The date must not be in the future or older than 365 days.",
+    "Arily:FarmingDiary:FieldInvalid": "A diary field is too long or invalid.",
+    "Arily:FarmingDiary:TooManyPerDay": "This farmer already has 30 diary entries today.",
+    "Arily:FarmingDiary:TooManyFiles": "At most 3 photos and 1 voice recording per entry.",
+    "Arily:FarmingDiary:FileTooLarge": "The file is too large (photo max 5 MB, voice max 3 MB).",
+    "Arily:FarmingDiary:FileInvalid": "The file is not a supported photo or voice format.",
+    "Arily:FarmingDiary:NotFound": "Diary entry or file not found.",
+    "Arily:FarmingDiary:RangeInvalid": "The date range is invalid or longer than 366 days."
   }
 }

@@ -126,6 +126,81 @@ public static class FarmerPortalHtmlRenderer
           .Append("<button type=\"submit\">Báo thu hoạch</button></form>");
     }
 
+    public static string DiaryEventLabel(FarmingDiaryEventType t) => t switch
+    {
+        FarmingDiaryEventType.BonPhan => "Bón phân",
+        FarmingDiaryEventType.PhunThuoc => "Phun thuốc",
+        FarmingDiaryEventType.TuoiNuoc => "Tưới nước",
+        FarmingDiaryEventType.CatTia => "Cắt tỉa",
+        FarmingDiaryEventType.ThuHoach => "Thu hoạch",
+        FarmingDiaryEventType.SauBenh => "Sâu bệnh",
+        _ => "Việc khác"
+    };
+
+    /// <summary>P3-05: nhật ký canh tác. Ảnh hiện trực tiếp, ghi âm chỉ có nút nghe (thẻ audio có sẵn nút, không cần JS).</summary>
+    public static string RenderDiary(FarmerDiaryResult d, string token, DateOnly today)
+    {
+        var sb = new StringBuilder(8 * 1024);
+        Head(sb, "Nhật ký canh tác");
+        sb.Append("<h1>Nhật ký canh tác</h1>");
+        sb.Append("<a href=\"").Append(Base(token)).Append("\">Về sổ công nợ</a>");
+
+        sb.Append("<form method=\"post\" enctype=\"multipart/form-data\" action=\"").Append(Base(token)).Append("/diary\">")
+          .Append("<label>Việc đã làm<select name=\"eventType\" required>");
+        foreach (var t in Enum.GetValues<FarmingDiaryEventType>())
+            sb.Append("<option value=\"").Append(((int)t).ToString(CultureInfo.InvariantCulture)).Append("\">")
+              .Append(Enc(DiaryEventLabel(t))).Append("</option>");
+        sb.Append("</select></label>")
+          .Append("<label>Ngày làm<input type=\"date\" name=\"performedOn\" required value=\"")
+          .Append(today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append("\" max=\"")
+          .Append(today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append("\"></label>");
+        if (d.GardenOptions.Count > 0)
+        {
+            sb.Append("<label>Vườn<select name=\"gardenId\"><option value=\"\">Không chọn</option>");
+            foreach (var g in d.GardenOptions)
+                sb.Append("<option value=\"").Append(g.Id.ToString()).Append("\">").Append(Enc(g.Name)).Append("</option>");
+            sb.Append("</select></label>");
+        }
+        sb.Append("<label>Tên thuốc / phân (không bắt buộc)<input type=\"text\" name=\"inputName\" maxlength=\"200\"></label>")
+          .Append("<label>Liều lượng (không bắt buộc)<input type=\"text\" name=\"dosage\" maxlength=\"200\"></label>")
+          .Append("<label>Ghi chú (không bắt buộc)<textarea name=\"note\" maxlength=\"1000\" rows=\"3\"></textarea></label>")
+          .Append("<label>Ảnh (tối đa 3 ảnh, mỗi ảnh 5 MB)<input type=\"file\" name=\"photos\" accept=\"image/jpeg,image/png,image/webp\" multiple></label>")
+          .Append("<label>Ghi âm (1 file, tối đa 3 MB)<input type=\"file\" name=\"voice\" accept=\"audio/*\"></label>")
+          .Append("<button type=\"submit\">Lưu nhật ký</button></form>");
+
+        if (d.Entries.Count == 0)
+            sb.Append("<p>Chưa có nhật ký nào.</p>");
+        foreach (var e in d.Entries)
+        {
+            sb.Append("<p><b>").Append(Enc(FormatDate(e.PerformedOn.ToDateTime(TimeOnly.MinValue)))).Append(" - ")
+              .Append(Enc(DiaryEventLabel(e.EventType))).Append("</b>");
+            if (!string.IsNullOrWhiteSpace(e.GardenName))
+                sb.Append("<br>Vườn: ").Append(Enc(e.GardenName));
+            if (!string.IsNullOrWhiteSpace(e.InputName))
+                sb.Append("<br>Thuốc/phân: ").Append(Enc(e.InputName));
+            if (!string.IsNullOrWhiteSpace(e.Dosage))
+                sb.Append("<br>Liều lượng: ").Append(Enc(e.Dosage));
+            if (!string.IsNullOrWhiteSpace(e.Note))
+                sb.Append("<br>").Append(Enc(e.Note));
+            sb.Append("</p>");
+            foreach (var a in e.Attachments)
+            {
+                var url = Base(token) + "/diary/files/" + a.Id.ToString();
+                if (a.Kind == FarmingDiaryAttachmentKind.Photo)
+                    sb.Append("<img src=\"").Append(url).Append("\" alt=\"Ảnh\" style=\"max-width:100%\">");
+                else
+                    sb.Append("<audio controls preload=\"none\" src=\"").Append(url).Append("\"></audio>");
+            }
+        }
+
+        if (d.NextCursor != null)
+            sb.Append("<a href=\"").Append(Base(token)).Append("/diary?cursor=")
+              .Append(UrlEncoder.Default.Encode(d.NextCursor)).Append("\">Xem thêm</a>");
+
+        sb.Append("</body></html>");
+        return sb.ToString();
+    }
+
     private static string Base(string token) => "/f/" + UrlEncoder.Default.Encode(token);
 
     private static string Kg(decimal v) => WeightUnitConverter.Format(v, WeightUnit.Kg);

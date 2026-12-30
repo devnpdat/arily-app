@@ -481,6 +481,32 @@ public static class ArilyDbContextModelBuilderExtensions
                 .HasDatabaseName("IX_HarvestForecasts_Farmer_Status");
         });
 
+        builder.Entity<FarmingDiaryEntry>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "FarmingDiaryEntries", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Note).HasMaxLength(FarmingDiaryEntry.NoteMaxLength);
+            b.Property(x => x.InputName).HasMaxLength(FarmingDiaryEntry.ProductNameMaxLength);
+            b.Property(x => x.Dosage).HasMaxLength(FarmingDiaryEntry.DosageMaxLength);
+            b.Property(x => x.ReportedIpHash).HasMaxLength(FarmingDiaryEntry.IpHashMaxLength);
+            b.HasIndex(x => new { x.TenantId, x.FarmerId, x.PerformedOn })
+                .HasDatabaseName("IX_FarmingDiaryEntries_Farmer_Date");
+            b.HasIndex(x => new { x.TenantId, x.GardenId, x.PerformedOn })
+                .HasDatabaseName("IX_FarmingDiaryEntries_Garden_Date");
+        });
+
+        builder.Entity<FarmingDiaryAttachment>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "FarmingDiaryAttachments", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.StorageKey).IsRequired().HasMaxLength(FarmingDiaryAttachment.StorageKeyMaxLength);
+            b.Property(x => x.ContentType).IsRequired().HasMaxLength(FarmingDiaryAttachment.ContentTypeMaxLength);
+            b.Property(x => x.Sha256).IsRequired().HasMaxLength(FarmingDiaryAttachment.Sha256Length);
+            b.Property(x => x.Transcript).HasMaxLength(FarmingDiaryAttachment.TranscriptMaxLength);
+            b.HasIndex(x => new { x.TenantId, x.EntryId })
+                .HasDatabaseName("IX_FarmingDiaryAttachments_Entry");
+        });
+
         builder.Entity<PurchaseOrderDetail>(b =>
         {
             b.ToTable(ArilyConsts.DbTablePrefix + "PurchaseOrderDetails", ArilyConsts.DbSchema);
