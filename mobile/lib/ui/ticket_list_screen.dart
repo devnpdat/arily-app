@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../receipt/receipt_builder.dart';
 import '../state/app_state.dart';
+import 'advance_screens.dart';
 import 'create_ticket_screen.dart';
+import 'printer_select_screen.dart';
 import 'ticket_detail_screen.dart';
 
 class TicketListScreen extends StatelessWidget {
@@ -17,6 +19,20 @@ class TicketListScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Phiếu cân'),
         actions: [
+          IconButton(
+            tooltip: 'Tạm ứng',
+            icon: const Icon(Icons.payments, size: 30),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const AdvanceListScreen()),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Chọn máy in',
+            icon: const Icon(Icons.print, size: 30),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const PrinterSelectScreen()),
+            ),
+          ),
           IconButton(
             tooltip: 'Đăng xuất',
             icon: const Icon(Icons.logout, size: 30),

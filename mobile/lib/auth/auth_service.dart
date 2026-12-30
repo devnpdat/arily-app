@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_contract.dart';
+import 'token_store.dart';
 
 class AuthException implements Exception {
   AuthException(this.message);
@@ -13,14 +14,14 @@ class AuthException implements Exception {
 }
 
 /// Đăng nhập password grant (client công khai Arily_Mobile, không client_secret) và refresh token.
-/// TODO: chuyển sang flutter_secure_storage trước khi phát hành (hiện token lưu bằng
-/// shared_preferences, chưa mã hoá, vì gói chưa có trong pubspec/pub cache).
-/// Chuyển _kToken/_kRefresh sang secure storage.
+/// Token lưu trong [TokenStore] (Keystore/Keychain); địa chỉ máy chủ và tên đăng nhập
+/// (không nhạy cảm) lưu ở shared_preferences. Gọi [init] một lần trước khi dùng.
 /// Không bao giờ log token / mật khẩu.
 class AuthService {
-  AuthService(this._prefs, this._http);
+  AuthService(this._prefs, this._tokens, this._http);
 
   final SharedPreferences _prefs;
+  final TokenStore _tokens;
   final http.Client _http;
 
   static const _kBaseUrl = 'baseUrl';
@@ -28,9 +29,32 @@ class AuthService {
   static const _kRefresh = 'refreshToken';
   static const _kUser = 'userName';
 
+  String? _accessToken;
+  String? _refreshToken;
+
+  /// Đọc token từ secure storage vào bộ nhớ. Nếu shared_preferences còn token bản cũ
+  /// (chưa mã hoá) thì chuyển sang secure storage rồi xoá khỏi prefs (chạy một lần).
+  Future<void> init() async {
+    final legacyAccess = _prefs.getString(_kToken);
+    final legacyRefresh = _prefs.getString(_kRefresh);
+    if (legacyAccess != null || legacyRefresh != null) {
+      if (legacyAccess != null && legacyAccess.isNotEmpty && (await _tokens.read(_kToken)) == null) {
+        await _tokens.write(_kToken, legacyAccess);
+      }
+      if (legacyRefresh != null && legacyRefresh.isNotEmpty && (await _tokens.read(_kRefresh)) == null) {
+        await _tokens.write(_kRefresh, legacyRefresh);
+      }
+      // Chỉ xoá khỏi prefs sau khi đã ghi xong vào secure storage.
+      await _prefs.remove(_kToken);
+      await _prefs.remove(_kRefresh);
+    }
+    _accessToken = await _tokens.read(_kToken);
+    _refreshToken = await _tokens.read(_kRefresh);
+  }
+
   String? get baseUrl => _prefs.getString(_kBaseUrl);
-  String? get accessToken => _prefs.getString(_kToken);
-  String? get refreshToken => _prefs.getString(_kRefresh);
+  String? get accessToken => _accessToken;
+  String? get refreshToken => _refreshToken;
   String? get userName => _prefs.getString(_kUser);
   bool get isLoggedIn => (accessToken ?? '').isNotEmpty && (baseUrl ?? '').isNotEmpty;
   bool get canRefresh => (refreshToken ?? '').isNotEmpty && (baseUrl ?? '').isNotEmpty;
@@ -78,12 +102,12 @@ class AuthService {
       throw AuthException('Máy chủ không trả token');
     }
     await _prefs.setString(_kBaseUrl, baseUrl);
-    await _prefs.setString(_kToken, token);
+    await _setAccess(token);
     final refresh = json?[ApiContract.tokenRefreshTokenKey] as String?;
     if (refresh != null && refresh.isNotEmpty) {
-      await _prefs.setString(_kRefresh, refresh);
+      await _setRefresh(refresh);
     } else {
-      await _prefs.remove(_kRefresh);
+      await _clearRefresh();
     }
     await _prefs.setString(_kUser, userName);
   }
@@ -112,17 +136,34 @@ class AuthService {
     final json = _decode(res);
     final token = json?[ApiContract.tokenAccessTokenKey] as String?;
     if (token == null || token.isEmpty) return false;
-    await _prefs.setString(_kToken, token);
+    await _setAccess(token);
     final newRefresh = json?[ApiContract.tokenRefreshTokenKey] as String?;
     if (newRefresh != null && newRefresh.isNotEmpty) {
-      await _prefs.setString(_kRefresh, newRefresh);
+      await _setRefresh(newRefresh);
     }
     return true;
   }
 
   /// Xoá token, giữ địa chỉ máy chủ. Dữ liệu outbox không bị xoá.
   Future<void> logout() async {
-    await _prefs.remove(_kToken);
-    await _prefs.remove(_kRefresh);
+    _accessToken = null;
+    _refreshToken = null;
+    await _tokens.delete(_kToken);
+    await _tokens.delete(_kRefresh);
+  }
+
+  Future<void> _setAccess(String v) async {
+    await _tokens.write(_kToken, v);
+    _accessToken = v;
+  }
+
+  Future<void> _setRefresh(String v) async {
+    await _tokens.write(_kRefresh, v);
+    _refreshToken = v;
+  }
+
+  Future<void> _clearRefresh() async {
+    await _tokens.delete(_kRefresh);
+    _refreshToken = null;
   }
 }

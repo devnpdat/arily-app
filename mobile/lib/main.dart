@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth/auth_service.dart';
+import 'auth/token_store.dart';
 import 'data/local_db.dart';
 import 'receipt/receipt_printer.dart';
 import 'state/app_state.dart';
@@ -18,7 +19,8 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final store = await SqliteLocalStore.open();
   final httpClient = http.Client();
-  final auth = AuthService(prefs, httpClient);
+  final auth = AuthService(prefs, SecureTokenStore(), httpClient);
+  await auth.init();
   final client = SyncClient(
     // Địa chỉ máy chủ đọc lại mỗi lần gọi, vì người dùng nhập lúc đăng nhập.
     baseUrlProvider: () => auth.baseUrl ?? 'http://localhost/',
@@ -30,8 +32,10 @@ Future<void> main() async {
     store: store,
     auth: auth,
     runner: SyncRunner(client, refreshToken: auth.refresh),
-    // TODO: thay bằng BluetoothThermalPrinter khi đã thêm plugin print_bluetooth_thermal.
-    printer: UnsupportedBluetoothPrinter(),
+    printer: BluetoothThermalReceiptPrinter(
+      gateway: PluginBluetoothGateway(),
+      selection: PrefsPrinterSelectionStore(prefs),
+    ),
   );
   await state.init();
   runApp(ChangeNotifierProvider<AppState>.value(value: state, child: const ArilyApp()));

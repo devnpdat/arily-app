@@ -35,6 +35,7 @@ class AppState extends ChangeNotifier {
   bool asciiOnly = false;
 
   List<OutboxItem> tickets = [];
+  List<OutboxItem> advances = [];
   List<Farmer> farmers = [];
   List<Product> products = [];
   List<Scale> scales = [];
@@ -69,7 +70,9 @@ class AppState extends ChangeNotifier {
   bool _isOnline(ConnectivityResult r) => r != ConnectivityResult.none;
 
   Future<void> reload() async {
-    tickets = await store.listOutbox();
+    final all = await store.listOutbox();
+    tickets = all.where((i) => i.type == ApiContract.typeWeighingTicket).toList();
+    advances = all.where((i) => i.type == ApiContract.typePurchaseAdvance).toList();
     farmers = (await store.listReference(ApiContract.tFarmers)).map(Farmer.fromJson).toList()
       ..sort((a, b) => a.fullName.compareTo(b.fullName));
     products = (await store.listReference(ApiContract.tProducts)).map(Product.fromJson).toList()
@@ -128,6 +131,32 @@ class AppState extends ChangeNotifier {
       payloadJson: _encode(data.toPayload()),
       createdAt: now,
     );
+    await store.insertOutbox(item);
+    await reload();
+    if (online && loggedIn) unawaited(syncNow());
+    return item;
+  }
+
+  /// Tạo tạm ứng: ghi vào outbox cục bộ (cùng hàng đợi push với phiếu cân), không cần mạng.
+  /// farmerId lấy từ đơn mua. Ném [ArgumentError] nếu đơn không có hoặc số tiền sai.
+  Future<OutboxItem> createAdvance({
+    required String purchaseOrderId,
+    required int amount,
+    String paymentMethod = 'Cash',
+    String? note,
+  }) async {
+    final order = orderById(purchaseOrderId);
+    if (order == null) throw ArgumentError('Không tìm thấy đơn mua');
+    if (amount <= 0) throw ArgumentError('Số tiền phải lớn hơn 0');
+    final trimmed = note?.trim();
+    final item = buildAdvanceOutboxItem(PurchaseAdvanceData(
+      purchaseOrderId: purchaseOrderId,
+      farmerId: order.farmerId,
+      amount: amount,
+      paymentMethod: paymentMethod,
+      advancedAt: DateTime.now().toUtc(),
+      note: (trimmed == null || trimmed.isEmpty) ? null : trimmed,
+    ));
     await store.insertOutbox(item);
     await reload();
     if (online && loggedIn) unawaited(syncNow());

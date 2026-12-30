@@ -189,7 +189,55 @@ class WeighingTicketData {
       );
 }
 
-/// Payload PurchaseAdvance (chưa có màn hình, dựng sẵn theo hợp đồng).
+/// Kết quả đọc số tiền người dùng nhập: hoặc [value] (VND nguyên, > 0) hoặc [error] tiếng Việt.
+class AmountParse {
+  const AmountParse.ok(int this.value) : error = null;
+  const AmountParse.fail(String this.error) : value = null;
+  final int? value;
+  final String? error;
+  bool get ok => value != null;
+}
+
+/// Đọc số tiền VND. Chấp nhận "5000000" hoặc "5.000.000" (dấu chấm chỉ là phân cách hàng nghìn).
+/// Chặn rỗng, ≤ 0, số lẻ (có dấu phẩy hoặc dấu chấm sai vị trí) và số quá lớn.
+AmountParse parseVndAmount(String input) {
+  final s = input.trim().replaceAll(' ', '');
+  if (s.isEmpty) return const AmountParse.fail('Nhập số tiền tạm ứng');
+  if (s.startsWith('-')) return const AmountParse.fail('Số tiền phải lớn hơn 0');
+  final plain = RegExp(r'^\d+$');
+  final grouped = RegExp(r'^\d{1,3}(\.\d{3})+$');
+  if (!plain.hasMatch(s) && !grouped.hasMatch(s)) {
+    if (s.contains(',') || s.contains('.')) {
+      return const AmountParse.fail('Số tiền phải là số nguyên đồng, không nhập số lẻ');
+    }
+    return const AmountParse.fail('Số tiền không hợp lệ');
+  }
+  final digits = s.replaceAll('.', '');
+  if (digits.length > 12) return const AmountParse.fail('Số tiền quá lớn');
+  final v = int.parse(digits);
+  if (v <= 0) return const AmountParse.fail('Số tiền phải lớn hơn 0');
+  return AmountParse.ok(v);
+}
+
+/// Tên hiển thị của hình thức chi (màn hình chỉ cho chọn Cash/BankTransfer).
+String paymentMethodLabel(String code) => switch (code) {
+      'Cash' => 'Tiền mặt',
+      'BankTransfer' => 'Chuyển khoản',
+      'VietQr' => 'VietQR',
+      'EWallet' => 'Ví điện tử',
+      _ => 'Khác',
+    };
+
+/// Dựng bản ghi outbox cho tạm ứng; clientRequestId sinh một lần ở đây.
+OutboxItem buildAdvanceOutboxItem(PurchaseAdvanceData data, {String? clientRequestId, DateTime? now}) =>
+    OutboxItem(
+      clientRequestId: clientRequestId ?? newClientRequestId(),
+      type: ApiContract.typePurchaseAdvance,
+      payloadJson: jsonEncode(data.toPayload()),
+      createdAt: (now ?? DateTime.now()).toUtc(),
+    );
+
+/// Payload PurchaseAdvance theo hợp đồng sync.
 class PurchaseAdvanceData {
   const PurchaseAdvanceData({
     required this.purchaseOrderId,
@@ -215,6 +263,15 @@ class PurchaseAdvanceData {
         ApiContract.paAdvancedAt: advancedAt.toUtc().toIso8601String(),
         ApiContract.paNote: note,
       };
+
+  factory PurchaseAdvanceData.fromPayload(Map<String, dynamic> p) => PurchaseAdvanceData(
+        purchaseOrderId: '${p[ApiContract.paPurchaseOrderId]}',
+        farmerId: '${p[ApiContract.paFarmerId]}',
+        amount: (p[ApiContract.paAmount] as num).toInt(),
+        paymentMethod: '${p[ApiContract.paPaymentMethod]}',
+        advancedAt: DateTime.parse(p[ApiContract.paAdvancedAt] as String).toUtc(),
+        note: p[ApiContract.paNote] as String?,
+      );
 }
 
 // ---- Dữ liệu tham chiếu (cache) ----
