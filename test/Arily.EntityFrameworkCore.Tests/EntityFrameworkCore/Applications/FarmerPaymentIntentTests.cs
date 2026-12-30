@@ -221,6 +221,51 @@ public class FarmerPaymentIntentTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Confirm_Repeated_With_Different_Input_Should_Still_Post_Ledger_Once()
+    {
+        var farmerId = await CreateFarmerWithDebtAsync("C2");
+        await _accountService.CreateAsync(NewAccount(farmerId));
+        var intent = await _intentService.CreateAsync(NewIntent(farmerId, 1_000_000, "req-c2"));
+
+        var first = await _intentService.ConfirmAsync(intent.Id, new ConfirmFarmerPaymentIntentDto { BankReference = "FT111" });
+        // Bấm lại / máy thứ hai xác nhận sau với tham chiếu và số tiền khác: nhánh trùng, không ghi thêm.
+        var second = await _intentService.ConfirmAsync(intent.Id,
+            new ConfirmFarmerPaymentIntentDto { BankReference = "FT222", PaidAmount = 200_000 });
+
+        second.FarmerPaymentId.ShouldBe(first.FarmerPaymentId);
+        second.PaidAmount.ShouldBe(1_000_000);
+
+        var rows = await GetRowsAsync(farmerId);
+        rows.Count(x => x.LedgerType == FarmerDebtLedgerType.Payment).ShouldBe(1);
+        rows.Last().RunningBalance.ShouldBe(225_000);
+
+        var payments = await WithUnitOfWorkAsync(async () =>
+            await GetRequiredService<IAsyncQueryableExecuter>().ToListAsync(
+                (await _paymentRepository.GetQueryableAsync()).Where(x => x.FarmerId == farmerId)));
+        payments.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task GetQr_After_Bank_Account_Changed_Should_Throw_BankAccountChanged()
+    {
+        var farmerId = await CreateFarmerWithDebtAsync("C3");
+        var account = await _accountService.CreateAsync(NewAccount(farmerId));
+        var intent = await _intentService.CreateAsync(NewIntent(farmerId, 500_000, "req-c3"));
+        (await _intentService.GetQrAsync(intent.Id)).QrPayload.ShouldNotBeNullOrEmpty();
+
+        await _accountService.UpdateAsync(account.Id, new UpdateFarmerBankAccountDto
+        {
+            BankBin = "970422",
+            AccountNumber = "9876543210",
+            AccountHolderName = "NGUYEN VAN A",
+            IsActive = true
+        });
+
+        var ex = await Should.ThrowAsync<BusinessException>(() => _intentService.GetQrAsync(intent.Id));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.PaymentBankAccountChanged);
+    }
+
+    [Fact]
     public async Task Confirm_With_Actual_Amount_Should_Post_Actual_Amount()
     {
         var farmerId = await CreateFarmerWithDebtAsync("C2");

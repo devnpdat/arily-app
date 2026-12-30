@@ -150,6 +150,26 @@ public class SalesOrderStockTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Deliver_Twice_In_Parallel_Should_Issue_Stock_Exactly_Once()
+    {
+        var p = await SeedProductAsync("SP-ST5");
+        var lot = await SeedLotAsync("LOT-ST5", p, 100m);
+        var id = await CreateConfirmedAsync("SO-ST5", Line(p, 30m, lot));
+
+        // Hai request giao cùng lúc: khoá theo đơn làm request sau đọc lại đơn đã Delivered và bị từ chối.
+        var results = await Task.WhenAll(
+            Task.Run(async () => { try { await WithUnitOfWorkAsync(() => _service.DeliverAsync(id)); return (Exception?)null; } catch (Exception e) { return e; } }),
+            Task.Run(async () => { try { await WithUnitOfWorkAsync(() => _service.DeliverAsync(id)); return (Exception?)null; } catch (Exception e) { return e; } }));
+
+        results.Count(e => e == null).ShouldBe(1);
+        results.Single(e => e != null).ShouldBeOfType<UserFriendlyException>();
+
+        (await LotQtyAsync(lot)).ShouldBe(70m);
+        (await OnHandAsync(lot)).ShouldBe(70m);
+        (await _service.GetAsync(id)).Status.ShouldBe(SalesOrderStatus.Delivered);
+    }
+
+    [Fact]
     public async Task Update_And_Delete_Delivered_Order_Should_Be_Blocked()
     {
         var p = await SeedProductAsync("SP-ST5");

@@ -72,6 +72,7 @@ public class ProductAppService : ArilyAppService, IProductAppService
         {
             DefaultLossRate = input.DefaultLossRate,
             Note = input.Note,
+            RequiresLabTestForChina = input.RequiresLabTestForChina,
             Status = input.Status
         };
         entity.SetHsCode(input.HsCode);
@@ -93,6 +94,7 @@ public class ProductAppService : ArilyAppService, IProductAppService
         entity.Name = input.Name;
         entity.DefaultLossRate = input.DefaultLossRate;
         entity.Note = input.Note;
+        entity.RequiresLabTestForChina = input.RequiresLabTestForChina;
         entity.Status = input.Status;
         await _repository.UpdateAsync(entity);
         var dto = ObjectMapper.Map<Product, ProductDto>(entity);

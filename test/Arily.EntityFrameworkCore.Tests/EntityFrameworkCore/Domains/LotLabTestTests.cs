@@ -31,13 +31,18 @@ public class LotLabTestTests : ArilyEntityFrameworkCoreTestBase
 
     private static DateOnly Today => VietnamDate.Today(DateTime.UtcNow);
 
-    private async Task<Guid> SeedLotAsync(string? market)
+    // requiresLab: true = mặc định của Product (cờ RequiresLabTestForChina = true), false = tắt cờ tường minh.
+    private async Task<Guid> SeedLotAsync(string? market, bool requiresLab = true)
     {
         var id = Guid.NewGuid();
+        var productId = Guid.NewGuid();
         await WithUnitOfWorkAsync(async () =>
         {
-            var lot = new Lot(id, _currentTenant.Id, "L-" + id.ToString("N")[..12], Guid.NewGuid(), Guid.NewGuid(),
-                Guid.NewGuid(), Guid.NewGuid(), 100m, DateTime.UtcNow);
+            await GetRequiredService<IRepository<Arily.Catalog.Product, Guid>>().InsertAsync(
+                new Arily.Catalog.Product(productId, _currentTenant.Id, Guid.NewGuid(), Guid.NewGuid(),
+                    "P-" + productId.ToString("N")[..12], requiresLab ? "Sau rieng" : "Mit")
+                { RequiresLabTestForChina = requiresLab });            var lot = new Lot(id, _currentTenant.Id, "L-" + id.ToString("N")[..12], Guid.NewGuid(), Guid.NewGuid(),
+                productId, Guid.NewGuid(), 100m, DateTime.UtcNow);
             lot.SetOrigin("VN-DT-01", "PHC-01", Today.AddDays(-5), market);
             await _lots.InsertAsync(lot);
         });
@@ -150,6 +155,18 @@ public class LotLabTestTests : ArilyEntityFrameworkCoreTestBase
         // Xoá phiếu Fail thì hết cảnh báo Fail.
         await WithUnitOfWorkAsync(() => _service.DeleteAsync(fail.Id));
         (await WarningsAsync(lot)).ShouldNotContain(LotComplianceWarnings.LabTestFailed);
+    }
+
+    [Fact]
+    public async Task Cn_Lot_Of_Product_Without_Flag_Does_Not_Warn_Missing_But_Still_Warns_Failed()
+    {
+        var lot = await SeedLotAsync("CN", requiresLab: false);
+        (await WarningsAsync(lot)).ShouldNotContain(x => x.StartsWith("MissingLabTest"));
+
+        await AddAsync(lot, Input(LabAnalyte.Cadmium, value: 2m, limit: 0.5m));
+        var w = await WarningsAsync(lot);
+        w.ShouldContain(LotComplianceWarnings.LabTestFailed);
+        w.ShouldNotContain(x => x.StartsWith("MissingLabTest"));
     }
 
     [Fact]

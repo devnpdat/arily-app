@@ -101,9 +101,9 @@ public class ArilyDemoDataSeedContributor : IDataSeedContributor, ITransientDepe
         var products = new[]
         {
             new Product(Guid.NewGuid(), tenantId, catSauRieng.Id,  kgUom.Id, "SR-RI6",   "Sầu riêng Ri6")
-                { DefaultLossRate = 0.05m },
+                { DefaultLossRate = 0.05m, RequiresLabTestForChina = true },
             new Product(Guid.NewGuid(), tenantId, catSauRieng.Id,  kgUom.Id, "SR-DONA",  "Sầu riêng Dona")
-                { DefaultLossRate = 0.05m },
+                { DefaultLossRate = 0.05m, RequiresLabTestForChina = true },
             new Product(Guid.NewGuid(), tenantId, catMit.Id,       kgUom.Id, "MIT-NGHIA", "Mít Thái nghĩa")
                 { DefaultLossRate = 0.08m },
             new Product(Guid.NewGuid(), tenantId, catXoai.Id,      kgUom.Id, "XOAI-CAT", "Xoài cát Hoà Lộc")

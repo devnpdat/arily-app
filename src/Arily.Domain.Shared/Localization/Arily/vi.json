@@ -294,6 +294,8 @@
     "Arily:FarmingDiary:FileTooLarge": "Tệp quá lớn: ảnh tối đa 5 MB, ghi âm tối đa 3 MB.",
     "Arily:FarmingDiary:FileInvalid": "Tệp không đúng loại. Bác chỉ gửi ảnh JPEG/PNG/WebP hoặc ghi âm m4a/aac/ogg/webm/mp3.",
     "Arily:FarmingDiary:NotFound": "Không tìm thấy nhật ký hoặc tệp.",
-    "Arily:FarmingDiary:RangeInvalid": "Khoảng ngày không hợp lệ hoặc dài quá 366 ngày."
+    "Arily:FarmingDiary:RangeInvalid": "Khoảng ngày không hợp lệ hoặc dài quá 366 ngày.",
+    "Arily:Payment:BankAccountChanged": "Tài khoản nhận tiền của nông dân đã đổi sau khi tạo mã QR này. Hãy huỷ lệnh thanh toán và tạo lệnh mới.",
+    "Permission:Lots.EditOrigin": "Sửa nguồn gốc lô"
   }
 }

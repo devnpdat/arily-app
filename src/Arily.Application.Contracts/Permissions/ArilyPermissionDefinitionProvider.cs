@@ -44,6 +44,7 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         lots.AddChild(ArilyPermissions.Lots.Trace, L("Permission:Lots.Trace"));
         lots.AddChild(ArilyPermissions.Lots.LabTests, L("Permission:Lots.LabTests"));
         lots.AddChild(ArilyPermissions.Lots.EudrExport, L("Permission:Lots.EudrExport"));
+        lots.AddChild(ArilyPermissions.Lots.EditOrigin, L("Permission:Lots.EditOrigin"));
 
         // Finance
         var lossAdj = g.AddPermission(ArilyPermissions.LossAdjustmentOrders.Default, L("Permission:LossAdjustmentOrders"));

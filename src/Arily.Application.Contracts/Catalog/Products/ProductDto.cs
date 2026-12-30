@@ -13,5 +13,6 @@ public class ProductDto : FullAuditedEntityDto<Guid>
     public decimal DefaultLossRate { get; set; }
     public string? Note { get; set; }
     public string? HsCode { get; set; }
+    public bool RequiresLabTestForChina { get; set; }
     public CommonStatus Status { get; set; }
 }

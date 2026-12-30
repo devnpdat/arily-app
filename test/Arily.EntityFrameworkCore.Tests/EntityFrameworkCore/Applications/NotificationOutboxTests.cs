@@ -43,11 +43,17 @@ public class NotificationOutboxTests : ArilyEntityFrameworkCoreTestBase
     private sealed class FakeResolver : INotificationSenderResolver
     {
         private readonly INotificationSender _zns;
-        public FakeResolver(INotificationSender zns) => _zns = zns;
+        private readonly INotificationSender? _sms;
+        public FakeResolver(INotificationSender zns, INotificationSender? sms = null)
+        {
+            _zns = zns;
+            _sms = sms;
+        }
 
         public INotificationSender? Resolve(NotificationChannel channel) => channel switch
         {
             NotificationChannel.ZaloZns => _zns,
+            NotificationChannel.SmsBrandname => _sms,
             NotificationChannel.PrintOnly => new PrintOnlySender(),
             _ => null
         };
@@ -457,12 +463,41 @@ public class NotificationOutboxTests : ArilyEntityFrameworkCoreTestBase
         }
     }
 
+    [Fact]
+    public async Task Dispatch_Sms_In_Quiet_Hours_Defers_To_Six_Am_Vn_Without_Sending()
+    {
+        using (_currentTenant.Change(Guid.NewGuid()))
+        {
+            var (farmerId, _) = await SetupAsync("ZaloZns,PrintOnly", withConsent: true);
+            var smsId = Guid.NewGuid();
+            var now = new DateTime(2999, 1, 1, 15, 0, 0, DateTimeKind.Utc); // 22:00 giờ VN
+            await WithUnitOfWorkAsync(() => _outboxRepository.InsertAsync(NotificationOutbox.Create(
+                smsId, _currentTenant.Id, Guid.NewGuid(), "sms-quiet-" + smsId, NotificationChannel.SmsBrandname,
+                NotificationOutbox.TemplateWeighingTicketV1, 1, NotificationOutbox.SubjectWeighingTicket,
+                Guid.NewGuid(), farmerId, "enc", new string('a', NotificationOutbox.RecipientHashLength),
+                "091***678", "{}", 3, now.AddMinutes(-1))));
+
+            var zns = new FakeSender();
+            var sms = new FakeSender();
+            await RunAsync(CreateDispatcher(zns, quietHours: true, sms: sms), now);
+
+            sms.Calls.ShouldBe(0);
+            var o = (await GetOutboxesAsync()).Single(x => x.Id == smsId);
+            o.Status.ShouldBe(NotificationStatus.Pending);
+            o.AttemptCount.ShouldBe(0);
+            var sixAmVn = new DateTime(2999, 1, 1, 23, 0, 0, DateTimeKind.Utc);
+            o.NextAttemptAt.ShouldBeGreaterThanOrEqualTo(sixAmVn);
+            o.NextAttemptAt.ShouldBeLessThanOrEqualTo(sixAmVn.AddMinutes(15));
+        }
+    }
+
     // ---------- Helpers ----------
 
     /// <summary>Mặc định tắt giờ yên lặng để test không phụ thuộc giờ chạy; test giờ yên lặng truyền quietHours: true.</summary>
-    private NotificationDispatcher CreateDispatcher(INotificationSender zns, bool quietHours = false)
+    private NotificationDispatcher CreateDispatcher(INotificationSender zns, bool quietHours = false,
+        INotificationSender? sms = null)
     {
-        var resolver = new FakeResolver(zns);
+        var resolver = new FakeResolver(zns, sms);
         var enqueuer = ActivatorUtilities.CreateInstance<NotificationOutboxEnqueuer>(
             ServiceProvider, (INotificationSenderResolver)resolver);
         IConfiguration config = new ConfigurationBuilder()

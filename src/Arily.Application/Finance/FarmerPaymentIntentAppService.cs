@@ -135,11 +135,12 @@ public class FarmerPaymentIntentAppService : ArilyAppService, IFarmerPaymentInte
         if (intent.Status != PaymentIntentStatus.Pending)
             throw new BusinessException(ArilyDomainErrorCodes.PaymentIntentInvalidStatus).WithData("Status", intent.Status);
 
-        var account = await _accountRepository.GetAsync(intent.BankAccountId);
+        var account = await _accountRepository.FindAsync(intent.BankAccountId);
         var snapshot = ReadSnapshot(intent);
-        // Tài khoản đã bị đổi sau khi tạo lệnh: không dựng QR sang tài khoản khác.
-        if (account.BankBin != snapshot.Bin || account.AccountNumberLast4 != snapshot.Last4)
-            throw new BusinessException(ArilyDomainErrorCodes.PaymentIntentInvalidStatus).WithData("Status", intent.Status);
+        // Tài khoản đã bị đổi/xoá/ngừng dùng sau khi tạo lệnh: không dựng QR sang tài khoản khác.
+        if (account == null || !account.IsActive
+            || account.BankBin != snapshot.Bin || account.AccountNumberLast4 != snapshot.Last4)
+            throw new BusinessException(ArilyDomainErrorCodes.PaymentBankAccountChanged);
 
         var qr = VietQrPayloadBuilder.Build(account.BankBin, account.AccountNumber, intent.Amount, intent.PaymentRef);
         return new FarmerPaymentIntentQrDto

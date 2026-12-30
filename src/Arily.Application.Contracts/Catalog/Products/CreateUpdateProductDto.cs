@@ -30,5 +30,8 @@ public class CreateUpdateProductDto
     /// Không đặt StringLength để input quá dài cũng nhận đúng lỗi Arily:Product:InvalidHsCode.</summary>
     public string? HsCode { get; set; }
 
+    /// <summary>Bắt buộc phiếu kiểm nghiệm Cadmium/Auramine O khi xuất Trung Quốc (vd sầu riêng).</summary>
+    public bool RequiresLabTestForChina { get; set; } = true;
+
     public CommonStatus Status { get; set; } = CommonStatus.Active;
 }

@@ -272,6 +272,7 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.DefaultLossRate).HasColumnType("numeric(8,4)");
             b.Property(x => x.Note).HasMaxLength(1000);
             b.Property(x => x.HsCode).HasMaxLength(Product.MaxHsCodeLength);
+            b.Property(x => x.RequiresLabTestForChina).HasDefaultValue(true);
             b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
             b.HasIndex(x => new { x.TenantId, x.Status });
         });

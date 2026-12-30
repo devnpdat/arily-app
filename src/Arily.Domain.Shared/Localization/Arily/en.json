@@ -293,6 +293,8 @@
     "Arily:FarmingDiary:FileTooLarge": "The file is too large (photo max 5 MB, voice max 3 MB).",
     "Arily:FarmingDiary:FileInvalid": "The file is not a supported photo or voice format.",
     "Arily:FarmingDiary:NotFound": "Diary entry or file not found.",
-    "Arily:FarmingDiary:RangeInvalid": "The date range is invalid or longer than 366 days."
+    "Arily:FarmingDiary:RangeInvalid": "The date range is invalid or longer than 366 days.",
+    "Arily:Payment:BankAccountChanged": "The farmer's receiving bank account was changed after this QR was created. Cancel this payment request and create a new one.",
+    "Permission:Lots.EditOrigin": "Edit lot origin"
   }
 }

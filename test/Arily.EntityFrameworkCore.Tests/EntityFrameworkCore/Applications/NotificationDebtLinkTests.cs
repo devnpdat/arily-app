@@ -147,7 +147,8 @@ public class NotificationDebtLinkTests : ArilyEntityFrameworkCoreTestBase
         using (_currentTenant.Change(Guid.NewGuid()))
         {
             var farmerId = await SetupAsync(debtView: true, channel: true);
-            await EnqueueAsync(farmerId, Guid.NewGuid());
+            var linkId = await InsertLinkAsync(farmerId, DateTime.UtcNow.AddDays(3));
+            await EnqueueAsync(farmerId, linkId);
             (await GetOutboxesAsync())[0].PayloadJson.ShouldContain(Token);
 
             var sender = new FakeSender(SendResult.Ok("zalo-1"));
@@ -183,6 +184,34 @@ public class NotificationDebtLinkTests : ArilyEntityFrameworkCoreTestBase
             after.Status.ShouldBe(NotificationStatus.Cancelled);
             after.PayloadJson.ShouldNotContain(Token);
             sender.LastParamsJson.ShouldBeNull();
+        }
+    }
+
+    [Theory]
+    [InlineData("expired")]
+    [InlineData("revoked")]
+    [InlineData("missing")]
+    public async Task Dispatch_Cancels_Without_Sending_When_Link_Is_No_Longer_Valid(string state)
+    {
+        using (_currentTenant.Change(Guid.NewGuid()))
+        {
+            var farmerId = await SetupAsync(debtView: true, channel: true);
+            var linkId = state == "missing"
+                ? Guid.NewGuid()
+                : await InsertLinkAsync(farmerId, DateTime.UtcNow.AddDays(1), revoked: state == "revoked");
+            await EnqueueAsync(farmerId, linkId);
+
+            // "expired": thời điểm gửi đã qua hạn link.
+            var now = state == "expired" ? DateTime.UtcNow.AddDays(2) : DateTime.UtcNow.AddMinutes(1);
+            var sender = new FakeSender();
+            await WithUnitOfWorkAsync(() => CreateDispatcher(sender).ProcessDueAsync(now));
+
+            sender.LastParamsJson.ShouldBeNull();
+            var after = (await GetOutboxesAsync()).Single();
+            after.Status.ShouldBe(NotificationStatus.Cancelled);
+            after.PayloadJson.ShouldNotContain(Token);
+            after.LastError.ShouldNotBeNull();
+            after.LastError!.ShouldStartWith("LINK_");
         }
     }
 
@@ -315,6 +344,17 @@ public class NotificationDebtLinkTests : ArilyEntityFrameworkCoreTestBase
             await GrantAsync(farmer.Id, ConsentPurpose.DebtView, ConsentChannel.WebLink);
 
         return farmer.Id;
+    }
+
+    private async Task<Guid> InsertLinkAsync(Guid farmerId, DateTime expiresAt, bool revoked = false)
+    {
+        var id = Guid.NewGuid();
+        var link = FarmerAccessLink.Create(id, _currentTenant.Id, farmerId, new string('b', FarmerAccessLink.TokenHashLength),
+            "AbCdEf", FarmerLinkScope.DebtView, expiresAt, null, Guid.NewGuid());
+        if (revoked)
+            link.Revoke(DateTime.UtcNow, null, "test");
+        await WithUnitOfWorkAsync(() => GetRequiredService<IRepository<FarmerAccessLink, Guid>>().InsertAsync(link));
+        return id;
     }
 
     private Task GrantAsync(Guid farmerId, ConsentPurpose purpose, ConsentChannel channel)

@@ -120,6 +120,9 @@ public static class ArilyPermissions
 
         /// <summary>Xuất hồ sơ địa lý EUDR (GeoJSON) của lô (P3-03).</summary>
         public const string EudrExport = Default + ".EudrExport";
+
+        /// <summary>Sửa nguồn gốc lô (P3-02).</summary>
+        public const string EditOrigin = Default + ".EditOrigin";
     }
 
     // Finance

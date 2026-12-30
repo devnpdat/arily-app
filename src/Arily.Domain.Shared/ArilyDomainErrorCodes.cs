@@ -252,4 +252,5 @@ public static class ArilyDomainErrorCodes
     public const string FarmingDiaryFileInvalid = "Arily:FarmingDiary:FileInvalid";
     public const string FarmingDiaryNotFound = "Arily:FarmingDiary:NotFound";
     public const string FarmingDiaryRangeInvalid = "Arily:FarmingDiary:RangeInvalid";
+    public const string PaymentBankAccountChanged = "Arily:Payment:BankAccountChanged";
 }

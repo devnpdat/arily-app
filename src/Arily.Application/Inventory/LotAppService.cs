@@ -273,6 +273,17 @@ public class LotAppService : ArilyAppService, ILotAppService
                 labTests[g.Key] = g.Select(t => (t.Analyte, t.Result, t.SampledDate)).ToList();
         }
 
+        // Một query cờ "bắt buộc kiểm nghiệm khi xuất TQ" cho các lô đi Trung Quốc của trang.
+        var chinaProductIds = lots.Where(l => l.DestinationMarket == ChinaMarket).Select(l => l.ProductId).Distinct().ToList();
+        var requiresLabByProduct = new HashSet<Guid>();
+        if (chinaProductIds.Count > 0)
+        {
+            var pq = (await _productRepository.GetQueryableAsync())
+                .Where(p => chinaProductIds.Contains(p.Id) && p.RequiresLabTestForChina)
+                .Select(p => p.Id);
+            requiresLabByProduct = (await AsyncExecuter.ToListAsync(pq)).ToHashSet();
+        }
+
         for (var i = 0; i < lots.Count; i++)
         {
             var lot = lots[i];
@@ -297,7 +308,7 @@ public class LotAppService : ArilyAppService, ILotAppService
             if (tests != null && tests.Any(t => t.Result == LabTestResult.Fail))
                 warnings.Add(LotComplianceWarnings.LabTestFailed);
 
-            if (lot.DestinationMarket == ChinaMarket)
+            if (lot.DestinationMarket == ChinaMarket && requiresLabByProduct.Contains(lot.ProductId))
             {
                 if (!HasPass(tests, LabAnalyte.Cadmium))
                     warnings.Add(LotComplianceWarnings.MissingLabTestCadmium);

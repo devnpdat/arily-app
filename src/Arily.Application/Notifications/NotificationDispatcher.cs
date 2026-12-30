@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Arily.Consents;
 using Arily.Enums;
+using Arily.FarmerLinks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Volo.Abp.Data;
@@ -35,6 +36,7 @@ public class NotificationDispatcher : ITransientDependency
     private readonly IAsyncQueryableExecuter _executer;
     private readonly ILogger<NotificationDispatcher> _logger;
     private readonly IConfiguration _configuration;
+    private readonly IRepository<FarmerAccessLink, Guid> _linkRepository;
 
     public NotificationDispatcher(
         IRepository<NotificationOutbox, Guid> outboxRepository,
@@ -44,8 +46,10 @@ public class NotificationDispatcher : ITransientDependency
         IStringEncryptionService encryption,
         IAsyncQueryableExecuter executer,
         ILogger<NotificationDispatcher> logger,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IRepository<FarmerAccessLink, Guid> linkRepository)
     {
+        _linkRepository = linkRepository;
         _configuration = configuration;
         _outboxRepository = outboxRepository;
         _enqueuer = enqueuer;
@@ -168,6 +172,25 @@ public class NotificationDispatcher : ITransientDependency
             await _enqueuer.WriteLogAsync(outbox, attemptNo, outbox.Channel, NotificationLogResult.Skipped,
                 NotificationFailureKind.NoConsent, "NO_CONSENT", null, 0);
             return;
+        }
+
+        // Link công nợ: kiểm lại link còn hiệu lực ngay trước khi gửi (có thể hết hạn/bị thu hồi trong lúc chờ).
+        if (outbox.SubjectType == NotificationOutbox.SubjectDebtLink)
+        {
+            var link = await _linkRepository.FindAsync(outbox.SubjectId);
+            var reason = link == null ? "LINK_NOT_FOUND"
+                : link.IsRevoked ? "LINK_REVOKED"
+                : link.IsExpiredAt(now) ? "LINK_EXPIRED"
+                : null;
+            if (reason != null)
+            {
+                outbox.Cancel(NotificationFailureKind.Permanent, reason);
+                outbox.ScrubPayload();
+                await _outboxRepository.UpdateAsync(outbox, autoSave: true);
+                await _enqueuer.WriteLogAsync(outbox, attemptNo, outbox.Channel, NotificationLogResult.Skipped,
+                    NotificationFailureKind.Permanent, reason, "Link công nợ không còn hiệu lực, huỷ tin.", 0);
+                return;
+            }
         }
 
         var sender = _senderResolver.Resolve(outbox.Channel);

@@ -30,6 +30,9 @@ public class Product : FullAuditedAggregateRoot<Guid>, IMultiTenant
     /// <summary>Mã HS (Harmonized System) dùng khi xuất hồ sơ EUDR, ví dụ "0901" hoặc "0901.11". Null nếu chưa khai.</summary>
     public string? HsCode { get; private set; }
 
+    /// <summary>Sản phẩm bắt buộc có phiếu kiểm nghiệm Cadmium/Auramine O khi xuất sang Trung Quốc (vd sầu riêng). Mặc định true (giữ hành vi cũ), tắt tường minh cho sản phẩm không cần.</summary>
+    public bool RequiresLabTestForChina { get; set; } = true;
+
     protected Product() { }
 
     public Product(Guid id, Guid? tenantId, Guid productCategoryId, Guid unitOfMeasureId, string code, string name) : base(id)

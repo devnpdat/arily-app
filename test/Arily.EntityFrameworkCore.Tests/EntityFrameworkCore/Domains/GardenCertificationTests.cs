@@ -281,13 +281,18 @@ public class GardenCertificationTests : ArilyEntityFrameworkCoreTestBase
     }
 
     private async Task<Guid> SeedLotAsync(Guid farmerId, Guid? gardenId, string? market = null,
-        string? gac = null, string? phc = null, DateOnly? harvest = null)
+        string? gac = null, string? phc = null, DateOnly? harvest = null, bool requiresLab = false)
     {
         var id = Guid.NewGuid();
+        var productId = Guid.NewGuid();
         await WithUnitOfWorkAsync(async () =>
         {
+            if (requiresLab)
+                await GetRequiredService<IRepository<Arily.Catalog.Product, Guid>>().InsertAsync(
+                    new Arily.Catalog.Product(productId, _currentTenant.Id, Guid.NewGuid(), Guid.NewGuid(),
+                        "P-" + productId.ToString("N")[..12], "Sau rieng"));
             var lot = new Lot(id, _currentTenant.Id, "L-" + id.ToString("N")[..12], Guid.NewGuid(), farmerId,
-                Guid.NewGuid(), Guid.NewGuid(), 100m, DateTime.UtcNow);
+                productId, Guid.NewGuid(), 100m, DateTime.UtcNow);
             lot.SetSource(Guid.NewGuid(), gardenId);
             lot.SetOrigin(gac, phc, harvest, market);
             await _lots.InsertAsync(lot);
@@ -304,7 +309,7 @@ public class GardenCertificationTests : ArilyEntityFrameworkCoreTestBase
         var farmer = Guid.NewGuid();
         var domestic = await SeedLotAsync(farmer, null, "VN");
         var noMarket = await SeedLotAsync(farmer, null);
-        var exportEmpty = await SeedLotAsync(farmer, null, "cn");
+        var exportEmpty = await SeedLotAsync(farmer, null, "cn", requiresLab: true);
         var exportFull = await SeedLotAsync(farmer, null, "US", "AA-1", "PH-1", Today);
         var exportNoHarvest = await SeedLotAsync(farmer, null, "JP", "AA-1", "PH-1");
 

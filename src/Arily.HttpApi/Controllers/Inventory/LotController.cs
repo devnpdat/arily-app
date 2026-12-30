@@ -72,7 +72,7 @@ public class LotController : ArilyController
     }
 
     [HttpPut("{id:guid}/origin")]
-    [Authorize(ArilyPermissions.Lots.Create)]
+    [Authorize(ArilyPermissions.Lots.EditOrigin)]
     public async Task<LotDto> UpdateOriginAsync(Guid id, [FromBody] UpdateLotOriginDto input)
     {
         _logger.LogInformation("UpdateLotOrigin: id={Id}", id);
