@@ -23,6 +23,9 @@ public class EInvoiceParty
     public string? TaxCode { get; set; }
     public string Name { get; set; } = null!;
     public string? Address { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public string? BankAccount { get; set; }
 }
 
 public class EInvoiceLine

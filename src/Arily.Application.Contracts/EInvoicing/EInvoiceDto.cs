@@ -38,6 +38,29 @@ public class GetEInvoiceListInput : PagedAndSortedResultRequestDto
     public EInvoiceStatus? Status { get; set; }
 }
 
+/// <summary>Thông tin người bán trên hoá đơn điện tử của tenant hiện tại.</summary>
+public class EInvoiceSellerSettingsDto
+{
+    [System.ComponentModel.DataAnnotations.StringLength(256)]
+    public string? Name { get; set; }
+
+    /// <summary>10 số, 13 số hoặc "10 số-3 số". Lưu dạng chuẩn hoá.</summary>
+    [System.ComponentModel.DataAnnotations.StringLength(20)]
+    public string? TaxCode { get; set; }
+
+    [System.ComponentModel.DataAnnotations.StringLength(500)]
+    public string? Address { get; set; }
+
+    [System.ComponentModel.DataAnnotations.StringLength(30)]
+    public string? Phone { get; set; }
+
+    [System.ComponentModel.DataAnnotations.StringLength(256)]
+    public string? Email { get; set; }
+
+    [System.ComponentModel.DataAnnotations.StringLength(100)]
+    public string? BankAccount { get; set; }
+}
+
 public class CancelEInvoiceInput
 {
     public string Reason { get; set; } = null!;

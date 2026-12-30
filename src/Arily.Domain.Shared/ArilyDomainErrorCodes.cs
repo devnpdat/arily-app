@@ -158,6 +158,8 @@ public static class ArilyDomainErrorCodes
     public const string EInvoiceCancelReasonRequired = "Arily:EInvoice:CancelReasonRequired";
     public const string EInvoiceProviderError = "Arily:EInvoice:ProviderError";
     public const string EInvoiceTotalMismatch = "Arily:EInvoice:TotalMismatch";
+    public const string EInvoiceSellerInfoMissing = "Arily:EInvoice:SellerInfoMissing";
+    public const string EInvoiceSellerTaxCodeInvalid = "Arily:EInvoice:SellerTaxCodeInvalid";
     public const string SalesOrderHasEInvoice = "Arily:SalesOrder:HasEInvoice";
 
     // P3-02: hồ sơ vùng trồng, chứng nhận vườn, hồ sơ xuất khẩu của lô

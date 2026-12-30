@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Arily.Permissions;
+using Arily.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
+using Volo.Abp.SettingManagement;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Repositories;
 
@@ -17,10 +19,19 @@ public class EInvoiceAppService : ArilyAppService, IEInvoiceAppService
     private readonly IRepository<EInvoice, Guid> _repository;
     private readonly EInvoiceManager _manager;
 
-    public EInvoiceAppService(IRepository<EInvoice, Guid> repository, EInvoiceManager manager)
+    private readonly EInvoiceSellerProvider _sellerProvider;
+    private readonly ISettingManager _settingManager;
+
+    public EInvoiceAppService(
+        IRepository<EInvoice, Guid> repository,
+        EInvoiceManager manager,
+        EInvoiceSellerProvider sellerProvider,
+        ISettingManager settingManager)
     {
         _repository = repository;
         _manager = manager;
+        _sellerProvider = sellerProvider;
+        _settingManager = settingManager;
     }
 
     public async Task<EInvoiceDto> GetAsync(Guid id)
@@ -59,6 +70,45 @@ public class EInvoiceAppService : ArilyAppService, IEInvoiceAppService
         var invoice = await _manager.RetryAsync(id);
         return ObjectMapper.Map<EInvoice, EInvoiceDto>(invoice);
     }
+
+    [Authorize(ArilyPermissions.EInvoices.Settings)]
+    public async Task<EInvoiceSellerSettingsDto> GetSellerSettingsAsync()
+    {
+        var seller = await _sellerProvider.GetAsync();
+        return ToDto(seller);
+    }
+
+    [Authorize(ArilyPermissions.EInvoices.Settings)]
+    public async Task<EInvoiceSellerSettingsDto> UpdateSellerSettingsAsync(EInvoiceSellerSettingsDto input)
+    {
+        // Chuẩn hoá và kiểm tra MST trước khi ghi bất kỳ trường nào.
+        var taxCode = EInvoiceSellerProvider.NormalizeTaxCode(input.TaxCode);
+
+        await SetAsync(ArilySettings.EInvoiceSellerName, input.Name);
+        await SetAsync(ArilySettings.EInvoiceSellerTaxCode, taxCode);
+        await SetAsync(ArilySettings.EInvoiceSellerAddress, input.Address);
+        await SetAsync(ArilySettings.EInvoiceSellerPhone, input.Phone);
+        await SetAsync(ArilySettings.EInvoiceSellerEmail, input.Email);
+        await SetAsync(ArilySettings.EInvoiceSellerBankAccount, input.BankAccount);
+
+        return await GetSellerSettingsAsync();
+    }
+
+    private Task SetAsync(string name, string? value)
+    {
+        var trimmed = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        return _settingManager.SetForCurrentTenantAsync(name, trimmed);
+    }
+
+    private static EInvoiceSellerSettingsDto ToDto(EInvoiceParty seller) => new()
+    {
+        Name = seller.Name,
+        TaxCode = seller.TaxCode,
+        Address = seller.Address,
+        Phone = seller.Phone,
+        Email = seller.Email,
+        BankAccount = seller.BankAccount
+    };
 
     [Authorize(ArilyPermissions.EInvoices.Cancel)]
     public async Task<EInvoiceDto> CancelAsync(Guid id, CancelEInvoiceInput input)

@@ -79,6 +79,7 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         var eInvoices = g.AddPermission(ArilyPermissions.EInvoices.Default, L("Permission:EInvoices"));
         eInvoices.AddChild(ArilyPermissions.EInvoices.Issue, L("Permission:EInvoices.Issue"));
         eInvoices.AddChild(ArilyPermissions.EInvoices.Cancel, L("Permission:EInvoices.Cancel"));
+        eInvoices.AddChild(ArilyPermissions.EInvoices.Settings, L("Permission:EInvoices.Settings"));
 
         // Disputes (P1-03)
         var disputes = g.AddPermission(ArilyPermissions.Disputes.Default, L("Permission:Disputes"));

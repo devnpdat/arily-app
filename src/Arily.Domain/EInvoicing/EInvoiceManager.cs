@@ -6,7 +6,6 @@ using Arily.Catalog;
 using Arily.Crm;
 using Arily.Enums;
 using Arily.Sales;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Volo.Abp;
 using Volo.Abp.Data;
@@ -27,13 +26,16 @@ public class EInvoiceManager : DomainService
 {
     private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(10);
 
+    /// <summary>Hoá đơn Pending lâu hơn mức này coi như treo (tiến trình chết giữa chừng) và được worker thử lại.</summary>
+    private static readonly TimeSpan StuckPendingAfter = TimeSpan.FromMinutes(5);
+
     private readonly IRepository<EInvoice, Guid> _repository;
     private readonly IRepository<SalesOrder, Guid> _orderRepository;
     private readonly IRepository<Customer, Guid> _customerRepository;
     private readonly IRepository<Product, Guid> _productRepository;
     private readonly IAbpDistributedLock _distributedLock;
     private readonly EInvoiceProviderResolver _providerResolver;
-    private readonly IConfiguration _configuration;
+    private readonly EInvoiceSellerProvider _sellerProvider;
 
     public EInvoiceManager(
         IRepository<EInvoice, Guid> repository,
@@ -42,7 +44,7 @@ public class EInvoiceManager : DomainService
         IRepository<Product, Guid> productRepository,
         IAbpDistributedLock distributedLock,
         EInvoiceProviderResolver providerResolver,
-        IConfiguration configuration)
+        EInvoiceSellerProvider sellerProvider)
     {
         _repository = repository;
         _orderRepository = orderRepository;
@@ -50,7 +52,7 @@ public class EInvoiceManager : DomainService
         _productRepository = productRepository;
         _distributedLock = distributedLock;
         _providerResolver = providerResolver;
-        _configuration = configuration;
+        _sellerProvider = sellerProvider;
     }
 
     /// <summary>
@@ -72,6 +74,9 @@ public class EInvoiceManager : DomainService
             throw new BusinessException(ArilyDomainErrorCodes.EInvoiceOrderStatusInvalid);
 
         var provider = _providerResolver.Resolve();
+
+        // Thiếu tên/MST người bán thì dừng ngay, chưa tạo hoá đơn.
+        await _sellerProvider.GetRequiredAsync();
 
         var customerQuery = await _customerRepository.GetQueryableAsync();
         var customer = await AsyncExecuter.FirstOrDefaultAsync(customerQuery.Where(x => x.Id == order.CustomerId))
@@ -102,8 +107,11 @@ public class EInvoiceManager : DomainService
         return invoice;
     }
 
-    /// <summary>Thử lại hoá đơn Failed (tối đa <see cref="EInvoice.MaxAttempts"/> lần gọi provider tính cả lần đầu).</summary>
-    public async Task<EInvoice> RetryAsync(Guid id)
+    /// <summary>
+    /// Thử lại hoá đơn Failed (tối đa <paramref name="maxAttempts"/> lần gọi provider tính cả lần đầu;
+    /// mặc định <see cref="EInvoice.MaxAttempts"/>).
+    /// </summary>
+    public async Task<EInvoice> RetryAsync(Guid id, int? maxAttempts = null)
     {
         var invoice = await _repository.GetAsync(id);
         await AcquireLockAsync(invoice.SalesOrderId);
@@ -114,7 +122,7 @@ public class EInvoiceManager : DomainService
             return invoice;
         if (invoice.Status != EInvoiceStatus.Failed && invoice.Status != EInvoiceStatus.Pending)
             throw new BusinessException(ArilyDomainErrorCodes.EInvoiceStatusInvalid);
-        if (!invoice.CanRetry)
+        if (invoice.AttemptCount >= (maxAttempts ?? EInvoice.MaxAttempts))
             throw new BusinessException(ArilyDomainErrorCodes.EInvoiceRetryExhausted);
 
         var provider = _providerResolver.ResolveByName(invoice.Provider);
@@ -133,6 +141,67 @@ public class EInvoiceManager : DomainService
         await CallProviderAsync(invoice, provider, order);
         await _repository.UpdateAsync(invoice, autoSave: true);
         return invoice;
+    }
+
+    /// <summary>
+    /// Thử lại các hoá đơn đến hạn của tenant hiện tại (dùng cho worker nền). Mỗi hoá đơn chạy trong UoW riêng qua <see cref="RetryAsync"/>,
+    /// nên lỗi một hoá đơn không chặn hoá đơn khác; xung đột đồng thời (khoá bận, concurrency stamp) thì bỏ qua hoá đơn đó.
+    /// Chỉ ghi Id hoá đơn và mã lỗi vào log.
+    /// </summary>
+    public async Task<EInvoiceRetryBatchResult> RetryDueAsync(DateTime now, int maxRetries, int batchSize = 50)
+    {
+        var result = new EInvoiceRetryBatchResult();
+        var uowManager = LazyServiceProvider.LazyGetRequiredService<IUnitOfWorkManager>();
+
+        List<Guid> ids;
+        using (var uow = uowManager.Begin(requiresNew: true))
+        {
+            var stuckBefore = now - StuckPendingAfter;
+            var query = await _repository.GetQueryableAsync();
+            ids = await AsyncExecuter.ToListAsync(
+                query.Where(x => x.AttemptCount < maxRetries
+                                 && ((x.Status == EInvoiceStatus.Failed
+                                      && ((x.NextRetryAt != null && x.NextRetryAt <= now)
+                                          || (x.NextRetryAt == null && x.LastError != "ORDER_CHANGED")))
+                                     || (x.Status == EInvoiceStatus.Pending && x.CreationTime <= stuckBefore)))
+                    .OrderBy(x => x.NextRetryAt ?? x.CreationTime)
+                    .Select(x => x.Id)
+                    .Take(batchSize));
+            await uow.CompleteAsync();
+        }
+
+        foreach (var id in ids)
+        {
+            result.Processed++;
+            try
+            {
+                using var uow = uowManager.Begin(requiresNew: true);
+                var invoice = await RetryAsync(id, maxRetries);
+                await uow.CompleteAsync();
+                if (invoice.Status == EInvoiceStatus.Issued)
+                    result.Issued++;
+                else
+                    result.Failed++;
+            }
+            catch (AbpDbConcurrencyException)
+            {
+                result.Skipped++;
+                Logger.LogInformation("E-invoice retry skipped (concurrent update): {InvoiceId}", id);
+            }
+            catch (BusinessException ex) when (ex.Code == ArilyDomainErrorCodes.EInvoiceBusy)
+            {
+                result.Skipped++;
+                Logger.LogInformation("E-invoice retry skipped (busy): {InvoiceId}", id);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                result.Failed++;
+                var code = ex is BusinessException be ? be.Code : ex.GetType().Name;
+                Logger.LogWarning("E-invoice retry error: {InvoiceId} {ErrorCode}", id, code);
+            }
+        }
+
+        return result;
     }
 
     /// <summary>Huỷ hoá đơn đã Issued, qua đúng provider đã phát hành. Provider lỗi thì hoá đơn giữ nguyên Issued.</summary>
@@ -241,12 +310,12 @@ public class EInvoiceManager : DomainService
             else
             {
                 // Chỉ lưu mã lỗi: thông điệp của provider có thể chứa dữ liệu người mua.
-                invoice.MarkFailed(result.ErrorCode);
+                invoice.MarkFailed(result.ErrorCode, Clock.Now + EInvoice.RetryBackoff(invoice.AttemptCount + 1));
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            invoice.MarkFailed("EXCEPTION:" + ex.GetType().Name);
+            invoice.MarkFailed("EXCEPTION:" + ex.GetType().Name, Clock.Now + EInvoice.RetryBackoff(invoice.AttemptCount + 1));
         }
 
         if (invoice.Status == EInvoiceStatus.Failed)
@@ -276,13 +345,7 @@ public class EInvoiceManager : DomainService
         return new EInvoiceIssueRequest
         {
             IdempotencyKey = invoice.IdempotencyKey,
-            // TODO: seller phải lấy theo tenant khi nối provider thật (hiện lấy từ cấu hình App:EInvoice:Seller:*).
-            Seller = new EInvoiceParty
-            {
-                TaxCode = _configuration["App:EInvoice:Seller:TaxCode"],
-                Name = _configuration["App:EInvoice:Seller:Name"] ?? string.Empty,
-                Address = _configuration["App:EInvoice:Seller:Address"]
-            },
+            Seller = await _sellerProvider.GetRequiredAsync(),
             Buyer = new EInvoiceParty
             {
                 TaxCode = invoice.BuyerTaxCode,

@@ -50,6 +50,9 @@ public class EInvoice : FullAuditedAggregateRoot<Guid>, IMultiTenant
     /// <summary>Số lần gọi provider đã thất bại.</summary>
     public int AttemptCount { get; private set; }
 
+    /// <summary>Thời điểm sớm nhất worker nền được thử lại (lùi theo lũy thừa). Null: chưa đặt hoặc đã phát hành.</summary>
+    public DateTime? NextRetryAt { get; private set; }
+
     public string? BuyerTaxCode { get; private set; }
     public string? BuyerLegalName { get; private set; }
     public string BuyerName { get; private set; } = null!;
@@ -92,6 +95,15 @@ public class EInvoice : FullAuditedAggregateRoot<Guid>, IMultiTenant
         Status = EInvoiceStatus.Pending;
     }
 
+    private static readonly int[] RetryBackoffMinutes = { 1, 5, 15, 60, 240 };
+
+    /// <summary>Thời gian chờ trước lần thử lại sau <paramref name="failedAttempts"/> lần lỗi: 1, 5, 15, 60, rồi 240 phút.</summary>
+    public static TimeSpan RetryBackoff(int failedAttempts)
+    {
+        var index = Math.Clamp(failedAttempts - 1, 0, RetryBackoffMinutes.Length - 1);
+        return TimeSpan.FromMinutes(RetryBackoffMinutes[index]);
+    }
+
     public bool CanRetry => (Status == EInvoiceStatus.Failed || Status == EInvoiceStatus.Pending) && AttemptCount < MaxAttempts;
 
     public void MarkIssued(string providerInvoiceId, string invoiceSeries, string invoiceNo, DateTime issuedAt, string? lookupCode)
@@ -103,12 +115,14 @@ public class EInvoice : FullAuditedAggregateRoot<Guid>, IMultiTenant
         IssuedAt = issuedAt;
         LookupCode = Truncate(lookupCode, LookupCodeMaxLength);
         LastError = null;
+        NextRetryAt = null;
     }
 
-    public void MarkFailed(string? errorCode)
+    public void MarkFailed(string? errorCode, DateTime? nextRetryAt = null)
     {
         Status = EInvoiceStatus.Failed;
         AttemptCount++;
+        NextRetryAt = nextRetryAt;
         var code = UnsafeErrorChars.Replace(errorCode ?? string.Empty, string.Empty);
         LastError = Truncate(string.IsNullOrEmpty(code) ? "UNKNOWN" : code, LastErrorMaxLength);
     }

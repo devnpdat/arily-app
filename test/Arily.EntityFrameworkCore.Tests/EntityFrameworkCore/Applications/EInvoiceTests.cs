@@ -11,6 +11,7 @@ using Shouldly;
 using Volo.Abp;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.MultiTenancy;
+using Volo.Abp.SettingManagement;
 using Xunit;
 
 namespace Arily.EntityFrameworkCore.Applications;
@@ -78,6 +79,11 @@ public class EInvoiceTests : ArilyEntityFrameworkCoreTestBase
 
     private async Task<SalesOrderDto> CreateConfirmedOrderAsync(string orderNo, Guid? customerId = null, decimal discount = 0m)
     {
+        // Phát hành hoá đơn cần tên và MST người bán.
+        var settings = GetRequiredService<ISettingManager>();
+        await settings.SetGlobalAsync(Arily.Settings.ArilySettings.EInvoiceSellerName, "Cong ty ban hang");
+        await settings.SetGlobalAsync(Arily.Settings.ArilySettings.EInvoiceSellerTaxCode, "0301234567");
+
         var p = await SeedProductAsync("P-" + orderNo);
         var order = await _orders.CreateAsync(NewInput(
             orderNo,

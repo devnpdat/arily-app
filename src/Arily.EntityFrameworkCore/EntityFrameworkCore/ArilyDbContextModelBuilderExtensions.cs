@@ -874,6 +874,7 @@ public static class ArilyDbContextModelBuilderExtensions
                 .IsUnique()
                 .HasDatabaseName("UX_EInvoices_IdempotencyKey");
             b.HasIndex(x => new { x.TenantId, x.Status });
+            b.HasIndex(x => new { x.TenantId, x.Status, x.NextRetryAt });
         });
 
         builder.Entity<CustomerDebtLedger>(b =>

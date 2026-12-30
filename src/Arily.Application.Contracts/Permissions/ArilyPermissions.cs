@@ -187,6 +187,7 @@ public static class ArilyPermissions
         public const string Default = GroupName + ".EInvoices";
         public const string Issue = Default + ".Issue";
         public const string Cancel = Default + ".Cancel";
+        public const string Settings = Default + ".Settings";
     }
 
     public static class CustomerDebtLedgers
