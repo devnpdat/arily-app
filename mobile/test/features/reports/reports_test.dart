@@ -97,7 +97,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Lưu'));
       await t.pumpAndSettle();
-      expect(find.text('Nhập số tiền tạm ứng'), findsOneWidget);
+      expect(find.text('Nhập số tiền'), findsOneWidget);
       expect(api.requests.where((r) => r.method == 'POST'), isEmpty);
     });
 
