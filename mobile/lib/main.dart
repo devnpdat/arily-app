@@ -12,7 +12,8 @@ import 'sync/sync_client.dart';
 import 'sync/sync_runner.dart';
 import 'ui/login_screen.dart';
 import 'ui/theme.dart';
-import 'ui/ticket_list_screen.dart';
+import 'api/rest_client.dart';
+import 'ui/home_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,11 +48,22 @@ class ArilyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loggedIn = context.select<AppState, bool>((s) => s.loggedIn);
-    return MaterialApp(
-      title: 'Arily Thương lái',
-      debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
-      home: loggedIn ? const TicketListScreen() : const LoginScreen(),
+    return Provider<RestClient>(
+      create: (c) {
+        final auth = c.read<AppState>().auth;
+        return RestClient(
+          baseUrlProvider: () => auth.baseUrl ?? 'http://localhost/',
+          httpClient: auth.httpClient,
+          tokenProvider: auth.tokenProvider,
+          refreshToken: auth.refresh,
+        );
+      },
+      child: MaterialApp(
+        title: 'Arily Thương lái',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        home: loggedIn ? const HomeShell() : const LoginScreen(),
+      ),
     );
   }
 }

@@ -53,6 +53,9 @@ class AuthService {
   }
 
   String? get baseUrl => _prefs.getString(_kBaseUrl);
+
+  /// http.Client dùng chung (RestClient gọi API online).
+  http.Client get httpClient => _http;
   String? get accessToken => _accessToken;
   String? get refreshToken => _refreshToken;
   String? get userName => _prefs.getString(_kUser);
