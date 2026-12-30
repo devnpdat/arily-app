@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_contract.dart';
+import 'server_config.dart';
 import 'token_store.dart';
 
 class AuthException implements Exception {
@@ -18,8 +19,11 @@ class AuthException implements Exception {
 /// (không nhạy cảm) lưu ở shared_preferences. Gọi [init] một lần trước khi dùng.
 /// Không bao giờ log token / mật khẩu.
 class AuthService {
-  AuthService(this._prefs, this._tokens, this._http);
+  AuthService(this._prefs, this._tokens, this._http, {String? defaultBaseUrl})
+      : defaultBaseUrl = defaultBaseUrl ?? ServerConfig.defaultBaseUrl;
 
+  /// Địa chỉ mặc định của bản build (dart-define ARILY_API_BASE_URL hoặc local).
+  final String defaultBaseUrl;
   final SharedPreferences _prefs;
   final TokenStore _tokens;
   final http.Client _http;
@@ -52,15 +56,27 @@ class AuthService {
     _refreshToken = await _tokens.read(_kRefresh);
   }
 
-  String? get baseUrl => _prefs.getString(_kBaseUrl);
+  /// URL người dùng đã lưu ở mục Nâng cao (null nếu đang dùng mặc định).
+  String? get savedBaseUrl {
+    final v = _prefs.getString(_kBaseUrl);
+    return (v == null || v.trim().isEmpty) ? null : v;
+  }
+
+  /// URL đang dùng: đã lưu > mặc định của bản build.
+  String get baseUrl => savedBaseUrl ?? defaultBaseUrl;
+
+  /// Xoá URL tuỳ chỉnh, quay về mặc định.
+  Future<void> resetBaseUrl() async {
+    await _prefs.remove(_kBaseUrl);
+  }
 
   /// http.Client dùng chung (RestClient gọi API online).
   http.Client get httpClient => _http;
   String? get accessToken => _accessToken;
   String? get refreshToken => _refreshToken;
   String? get userName => _prefs.getString(_kUser);
-  bool get isLoggedIn => (accessToken ?? '').isNotEmpty && (baseUrl ?? '').isNotEmpty;
-  bool get canRefresh => (refreshToken ?? '').isNotEmpty && (baseUrl ?? '').isNotEmpty;
+  bool get isLoggedIn => (accessToken ?? '').isNotEmpty && baseUrl.isNotEmpty;
+  bool get canRefresh => (refreshToken ?? '').isNotEmpty && baseUrl.isNotEmpty;
 
   Future<String?> tokenProvider() async => accessToken;
 
@@ -108,7 +124,12 @@ class AuthService {
     if (token == null || token.isEmpty) {
       throw AuthException('Máy chủ không trả token');
     }
-    await _prefs.setString(_kBaseUrl, baseUrl);
+    // Trùng mặc định thì không lưu, để bản build sau đổi mặc định vẫn có hiệu lực.
+    if (_sameUrl(baseUrl, defaultBaseUrl)) {
+      await _prefs.remove(_kBaseUrl);
+    } else {
+      await _prefs.setString(_kBaseUrl, baseUrl.trim());
+    }
     await _setAccess(token);
     final refresh = json?[ApiContract.tokenRefreshTokenKey] as String?;
     if (refresh != null && refresh.isNotEmpty) {
@@ -124,7 +145,7 @@ class AuthService {
   Future<bool> refresh() async {
     final base = baseUrl;
     final rt = refreshToken;
-    if (base == null || base.isEmpty || rt == null || rt.isEmpty) return false;
+    if (base.isEmpty || rt == null || rt.isEmpty) return false;
     http.Response res;
     try {
       res = await _postToken(base, {
@@ -158,6 +179,9 @@ class AuthService {
     await _tokens.delete(_kToken);
     await _tokens.delete(_kRefresh);
   }
+
+  static bool _sameUrl(String a, String b) =>
+      a.trim().replaceAll(RegExp(r'/+$'), '') == b.trim().replaceAll(RegExp(r'/+$'), '');
 
   Future<void> _setAccess(String v) async {
     await _tokens.write(_kToken, v);

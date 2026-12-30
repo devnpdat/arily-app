@@ -12,7 +12,20 @@ flutter test                # thuần Dart, không cần thiết bị
 flutter run                 # cần máy ảo/thiết bị Android hoặc iOS
 ```
 
-Lần đầu phải có mạng để đăng nhập (màn hình nhập địa chỉ máy chủ, tài khoản, mật khẩu) và kéo danh sách nông dân/sản phẩm/cân/giá. Sau đó cân và in offline.
+## Địa chỉ máy chủ
+
+URL máy chủ cài sẵn lúc build bằng `--dart-define=ARILY_API_BASE_URL=...`, màn đăng nhập chỉ hỏi tài khoản và mật khẩu. Ô URL nằm trong mục "Nâng cao" (có nút "Dùng mặc định"). Thứ tự ưu tiên: URL người dùng đã lưu > dart-define > `http://localhost/`.
+
+```
+# dev (không truyền gì = http://localhost/; máy ảo Android dùng http://10.0.2.2:<cổng>/)
+flutter run --dart-define=ARILY_API_BASE_URL=http://10.0.2.2:44300/
+# prod (TODO: https://api.arily.vn/ là placeholder, thay bằng domain thật khi có)
+flutter build apk --release --dart-define=ARILY_API_BASE_URL=https://api.arily.vn/
+```
+
+Không dùng Android flavor, nên `flutter build apk --release` (ký bằng key.properties) giữ nguyên. Hằng số nằm ở `lib/auth/server_config.dart`.
+
+Lần đầu phải có mạng để đăng nhập (tài khoản, mật khẩu) và kéo danh sách nông dân/sản phẩm/cân/giá. Sau đó cân và in offline.
 
 ## Gắn plugin Bluetooth
 

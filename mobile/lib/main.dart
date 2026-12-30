@@ -24,7 +24,7 @@ Future<void> main() async {
   await auth.init();
   final client = SyncClient(
     // Địa chỉ máy chủ đọc lại mỗi lần gọi, vì người dùng nhập lúc đăng nhập.
-    baseUrlProvider: () => auth.baseUrl ?? 'http://localhost/',
+    baseUrlProvider: () => auth.baseUrl,
     httpClient: httpClient,
     store: store,
     tokenProvider: auth.tokenProvider,
@@ -52,7 +52,7 @@ class ArilyApp extends StatelessWidget {
       create: (c) {
         final auth = c.read<AppState>().auth;
         return RestClient(
-          baseUrlProvider: () => auth.baseUrl ?? 'http://localhost/',
+          baseUrlProvider: () => auth.baseUrl,
           httpClient: auth.httpClient,
           tokenProvider: auth.tokenProvider,
           refreshToken: auth.refresh,

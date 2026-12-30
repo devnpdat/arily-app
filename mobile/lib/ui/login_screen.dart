@@ -20,7 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    _url.text = context.read<AppState>().auth.baseUrl ?? 'https://';
+    _url.text = context.read<AppState>().auth.baseUrl;
     _user.text = context.read<AppState>().auth.userName ?? '';
   }
 
@@ -30,6 +30,12 @@ class _LoginScreenState extends State<LoginScreen> {
     _user.dispose();
     _pass.dispose();
     super.dispose();
+  }
+
+  Future<void> _useDefault() async {
+    final auth = context.read<AppState>().auth;
+    await auth.resetBaseUrl();
+    if (mounted) setState(() => _url.text = auth.defaultBaseUrl);
   }
 
   Future<void> _submit() async {
@@ -53,12 +59,6 @@ class _LoginScreenState extends State<LoginScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          TextField(
-            controller: _url,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(labelText: 'Địa chỉ máy chủ'),
-          ),
-          const SizedBox(height: 16),
           TextField(controller: _user, decoration: const InputDecoration(labelText: 'Tài khoản')),
           const SizedBox(height: 16),
           TextField(
@@ -66,7 +66,25 @@ class _LoginScreenState extends State<LoginScreen> {
             obscureText: true,
             decoration: const InputDecoration(labelText: 'Mật khẩu'),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          ExpansionTile(
+            title: const Text('Nâng cao'),
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            children: [
+              TextField(
+                controller: _url,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(labelText: 'Địa chỉ máy chủ'),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(onPressed: _useDefault, child: const Text('Dùng mặc định')),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),

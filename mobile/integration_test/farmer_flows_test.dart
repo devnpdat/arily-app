@@ -192,7 +192,7 @@ Future<Harness> _launch(WidgetTester tester) async {
   final auth = AuthService(prefs, MemoryTokenStore(), httpClient);
   await auth.init();
   final client = SyncClient(
-    baseUrlProvider: () => auth.baseUrl ?? 'http://localhost/',
+    baseUrlProvider: () => auth.baseUrl,
     httpClient: httpClient,
     store: store,
     tokenProvider: auth.tokenProvider,
@@ -247,6 +247,8 @@ Future<void> _type(WidgetTester tester, String label, String text) async {
 void _hideKeyboard() => FocusManager.instance.primaryFocus?.unfocus();
 
 Future<void> _login(WidgetTester tester, Harness h, {String password = _pass}) async {
+  await tester.tap(find.text('Nâng cao'));
+  await tester.pumpAndSettle();
   await _type(tester, 'Địa chỉ máy chủ', h.backend.baseUrl);
   await _type(tester, 'Tài khoản', _user);
   await _type(tester, 'Mật khẩu', password);
