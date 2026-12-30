@@ -1,6 +1,11 @@
 using System;
+using System.Reflection;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Volo.Abp.DependencyInjection;
+using Volo.Abp.DistributedLocking;
 using Arily.Catalog;
 using Arily.Consents;
 using Arily.Crm;
@@ -266,6 +271,96 @@ public class LotTraceTests : ArilyEntityFrameworkCoreTestBase
         finally
         {
             store.Reset();
+        }
+    }
+
+    [Fact]
+    public async Task Create_Maps_Unique_Violation_On_Insert_To_LotTraceLinkConflict()
+    {
+        using (_currentTenant.Change(Guid.NewGuid()))
+        {
+            var lotId = await SetupLotAsync("T20", withConsent: false);
+            var service = CreateServiceWithFailingInsert(new DbUpdateException(
+                "save failed", new Exception("SQLite Error 19: 'UNIQUE constraint failed: AppLotTraceLinks.TenantId, AppLotTraceLinks.LotId'.")));
+
+            var ex = await Should.ThrowAsync<BusinessException>(() => WithUnitOfWorkAsync(() => service.CreateAsync(lotId)));
+            ex.Code.ShouldBe(ArilyDomainErrorCodes.LotTraceLinkConflict);
+        }
+    }
+
+    [Fact]
+    public async Task Create_Does_Not_Map_Non_Unique_DbUpdateException()
+    {
+        using (_currentTenant.Change(Guid.NewGuid()))
+        {
+            var lotId = await SetupLotAsync("T21", withConsent: false);
+            var service = CreateServiceWithFailingInsert(new DbUpdateException(
+                "save failed", new Exception("FOREIGN KEY constraint failed")));
+
+            await Should.ThrowAsync<DbUpdateException>(() => WithUnitOfWorkAsync(() => service.CreateAsync(lotId)));
+        }
+    }
+
+    [Fact]
+    public async Task Create_Does_Not_Map_Unique_Message_Without_DbUpdateException()
+    {
+        using (_currentTenant.Change(Guid.NewGuid()))
+        {
+            var lotId = await SetupLotAsync("T22", withConsent: false);
+            var service = CreateServiceWithFailingInsert(new InvalidOperationException("unique something"));
+
+            await Should.ThrowAsync<InvalidOperationException>(() => WithUnitOfWorkAsync(() => service.CreateAsync(lotId)));
+        }
+    }
+
+    [Theory]
+    [InlineData("UX_LotTraceLinks_Tenant_Lot_Active", true)]
+    [InlineData("duplicate key violates unique constraint (SQLSTATE 23505)", true)]
+    [InlineData("23505", true)]
+    [InlineData("timeout expired", false)]
+    public void IsActiveLinkUniqueViolation_Detects_By_Message_Through_Inner_Exception(string message, bool expected)
+    {
+        var method = typeof(LotTraceAppService).GetMethod(
+            "IsActiveLinkUniqueViolation", BindingFlags.NonPublic | BindingFlags.Static);
+        method.ShouldNotBeNull();
+
+        var ex = new DbUpdateException("save failed", new Exception("outer", new Exception(message)));
+        ((bool)method!.Invoke(null, new object[] { ex })!).ShouldBe(expected);
+    }
+
+    /// <summary>Dựng service thật nhưng repository link ném lỗi khi Insert, mô phỏng request thua cuộc đua unique index.</summary>
+    private LotTraceAppService CreateServiceWithFailingInsert(Exception insertError)
+    {
+        var proxy = DispatchProxy.Create<IRepository<LotTraceLink, Guid>, FailingInsertRepositoryProxy>();
+        var p = (FailingInsertRepositoryProxy)(object)proxy;
+        p.Target = _linkRepository;
+        p.Error = insertError;
+
+        return new LotTraceAppService(
+            _lotRepository, proxy, GetRequiredService<IConfiguration>(), GetRequiredService<IAbpDistributedLock>())
+        {
+            LazyServiceProvider = GetRequiredService<IAbpLazyServiceProvider>()
+        };
+    }
+
+    public class FailingInsertRepositoryProxy : DispatchProxy
+    {
+        public object Target { get; set; } = null!;
+        public Exception Error { get; set; } = null!;
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            if (targetMethod!.Name == "InsertAsync")
+                throw Error;
+            try
+            {
+                return targetMethod.Invoke(Target, args);
+            }
+            catch (TargetInvocationException e) when (e.InnerException != null)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+                throw;
+            }
         }
     }
 

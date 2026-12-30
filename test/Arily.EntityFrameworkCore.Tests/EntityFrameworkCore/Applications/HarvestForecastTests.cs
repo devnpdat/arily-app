@@ -326,6 +326,41 @@ public class HarvestForecastTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Calendar_Farmer_Without_ProvinceCode_Has_Null_Region_Is_Counted_And_Excluded_By_Province_Filter()
+    {
+        var s = await SetupAsync("NP");
+        using (_currentTenant.Change(s.TenantId))
+        {
+            var monday = FutureMonday();
+            var noProvince = await CreateFarmerAsync("NPA"); // ProvinceCode = null
+            var withProvince = await CreateFarmerAsync("NPB", "79");
+            await Staff(StaffInput(noProvince, s.ProductId, monday, monday.AddDays(2), 70));
+            await Staff(StaffInput(withProvince, s.ProductId, monday.AddDays(1), monday.AddDays(3), 30));
+
+            var all = await WithUnitOfWorkAsync(() => _appService.GetCalendarAsync(
+                new GetHarvestCalendarInput { From = monday, To = monday.AddDays(6) }));
+            all.Rows.Count.ShouldBe(2);
+
+            var nullRow = all.Rows.Single(x => x.RegionCode == null);
+            nullRow.ForecastCount.ShouldBe(1);
+            nullRow.FarmerCount.ShouldBe(1);
+            nullRow.TotalEstimatedKg.ShouldBe(70m);
+            all.Rows.Single(x => x.RegionCode == "79").TotalEstimatedKg.ShouldBe(30m);
+
+            var filtered = await WithUnitOfWorkAsync(() => _appService.GetCalendarAsync(
+                new GetHarvestCalendarInput { From = monday, To = monday.AddDays(6), ProvinceCode = "79" }));
+            filtered.Rows.Count.ShouldBe(1);
+            filtered.Rows[0].RegionCode.ShouldBe("79");
+            filtered.Rows.ShouldNotContain(x => x.RegionCode == null);
+
+            // Tỉnh không có dự báo nào: không lấy dòng không rõ tỉnh.
+            var none = await WithUnitOfWorkAsync(() => _appService.GetCalendarAsync(
+                new GetHarvestCalendarInput { From = monday, To = monday.AddDays(6), ProvinceCode = "01" }));
+            none.Rows.ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
     public async Task Calendar_Does_Not_Leak_Farmer_Pii()
     {
         var s = await SetupAsync("P");
