@@ -2457,6 +2457,9 @@ namespace Arily.Migrations
                     b.Property<decimal>("NetAmount")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<DateTime?>("NextRetryAt")
+                        .HasColumnType("timestamp without time zone");
+
                     b.Property<string>("Provider")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -2494,6 +2497,8 @@ namespace Arily.Migrations
                         .HasFilter("\"IsDeleted\" = false AND \"Status\" <> 4");
 
                     b.HasIndex("TenantId", "Status");
+
+                    b.HasIndex("TenantId", "Status", "NextRetryAt");
 
                     b.ToTable("AppEInvoices", (string)null);
                 });
