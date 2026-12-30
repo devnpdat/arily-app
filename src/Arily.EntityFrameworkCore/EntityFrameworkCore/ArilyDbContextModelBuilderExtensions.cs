@@ -9,6 +9,7 @@ using Arily.FarmerLinks;
 using Arily.Finance;
 using Arily.Inventory;
 using Arily.Notifications;
+using Arily.Privacy;
 using Arily.Sales;
 using Microsoft.EntityFrameworkCore;
 using Volo.Abp;
@@ -290,14 +291,17 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.Code).IsRequired().HasMaxLength(50);
             b.Property(x => x.FullName).IsRequired().HasMaxLength(200);
             b.Property(x => x.NickName).HasMaxLength(100);
-            b.Property(x => x.PhoneNumber).IsRequired().HasMaxLength(20);
+            b.Property(x => x.PhoneNumber).IsRequired().HasMaxLength(PiiColumns.MaxLength)
+                .HasConversion(new PiiValueConverter());
+            b.Property(x => x.PhoneHash).HasMaxLength(PiiColumns.HashLength);
             b.Property(x => x.ProvinceCode).HasMaxLength(20);
             b.Property(x => x.DistrictCode).HasMaxLength(20);
             b.Property(x => x.WardCode).HasMaxLength(20);
-            b.Property(x => x.Address).HasMaxLength(500);
+            b.Property(x => x.Address).HasMaxLength(PiiColumns.MaxLength)
+                .HasConversion(new PiiValueConverter());
             b.Property(x => x.Note).HasMaxLength(1000);
             b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
-            b.HasIndex(x => new { x.TenantId, x.PhoneNumber });
+            b.HasIndex(x => new { x.TenantId, x.PhoneHash });
             b.HasIndex(x => new { x.TenantId, x.Status });
         });
 
@@ -398,12 +402,16 @@ public static class ArilyDbContextModelBuilderExtensions
             b.ConfigureByConvention();
             b.Property(x => x.Code).IsRequired().HasMaxLength(50);
             b.Property(x => x.FullName).IsRequired().HasMaxLength(200);
-            b.Property(x => x.PhoneNumber).HasMaxLength(20);
+            b.Property(x => x.PhoneNumber).HasMaxLength(PiiColumns.MaxLength)
+                .HasConversion(new PiiValueConverter());
+            b.Property(x => x.PhoneHash).HasMaxLength(PiiColumns.HashLength);
+            b.HasIndex(x => new { x.TenantId, x.PhoneHash });
             b.Property(x => x.Email).HasMaxLength(200);
             b.Property(x => x.CustomerType).HasMaxLength(50);
             b.Property(x => x.ProvinceCode).HasMaxLength(20);
             b.Property(x => x.DistrictCode).HasMaxLength(20);
-            b.Property(x => x.Address).HasMaxLength(500);
+            b.Property(x => x.Address).HasMaxLength(PiiColumns.MaxLength)
+                .HasConversion(new PiiValueConverter());
             b.Property(x => x.Note).HasMaxLength(1000);
             b.Property(x => x.TaxCode).HasMaxLength(Customer.TaxCodeMaxLength);
             b.Property(x => x.LegalName).HasMaxLength(Customer.LegalNameMaxLength);

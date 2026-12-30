@@ -10,7 +10,22 @@ public class Customer : FullAuditedAggregateRoot<Guid>, IMultiTenant
     public Guid? TenantId { get; set; }
     public string Code { get; set; } = null!;
     public string FullName { get; set; } = null!;
-    public string? PhoneNumber { get; set; }
+    private string? _phoneNumber;
+
+    /// <summary>SĐT (mã hoá khi lưu DB). Gán giá trị sẽ tự cập nhật <see cref="PhoneHash"/>.</summary>
+    public string? PhoneNumber
+    {
+        get => _phoneNumber;
+        set
+        {
+            _phoneNumber = value;
+            PhoneHash = Arily.Privacy.PiiPhone.ComputeHash(value);
+        }
+    }
+
+    /// <summary>Blind index (HMAC-SHA256 hex) của SĐT đã chuẩn hoá.</summary>
+    public string? PhoneHash { get; set; }
+
     public string? Email { get; set; }
 
     /// <summary>Loại khách: Vựa, Chợ đầu mối, Siêu thị, Doanh nghiệp</summary>

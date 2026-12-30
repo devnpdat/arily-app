@@ -33,7 +33,7 @@ public class FarmerAppService : ArilyAppService, IFarmerAppService
 
         var entity = await _repository.GetAsync(id);
         var dto = ObjectMapper.Map<Farmer, FarmerDto>(entity);
-        await _redis.StringSetAsync(key, dto, RedisTtl.MasterData);
+        await _redis.StringSetAsync(key, dto, RedisTtl.PersonalData);
         return await MaskPhoneAsync(dto);
     }
 
@@ -83,16 +83,26 @@ public class FarmerAppService : ArilyAppService, IFarmerAppService
             var entities = (await _repository.GetQueryableAsync()).OrderBy(x => x.FullName).ToList();
             allItems = ObjectMapper.Map<List<Farmer>, List<FarmerDto>>(entities);
             var entries = allItems.Select(x => (x.Id.ToString(), x)).ToList();
-            await _redis.HashLoadAsync(hashKey, entries, RedisTtl.MasterData);
+            await _redis.HashLoadAsync(hashKey, entries, RedisTtl.PersonalData);
         }
 
         var filtered = allItems.AsEnumerable();
         if (!input.Filter.IsNullOrWhiteSpace())
-            filtered = filtered.Where(x =>
-                x.FullName.Contains(input.Filter!) ||
-                x.Code.Contains(input.Filter!) ||
-                x.PhoneNumber.Contains(input.Filter!) ||
-                (x.NickName != null && x.NickName.Contains(input.Filter!)));
+        {
+            if (PiiPhone.LooksLikePhone(input.Filter))
+            {
+                // P1-11: lọc theo SĐT là khớp chính xác (so blind index của SĐT đã chuẩn hoá), không còn Contains.
+                var wantedHash = PiiPhone.ComputeHash(input.Filter);
+                filtered = filtered.Where(x => wantedHash != null && PiiPhone.ComputeHash(x.PhoneNumber) == wantedHash);
+            }
+            else
+            {
+                filtered = filtered.Where(x =>
+                    x.FullName.Contains(input.Filter!) ||
+                    x.Code.Contains(input.Filter!) ||
+                    (x.NickName != null && x.NickName.Contains(input.Filter!)));
+            }
+        }
         if (input.Status.HasValue)
             filtered = filtered.Where(x => x.Status == input.Status!.Value);
         if (!input.ProvinceCode.IsNullOrWhiteSpace())
@@ -122,8 +132,8 @@ public class FarmerAppService : ArilyAppService, IFarmerAppService
         await _repository.InsertAsync(entity);
         var dto = ObjectMapper.Map<Farmer, FarmerDto>(entity);
 
-        await _redis.StringSetAsync(RedisKeys.Farmer(CurrentTenant.Id, entity.Id), dto, RedisTtl.MasterData);
-        await _redis.HashSetAsync(RedisKeys.FarmerList(CurrentTenant.Id), entity.Id.ToString(), dto, RedisTtl.MasterData);
+        await _redis.StringSetAsync(RedisKeys.Farmer(CurrentTenant.Id, entity.Id), dto, RedisTtl.PersonalData);
+        await _redis.HashSetAsync(RedisKeys.FarmerList(CurrentTenant.Id), entity.Id.ToString(), dto, RedisTtl.PersonalData);
         return await MaskPhoneAsync(dto);
     }
 
@@ -145,8 +155,8 @@ public class FarmerAppService : ArilyAppService, IFarmerAppService
         await _repository.UpdateAsync(entity);
         var dto = ObjectMapper.Map<Farmer, FarmerDto>(entity);
 
-        await _redis.StringSetAsync(RedisKeys.Farmer(CurrentTenant.Id, id), dto, RedisTtl.MasterData);
-        await _redis.HashSetAsync(RedisKeys.FarmerList(CurrentTenant.Id), id.ToString(), dto, RedisTtl.MasterData);
+        await _redis.StringSetAsync(RedisKeys.Farmer(CurrentTenant.Id, id), dto, RedisTtl.PersonalData);
+        await _redis.HashSetAsync(RedisKeys.FarmerList(CurrentTenant.Id), id.ToString(), dto, RedisTtl.PersonalData);
         return await MaskPhoneAsync(dto);
     }
 

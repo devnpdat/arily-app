@@ -1,5 +1,9 @@
 ﻿using System;
+using Arily.Privacy;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Volo.Abp;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Arily.MultiTenancy;
 using Volo.Abp.AuditLogging;
@@ -62,6 +66,12 @@ public class ArilyDomainModule : AbpModule
 
         Configure<AbpClockOptions>(options => options.Kind = DateTimeKind.Utc);
 
+        // Khoá PII đọc từ biến môi trường / file khoá; thiếu khoá ở Production thì ném lỗi khi khởi động.
+        context.Services.AddSingleton(sp => PiiKeyRingFactory.Create(
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<IAbpHostEnvironment>(),
+            sp.GetRequiredService<ILogger<PiiProtector>>()));
+
         Configure<AbpMultiTenancyOptions>(options =>
         {
             options.IsEnabled = MultiTenancyConsts.IsEnabled;
@@ -70,5 +80,11 @@ public class ArilyDomainModule : AbpModule
 #if DEBUG
         context.Services.Replace(ServiceDescriptor.Singleton<IEmailSender, NullEmailSender>());
 #endif
+    }
+
+    public override void OnPreApplicationInitialization(ApplicationInitializationContext context)
+    {
+        // Gán accessor tĩnh cho EF ValueConverter / entity. Cũng là nơi fail-fast nếu thiếu khoá ở Production.
+        PiiProtectorAccessor.Initialize(context.ServiceProvider.GetRequiredService<IPiiProtector>());
     }
 }

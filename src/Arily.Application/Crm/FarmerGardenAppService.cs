@@ -47,7 +47,7 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
 
         var entity = await _gardenRepository.GetAsync(x => x.Id == id && x.FarmerId == farmerId);
         var dto = ObjectMapper.Map<FarmerGarden, FarmerGardenDto>(entity);
-        await _redis.StringSetAsync(key, dto, RedisTtl.MasterData);
+        await _redis.StringSetAsync(key, dto, RedisTtl.PersonalData);
         return dto;
     }
 
@@ -64,7 +64,7 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
                 .ToList();
             allItems = ObjectMapper.Map<List<FarmerGarden>, List<FarmerGardenDto>>(entities);
             var entries = allItems.Select(x => (x.Id.ToString(), x)).ToList();
-            await _redis.HashLoadAsync(hashKey, entries, RedisTtl.MasterData);
+            await _redis.HashLoadAsync(hashKey, entries, RedisTtl.PersonalData);
         }
 
         return new ListResultDto<FarmerGardenDto>(allItems.OrderBy(x => x.GardenName).ToList());
@@ -91,8 +91,8 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
         await _gardenRepository.InsertAsync(entity);
         var dto = ObjectMapper.Map<FarmerGarden, FarmerGardenDto>(entity);
 
-        await _redis.StringSetAsync(RedisKeys.FarmerGarden(CurrentTenant.Id, entity.Id), dto, RedisTtl.MasterData);
-        await _redis.HashSetAsync(RedisKeys.FarmerGardenList(CurrentTenant.Id, farmerId), entity.Id.ToString(), dto, RedisTtl.MasterData);
+        await _redis.StringSetAsync(RedisKeys.FarmerGarden(CurrentTenant.Id, entity.Id), dto, RedisTtl.PersonalData);
+        await _redis.HashSetAsync(RedisKeys.FarmerGardenList(CurrentTenant.Id, farmerId), entity.Id.ToString(), dto, RedisTtl.PersonalData);
         return dto;
     }
 
@@ -121,8 +121,8 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
         await _gardenRepository.UpdateAsync(entity);
         var dto = ObjectMapper.Map<FarmerGarden, FarmerGardenDto>(entity);
 
-        await _redis.StringSetAsync(RedisKeys.FarmerGarden(CurrentTenant.Id, id), dto, RedisTtl.MasterData);
-        await _redis.HashSetAsync(RedisKeys.FarmerGardenList(CurrentTenant.Id, farmerId), id.ToString(), dto, RedisTtl.MasterData);
+        await _redis.StringSetAsync(RedisKeys.FarmerGarden(CurrentTenant.Id, id), dto, RedisTtl.PersonalData);
+        await _redis.HashSetAsync(RedisKeys.FarmerGardenList(CurrentTenant.Id, farmerId), id.ToString(), dto, RedisTtl.PersonalData);
         return dto;
     }
 
@@ -142,8 +142,8 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
         await _gardenRepository.UpdateAsync(entity);
         var dto = ObjectMapper.Map<FarmerGarden, FarmerGardenDto>(entity);
 
-        await _redis.StringSetAsync(RedisKeys.FarmerGarden(CurrentTenant.Id, id), dto, RedisTtl.MasterData);
-        await _redis.HashSetAsync(RedisKeys.FarmerGardenList(CurrentTenant.Id, entity.FarmerId), id.ToString(), dto, RedisTtl.MasterData);
+        await _redis.StringSetAsync(RedisKeys.FarmerGarden(CurrentTenant.Id, id), dto, RedisTtl.PersonalData);
+        await _redis.HashSetAsync(RedisKeys.FarmerGardenList(CurrentTenant.Id, entity.FarmerId), id.ToString(), dto, RedisTtl.PersonalData);
         return dto;
     }
 

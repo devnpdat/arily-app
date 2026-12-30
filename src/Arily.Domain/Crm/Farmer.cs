@@ -11,7 +11,22 @@ public class Farmer : FullAuditedAggregateRoot<Guid>, IMultiTenant
     public string Code { get; set; } = null!;
     public string FullName { get; set; } = null!;
     public string? NickName { get; set; }
-    public string PhoneNumber { get; set; } = null!;
+    private string _phoneNumber = null!;
+
+    /// <summary>SĐT (mã hoá khi lưu DB). Gán giá trị sẽ tự cập nhật <see cref="PhoneHash"/>.</summary>
+    public string PhoneNumber
+    {
+        get => _phoneNumber;
+        set
+        {
+            _phoneNumber = value;
+            PhoneHash = Arily.Privacy.PiiPhone.ComputeHash(value);
+        }
+    }
+
+    /// <summary>Blind index (HMAC-SHA256 hex) của SĐT đã chuẩn hoá, dùng để tìm chính xác theo SĐT.</summary>
+    public string? PhoneHash { get; set; }
+
     public string? ProvinceCode { get; set; }
     public string? DistrictCode { get; set; }
     public string? WardCode { get; set; }
