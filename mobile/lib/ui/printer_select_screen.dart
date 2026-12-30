@@ -1,3 +1,6 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,7 +9,11 @@ import '../state/app_state.dart';
 
 /// Chọn máy in từ danh sách đã ghép đôi trong cài đặt Bluetooth của điện thoại.
 class PrinterSelectScreen extends StatefulWidget {
-  const PrinterSelectScreen({super.key});
+  /// [printer] và [isIOS] chỉ để test; bình thường lấy từ AppState và nền tảng hiện tại.
+  const PrinterSelectScreen({super.key, this.printer, this.isIOS});
+
+  final BluetoothThermalReceiptPrinter? printer;
+  final bool? isIOS;
 
   @override
   State<PrinterSelectScreen> createState() => _PrinterSelectScreenState();
@@ -16,7 +23,10 @@ class _PrinterSelectScreenState extends State<PrinterSelectScreen> {
   List<PairedPrinter>? _devices;
   String? _error;
 
+  bool get _isIOS => widget.isIOS ?? (!kIsWeb && Platform.isIOS);
+
   BluetoothThermalReceiptPrinter? get _printer {
+    if (widget.printer != null) return widget.printer;
     final p = context.read<AppState>().printer;
     return p is BluetoothThermalReceiptPrinter ? p : null;
   }
@@ -60,7 +70,27 @@ class _PrinterSelectScreenState extends State<PrinterSelectScreen> {
     final selectedMac = _printer?.selection.selectedMac;
     return Scaffold(
       appBar: AppBar(title: const Text('Chọn máy in')),
-      body: Builder(builder: (_) {
+      body: Column(
+        children: [
+          if (_isIOS)
+            Container(
+              width: double.infinity,
+              color: Colors.amber.shade100,
+              padding: const EdgeInsets.all(12),
+              child: const Text(
+                'iPhone chỉ in được máy in Bluetooth BLE. Máy in Bluetooth thường (SPP) chỉ dùng được trên Android. '
+                'Danh sách máy in đã thử: xem docs/ops/printers.md.',
+                style: TextStyle(fontSize: 16),
+              ),
+            ),
+          Expanded(child: _body(selectedMac)),
+        ],
+      ),
+    );
+  }
+
+  Widget _body(String? selectedMac) {
+    return Builder(builder: (_) {
         if (_error != null) {
           return Padding(
             padding: const EdgeInsets.all(16),
@@ -104,7 +134,6 @@ class _PrinterSelectScreenState extends State<PrinterSelectScreen> {
             );
           },
         );
-      }),
-    );
+    });
   }
 }

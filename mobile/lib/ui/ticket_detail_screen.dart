@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../data/models.dart';
 import '../receipt/receipt_builder.dart';
+import '../receipt/receipt_printer.dart';
 import '../state/app_state.dart';
 
 class TicketDetailScreen extends StatelessWidget {
@@ -69,20 +70,33 @@ class TicketDetailScreen extends StatelessWidget {
             child: FilledButton.icon(
               icon: const Icon(Icons.print, size: 30),
               label: const Text('In phiếu'),
-              onPressed: () async {
-                final messenger = ScaffoldMessenger.of(context);
-                try {
-                  await s.printTicket(item);
-                  messenger.showSnackBar(const SnackBar(content: Text('Đã gửi lệnh in')));
-                } catch (e) {
-                  messenger.showSnackBar(SnackBar(content: Text('Không in được: $e')));
-                }
-              },
+              onPressed: () => _print(context, s, item),
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// In phiếu; lỗi hiện thông báo tiếng Việt kèm nút "Thử lại".
+  static Future<void> _print(BuildContext context, AppState s, OutboxItem item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await s.printTicket(item);
+      messenger.showSnackBar(const SnackBar(content: Text('Đã gửi lệnh in')));
+    } catch (e) {
+      final msg = e is PrinterException ? e.message : 'Lỗi khi in. Thử lại hoặc chọn lại máy in.';
+      messenger.showSnackBar(SnackBar(
+        content: Text('Không in được: $msg'),
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: 'Thử lại',
+          onPressed: () {
+            if (context.mounted) _print(context, s, item);
+          },
+        ),
+      ));
+    }
   }
 
   static String _center(String t, int w) {
