@@ -98,6 +98,8 @@ public class ArilyDbContext :
     public DbSet<FarmerBankAccount> FarmerBankAccounts { get; set; }
     public DbSet<FarmerPaymentIntent> FarmerPaymentIntents { get; set; }
     public DbSet<BusinessExpense> BusinessExpenses { get; set; }
+    public DbSet<PurchaseStatement> PurchaseStatements { get; set; }
+    public DbSet<PurchaseStatementLine> PurchaseStatementLines { get; set; }
 
     #endregion
 

@@ -269,6 +269,18 @@
     "Arily:Sync:PayloadInvalid": "The item payload could not be read.",
     "Arily:Sync:PullTakeInvalid": "Take must be between 1 and 500.",
     "Arily:Sync:NotAllowed": "Your account is not allowed to do this.",
-    "Arily:Sync:ItemFailed": "A system error occurred while processing this item. Please try again later."
+    "Arily:Sync:ItemFailed": "A system error occurred while processing this item. Please try again later.",
+    "Permission:PurchaseStatements": "Purchase statements (form 01/TNDN)",
+    "Permission:PurchaseStatements.Create": "Create and delete draft purchase statements",
+    "Permission:PurchaseStatements.Lock": "Lock purchase statements",
+    "Permission:PurchaseStatements.Export": "Export purchase statements",
+    "Arily:PurchaseStatement:NotFound": "Purchase statement not found.",
+    "Arily:PurchaseStatement:Locked": "This purchase statement is locked and can no longer be changed or deleted.",
+    "Arily:PurchaseStatement:RangeInvalid": "The period is invalid: the end date must not be before the start date and the period must be at most 366 days.",
+    "Arily:PurchaseStatement:FieldInvalid": "A field is invalid or too long (place of purchase max 300 characters).",
+    "Arily:PurchaseStatement:NoOrders": "No confirmed or completed purchase orders in this period that are not already in a locked statement.",
+    "Arily:PurchaseStatement:TooManyLines": "The statement has more than 5,000 lines. Please choose a shorter period.",
+    "Arily:PurchaseStatement:OrderAlreadyLocked": "A purchase order in this statement already belongs to another locked statement. Recreate the lines before locking.",
+    "Arily:PurchaseStatement:NumberGenerationFailed": "Could not generate the statement number. Please try again."
   }
 }

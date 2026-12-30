@@ -120,6 +120,12 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
         // Dự báo thu hoạch (P3-06)
         var harvestForecasts = g.AddPermission(ArilyPermissions.HarvestForecasts.Default, L("Permission:HarvestForecasts"));
         harvestForecasts.AddChild(ArilyPermissions.HarvestForecasts.Manage, L("Permission:HarvestForecasts.Manage"));
+
+        // Bảng kê thu mua không hoá đơn (P2-02)
+        var purchaseStatements = g.AddPermission(ArilyPermissions.PurchaseStatements.Default, L("Permission:PurchaseStatements"));
+        purchaseStatements.AddChild(ArilyPermissions.PurchaseStatements.Create, L("Permission:PurchaseStatements.Create"));
+        purchaseStatements.AddChild(ArilyPermissions.PurchaseStatements.Lock, L("Permission:PurchaseStatements.Lock"));
+        purchaseStatements.AddChild(ArilyPermissions.PurchaseStatements.Export, L("Permission:PurchaseStatements.Export"));
     }
 
     private static void AddCrud(PermissionGroupDefinition g, string defaultPerm, string name)

@@ -270,6 +270,18 @@
     "Arily:Sync:PayloadInvalid": "Nội dung phiếu không đọc được. Vui lòng kiểm tra lại dữ liệu.",
     "Arily:Sync:PullTakeInvalid": "Số bản ghi mỗi lần tải phải từ 1 đến 500.",
     "Arily:Sync:NotAllowed": "Tài khoản của bạn chưa được cấp quyền thực hiện thao tác này.",
-    "Arily:Sync:ItemFailed": "Hệ thống gặp lỗi khi xử lý phiếu này. Vui lòng thử lại sau."
+    "Arily:Sync:ItemFailed": "Hệ thống gặp lỗi khi xử lý phiếu này. Vui lòng thử lại sau.",
+    "Permission:PurchaseStatements": "Bảng kê thu mua không hoá đơn (mẫu 01/TNDN)",
+    "Permission:PurchaseStatements.Create": "Tạo, tạo lại và xoá bảng kê nháp",
+    "Permission:PurchaseStatements.Lock": "Khoá bảng kê thu mua",
+    "Permission:PurchaseStatements.Export": "Xuất bảng kê thu mua",
+    "Arily:PurchaseStatement:NotFound": "Không tìm thấy bảng kê thu mua.",
+    "Arily:PurchaseStatement:Locked": "Bảng kê đã khoá, không thể sửa hoặc xoá.",
+    "Arily:PurchaseStatement:RangeInvalid": "Kỳ bảng kê không hợp lệ: ngày kết thúc không được trước ngày bắt đầu và tối đa 366 ngày.",
+    "Arily:PurchaseStatement:FieldInvalid": "Dữ liệu không hợp lệ hoặc quá dài (địa điểm thu mua tối đa 300 ký tự).",
+    "Arily:PurchaseStatement:NoOrders": "Không có đơn mua đã xác nhận hoặc hoàn tất trong kỳ này mà chưa nằm trong bảng kê đã khoá.",
+    "Arily:PurchaseStatement:TooManyLines": "Bảng kê vượt quá 5.000 dòng. Vui lòng chọn kỳ ngắn hơn.",
+    "Arily:PurchaseStatement:OrderAlreadyLocked": "Có đơn mua trong bảng kê này đã thuộc bảng kê khác đã khoá. Hãy tạo lại dòng trước khi khoá.",
+    "Arily:PurchaseStatement:NumberGenerationFailed": "Không cấp được số bảng kê. Vui lòng thử lại."
   }
 }

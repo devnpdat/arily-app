@@ -233,4 +233,13 @@ public static class ArilyDomainErrorCodes
     public const string SyncPullTakeInvalid = "Arily:Sync:PullTakeInvalid";
     public const string SyncNotAllowed = "Arily:Sync:NotAllowed";
     public const string SyncItemFailed = "Arily:Sync:ItemFailed";
+    // Bảng kê thu mua không hoá đơn (P2-02)
+    public const string PurchaseStatementNotFound = "Arily:PurchaseStatement:NotFound";
+    public const string PurchaseStatementLocked = "Arily:PurchaseStatement:Locked";
+    public const string PurchaseStatementRangeInvalid = "Arily:PurchaseStatement:RangeInvalid";
+    public const string PurchaseStatementFieldInvalid = "Arily:PurchaseStatement:FieldInvalid";
+    public const string PurchaseStatementNoOrders = "Arily:PurchaseStatement:NoOrders";
+    public const string PurchaseStatementTooManyLines = "Arily:PurchaseStatement:TooManyLines";
+    public const string PurchaseStatementOrderAlreadyLocked = "Arily:PurchaseStatement:OrderAlreadyLocked";
+    public const string PurchaseStatementNumberGenerationFailed = "Arily:PurchaseStatement:NumberGenerationFailed";
 }

@@ -358,6 +358,39 @@ public static class ArilyDbContextModelBuilderExtensions
             b.HasIndex(x => new { x.TenantId, x.ExpenseDate }).HasDatabaseName("IX_BusinessExpenses_Tenant_Date");
         });
 
+        builder.Entity<PurchaseStatement>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "PurchaseStatements", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.No).IsRequired().HasMaxLength(PurchaseStatement.NoMaxLength);
+            b.Property(x => x.Status).HasConversion<int>();
+            b.Property(x => x.PlaceOfPurchase).HasMaxLength(PurchaseStatement.PlaceMaxLength);
+            b.Property(x => x.PreparedByName).HasMaxLength(PurchaseStatement.PreparedByNameMaxLength);
+            b.Property(x => x.TotalAmount).HasColumnType("numeric(18,0)");
+            b.HasIndex(x => new { x.TenantId, x.No }).IsUnique().HasFilter("\"IsDeleted\" = false")
+                .HasDatabaseName("UX_PurchaseStatements_Tenant_No");
+            b.HasIndex(x => new { x.TenantId, x.PeriodFrom })
+                .HasDatabaseName("IX_PurchaseStatements_Tenant_PeriodFrom");
+        });
+
+        builder.Entity<PurchaseStatementLine>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "PurchaseStatementLines", ArilyConsts.DbSchema);
+            b.Property(x => x.SellerName).IsRequired().HasMaxLength(PurchaseStatementLine.SellerNameMaxLength);
+            b.Property(x => x.SellerAddress).HasMaxLength(PurchaseStatementLine.AddressMaxLength);
+            b.Property(x => x.ItemName).IsRequired().HasMaxLength(PurchaseStatementLine.ItemNameMaxLength);
+            b.Property(x => x.QuantityKg).HasColumnType("numeric(18,3)");
+            b.Property(x => x.UnitPrice).HasColumnType("numeric(18,2)");
+            b.Property(x => x.Amount).HasColumnType("numeric(18,0)");
+            // PurchaseStatement không có collection Lines (dòng được quản lý qua repository riêng) nên chỉ khai báo FK một chiều.
+            b.HasOne<PurchaseStatement>().WithMany().HasForeignKey(x => x.StatementId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => new { x.TenantId, x.StatementId }).HasDatabaseName("IX_PurchaseStatementLines_Tenant_Statement");
+            // Một đơn mua chỉ thuộc tối đa một bảng kê đã khoá: LockedPurchaseOrderId chỉ có giá trị khi bảng kê Locked.
+            b.HasIndex(x => new { x.TenantId, x.LockedPurchaseOrderId }).IsUnique()
+                .HasFilter("\"LockedPurchaseOrderId\" IS NOT NULL")
+                .HasDatabaseName("UX_PurchaseStatementLines_Tenant_LockedOrder");
+        });
+
         builder.Entity<Customer>(b =>
         {
             b.ToTable(ArilyConsts.DbTablePrefix + "Customers", ArilyConsts.DbSchema);

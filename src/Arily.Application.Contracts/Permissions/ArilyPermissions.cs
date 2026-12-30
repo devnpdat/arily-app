@@ -256,6 +256,15 @@ public static class ArilyPermissions
         public const string Manage = Default + ".Manage";
     }
 
+    // Bảng kê thu mua không hoá đơn, mẫu 01/TNDN (P2-02)
+    public static class PurchaseStatements
+    {
+        public const string Default = GroupName + ".PurchaseStatements";
+        public const string Create = Default + ".Create";
+        public const string Lock = Default + ".Lock";
+        public const string Export = Default + ".Export";
+    }
+
     public static class Pii
     {
         public const string Default = GroupName + ".Pii";
