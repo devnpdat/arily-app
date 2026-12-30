@@ -491,6 +491,60 @@ public class NotificationOutboxTests : ArilyEntityFrameworkCoreTestBase
         }
     }
 
+    /// <summary>Biên cửa sổ yên lặng mặc định 21:00–06:00 giờ VN ([21:00, 06:00)), kênh SMS.</summary>
+    [Theory]
+    [InlineData(13, 59, false)] // 20:59 VN: gửi
+    [InlineData(14, 0, true)]   // 21:00 VN: hoãn
+    [InlineData(22, 59, true)]  // 05:59 VN: hoãn
+    [InlineData(23, 0, false)]  // 06:00 VN: gửi
+    [InlineData(5, 0, false)]   // 12:00 VN: gửi
+    public async Task Dispatch_Sms_Quiet_Window_Boundaries(int utcHour, int utcMinute, bool deferred)
+    {
+        using (_currentTenant.Change(Guid.NewGuid()))
+        {
+            var (farmerId, _) = await SetupAsync("ZaloZns,PrintOnly", withConsent: true);
+            await _consentAppService.GrantAsync(farmerId, new GrantConsentInput
+            {
+                Purpose = ConsentPurpose.TicketNotification,
+                Channel = ConsentChannel.SmsBrandname,
+                CollectedVia = ConsentCollectedVia.InApp,
+                ClientRequestId = Guid.NewGuid()
+            });
+
+            var now = new DateTime(2999, 1, 1, utcHour, utcMinute, 0, DateTimeKind.Utc);
+            var smsId = Guid.NewGuid();
+            await WithUnitOfWorkAsync(() => _outboxRepository.InsertAsync(NotificationOutbox.Create(
+                smsId, _currentTenant.Id, Guid.NewGuid(), "sms-edge-" + smsId, NotificationChannel.SmsBrandname,
+                NotificationOutbox.TemplateWeighingTicketV1, 1, NotificationOutbox.SubjectWeighingTicket,
+                Guid.NewGuid(), farmerId,
+                GetRequiredService<Volo.Abp.Security.Encryption.IStringEncryptionService>().Encrypt(Phone)!,
+                new string('a', NotificationOutbox.RecipientHashLength),
+                "091***678", "{}", 3, now.AddMinutes(-1))));
+
+            var sms = new FakeSender();
+            // ZNS outbox từ SetupAsync (nếu có) dùng sender riêng, không ảnh hưởng đếm của SMS.
+            await RunAsync(CreateDispatcher(new FakeSender(), quietHours: true, sms: sms), now);
+
+            var o = (await GetOutboxesAsync()).Single(x => x.Id == smsId);
+            if (deferred)
+            {
+                sms.Calls.ShouldBe(0);
+                o.Status.ShouldBe(NotificationStatus.Pending);
+                o.AttemptCount.ShouldBe(0);
+                o.NextAttemptAt.ShouldBeGreaterThan(now);
+                // Hoãn tới hết giờ yên lặng (06:00 VN = 23:00 UTC), cộng tối đa 15 phút.
+                var endUtc = QuietHours.NextAllowedUtc(now);
+                o.NextAttemptAt.ShouldBeGreaterThanOrEqualTo(endUtc);
+                o.NextAttemptAt.ShouldBeLessThanOrEqualTo(endUtc.AddMinutes(15));
+            }
+            else
+            {
+                sms.Calls.ShouldBe(1);
+                o.Status.ShouldBe(NotificationStatus.Sent);
+            }
+        }
+    }
+
     // ---------- Helpers ----------
 
     /// <summary>Mặc định tắt giờ yên lặng để test không phụ thuộc giờ chạy; test giờ yên lặng truyền quietHours: true.</summary>

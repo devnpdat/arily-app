@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Arily.Enums;
 using Volo.Abp.Application.Dtos;
 
@@ -23,4 +24,9 @@ public class SalesOrderDto : FullAuditedEntityDto<Guid>
     public string? Note { get; set; }
     public DateTime? StockIssuedAt { get; set; }
     public List<SalesOrderDetailDto> Details { get; set; } = new();
+
+    /// <summary>
+    /// Số dòng không gắn lô. Dòng này không trừ kho khi giao (hành vi giữ nguyên); số này để giao diện cảnh báo người dùng.
+    /// </summary>
+    public int UnallocatedLineCount => Details.Count(d => d.LotId == null);
 }

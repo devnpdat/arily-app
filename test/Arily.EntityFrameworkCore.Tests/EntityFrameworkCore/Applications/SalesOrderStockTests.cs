@@ -136,6 +136,35 @@ public class SalesOrderStockTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Deliver_Reports_Unallocated_Line_Count_And_Only_Issues_Allocated_Lines()
+    {
+        var p = await SeedProductAsync("SP-ST6");
+        var lot = await SeedLotAsync("LOT-ST6", p, 100m);
+        var id = await CreateConfirmedAsync("SO-ST6", Line(p, 10m, lot), Line(p, 5m, null), Line(p, 7m, null));
+
+        var dto = await _service.DeliverAsync(id);
+
+        dto.UnallocatedLineCount.ShouldBe(2);
+        dto.StockIssuedAt.ShouldNotBeNull();
+        (await LotQtyAsync(lot)).ShouldBe(90m);
+        (await OnHandAsync(lot)).ShouldBe(90m);
+    }
+
+    [Fact]
+    public async Task Deliver_Twice_In_Two_Separate_Uows_Should_Issue_Once_And_Reject_Second()
+    {
+        var p = await SeedProductAsync("SP-ST7");
+        var lot = await SeedLotAsync("LOT-ST7", p, 100m);
+        var id = await CreateConfirmedAsync("SO-ST7", Line(p, 30m, lot));
+
+        await WithUnitOfWorkAsync(() => _service.DeliverAsync(id));
+        await Should.ThrowAsync<UserFriendlyException>(() => WithUnitOfWorkAsync(() => _service.DeliverAsync(id)));
+
+        (await LotQtyAsync(lot)).ShouldBe(70m);
+        (await OnHandAsync(lot)).ShouldBe(70m);
+    }
+
+    [Fact]
     public async Task Deliver_Twice_Should_Fail_And_Not_Issue_Again()
     {
         var p = await SeedProductAsync("SP-ST4");

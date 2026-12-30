@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,4 +19,13 @@ public interface IFarmerMediaStore
 
     /// <summary>Xoá tệp; khoá không hợp lệ hoặc không tồn tại thì bỏ qua.</summary>
     Task DeleteAsync(string key, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Liệt kê các tệp hợp lệ (đúng định dạng khoá của store) trong thư mục gốc, kèm thời điểm ghi cuối (UTC).
+    /// Bỏ qua mọi mục khác (thư mục con, tên lạ). Dùng cho việc dọn tệp mồ côi.
+    /// </summary>
+    Task<IReadOnlyList<FarmerMediaFileInfo>> ListAsync(CancellationToken cancellationToken = default);
 }
+
+/// <summary>Khoá tệp và thời điểm ghi cuối (UTC) của tệp trong <see cref="IFarmerMediaStore"/>.</summary>
+public sealed record FarmerMediaFileInfo(string Key, DateTime LastModifiedUtc);
