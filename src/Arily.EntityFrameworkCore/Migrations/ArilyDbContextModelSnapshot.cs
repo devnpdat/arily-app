@@ -1581,6 +1581,9 @@ namespace Arily.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
 
+                    b.Property<DateTime?>("AnonymizedAt")
+                        .HasColumnType("timestamp without time zone");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -1622,6 +1625,9 @@ namespace Arily.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsAnonymized")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
@@ -1888,6 +1894,38 @@ namespace Arily.Migrations
                         .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("AppGardenCertifications", (string)null);
+                });
+
+            modelBuilder.Entity("Arily.DataSubjects.DataSubjectRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FarmerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("RequestedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("TenantId");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "FarmerId", "RequestedAt");
+
+                    b.ToTable("AppDataSubjectRequests", (string)null);
                 });
 
             modelBuilder.Entity("Arily.Disputes.DeductionReason", b =>
