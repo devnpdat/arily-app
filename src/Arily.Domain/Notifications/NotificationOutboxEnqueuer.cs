@@ -120,6 +120,8 @@ public class NotificationOutboxEnqueuer : ITransientDependency
 
         var order = await _orderRepository.GetAsync(ticket.PurchaseOrderId);
         var farmer = await _farmerRepository.GetAsync(order.FarmerId);
+        if (farmer.IsAnonymized)
+            return null; // P2-08: nông dân đã ẩn danh, không xếp tin
         var product = await _productRepository.FindAsync(order.ProductId);
 
         // Đơn giá <= 0 nghĩa là chưa chốt giá: không hiện "0đ" cho nông dân.
@@ -280,7 +282,7 @@ public class NotificationOutboxEnqueuer : ITransientDependency
             return Stop(PriceCommitmentEnqueueStatus.AlreadyEnqueued);
 
         var farmer = await _farmerRepository.FindAsync(farmerId);
-        if (farmer == null || !PhoneNumberNormalizer.TryNormalize(farmer.PhoneNumber, out var e164))
+        if (farmer == null || farmer.IsAnonymized || !PhoneNumberNormalizer.TryNormalize(farmer.PhoneNumber, out var e164))
             return Stop(PriceCommitmentEnqueueStatus.InvalidPhone);
 
         var anyConsent = false;
@@ -358,7 +360,7 @@ public class NotificationOutboxEnqueuer : ITransientDependency
         if (!await _consentChecker.HasConsentAsync(farmer.Id, ConsentPurpose.DebtView, ConsentChannel.WebLink))
             return (DebtLinkEnqueueStatus.NoDebtViewConsent, null);
 
-        if (!PhoneNumberNormalizer.TryNormalize(farmer.PhoneNumber, out var e164))
+        if (farmer.IsAnonymized || !PhoneNumberNormalizer.TryNormalize(farmer.PhoneNumber, out var e164))
             return (DebtLinkEnqueueStatus.InvalidPhone, null);
 
         var anyChannelConsent = false;
@@ -446,7 +448,7 @@ public class NotificationOutboxEnqueuer : ITransientDependency
         if (await ExistsAsync(key))
             return PriceAlertEnqueueStatus.AlreadyEnqueued;
 
-        if (!PhoneNumberNormalizer.TryNormalize(farmer.PhoneNumber, out var e164))
+        if (farmer.IsAnonymized || !PhoneNumberNormalizer.TryNormalize(farmer.PhoneNumber, out var e164))
             return PriceAlertEnqueueStatus.InvalidPhone;
 
         var anyConsent = false;
@@ -532,7 +534,7 @@ public class NotificationOutboxEnqueuer : ITransientDependency
 
         var farmer = await _farmerRepository.GetAsync(dispute.FarmerId);
 
-        if (!PhoneNumberNormalizer.TryNormalize(farmer.PhoneNumber, out var e164))
+        if (farmer.IsAnonymized || !PhoneNumberNormalizer.TryNormalize(farmer.PhoneNumber, out var e164))
             return (DisputeResultEnqueueStatus.InvalidPhone, null);
 
         var anyChannelConsent = false;

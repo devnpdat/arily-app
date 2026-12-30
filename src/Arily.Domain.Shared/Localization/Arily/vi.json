@@ -296,6 +296,13 @@
     "Arily:FarmingDiary:NotFound": "Không tìm thấy nhật ký hoặc tệp.",
     "Arily:FarmingDiary:RangeInvalid": "Khoảng ngày không hợp lệ hoặc dài quá 366 ngày.",
     "Arily:Payment:BankAccountChanged": "Tài khoản nhận tiền của nông dân đã đổi sau khi tạo mã QR này. Hãy huỷ lệnh thanh toán và tạo lệnh mới.",
-    "Permission:Lots.EditOrigin": "Sửa nguồn gốc lô"
+    "Permission:Lots.EditOrigin": "Sửa nguồn gốc lô",
+    "Arily:DataSubject:ConfirmCodeMismatch": "Mã xác nhận không khớp mã hoặc tên nông dân.",
+    "Arily:DataSubject:AlreadyAnonymized": "Nông dân này đã được ẩn danh hoá trước đó.",
+    "Arily:DataSubject:ReasonRequired": "Cần nhập lý do ẩn danh hoá.",
+    "Arily:Farmer:AnonymizedCannotUpdate": "Nông dân đã ẩn danh hoá, không thể sửa thông tin.",
+    "Permission:DataSubject": "Quyền của chủ thể dữ liệu",
+    "Permission:DataSubject.Export": "Xuất toàn bộ dữ liệu của nông dân",
+    "Permission:DataSubject.Anonymize": "Ẩn danh hoá nông dân"
   }
 }

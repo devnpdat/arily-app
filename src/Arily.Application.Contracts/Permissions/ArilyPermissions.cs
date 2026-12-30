@@ -280,4 +280,12 @@ public static class ArilyPermissions
         public const string Default = GroupName + ".Pii";
         public const string ViewFullPhone = Default + ".ViewFullPhone";
     }
+
+    /// <summary>P2-08: quyền của chủ thể dữ liệu. Anonymize không cấp cho vai trò thường mặc định.</summary>
+    public static class DataSubject
+    {
+        public const string Default = GroupName + ".DataSubject";
+        public const string Export = Default + ".Export";
+        public const string Anonymize = Default + ".Anonymize";
+    }
 }

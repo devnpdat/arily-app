@@ -62,4 +62,16 @@ public class FarmerBankAccount : FullAuditedAggregateRoot<Guid>, IMultiTenant
         AccountNumberLast4 = accountNumber[^4..];
         AccountHolderName = holder;
     }
+
+    /// <summary>
+    /// Ẩn danh hoá theo yêu cầu chủ thể dữ liệu: che số tài khoản (giữ 4 số cuối để đối soát),
+    /// thay tên chủ TK, ngừng dùng. Gán thẳng, không qua validate của Update.
+    /// </summary>
+    public void Anonymize(string holderName)
+    {
+        AccountNumber = "****" + AccountNumberLast4;
+        AccountHolderName = holderName;
+        IsActive = false;
+        IsDefault = false;
+    }
 }

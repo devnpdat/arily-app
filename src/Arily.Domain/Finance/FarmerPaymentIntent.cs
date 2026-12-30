@@ -85,6 +85,26 @@ public class FarmerPaymentIntent : FullAuditedAggregateRoot<Guid>, IMultiTenant
         return true;
     }
 
+    /// <summary>
+    /// Ẩn danh hoá ảnh chụp tài khoản: giữ BIN và 4 số cuối, thay tên chủ TK. Giữ nguyên tên khoá JSON, số tiền và trạng thái.
+    /// </summary>
+    public void AnonymizeAccountSnapshot(string holderName)
+    {
+        string bin = "", last4 = "";
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(AccountSnapshotJson);
+            if (doc.RootElement.TryGetProperty("Bin", out var b)) bin = b.GetString() ?? "";
+            if (doc.RootElement.TryGetProperty("Last4", out var l)) last4 = l.GetString() ?? "";
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Snapshot hỏng: vẫn ghi đè để không giữ lại tên cũ.
+        }
+
+        AccountSnapshotJson = System.Text.Json.JsonSerializer.Serialize(new { Bin = bin, Last4 = last4, Holder = holderName });
+    }
+
     public void Cancel()
     {
         if (Status != PaymentIntentStatus.Pending)

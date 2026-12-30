@@ -51,4 +51,29 @@ public class Farmer : FullAuditedAggregateRoot<Guid>, IMultiTenant
         ReputationScore = 0;
         Status = FarmerStatus.Active;
     }
+
+    // ── P2-08: quyền của chủ thể dữ liệu (NĐ 13/2023). Phần dưới đây thêm riêng, không đụng các thuộc tính trên. ──
+
+    public const string AnonymizedFullName = "Đã ẩn danh";
+    public const string AnonymizedPhonePrefix = "ANON-";
+
+    public bool IsAnonymized { get; private set; }
+    public DateTime? AnonymizedAt { get; private set; }
+
+    /// <summary>Ghi đè toàn bộ thông tin định danh và văn bản tự do. Mã nông dân (Code) giữ nguyên để đối soát sổ sách.</summary>
+    public void Anonymize(DateTime now)
+    {
+        FullName = AnonymizedFullName;
+        PhoneNumber = AnonymizedPhonePrefix + Id.ToString("N")[..8];
+        NickName = null;
+        ProvinceCode = null;
+        DistrictCode = null;
+        WardCode = null;
+        Address = null;
+        Latitude = null;
+        Longitude = null;
+        Note = null;
+        IsAnonymized = true;
+        AnonymizedAt = now;
+    }
 }

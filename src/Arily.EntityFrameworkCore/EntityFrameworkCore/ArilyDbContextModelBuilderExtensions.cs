@@ -34,6 +34,22 @@ public static class ArilyDbContextModelBuilderExtensions
         builder.ConfigureFarmerLinks();
         builder.ConfigureNotifications();
         builder.ConfigurePriceBoard();
+        builder.ConfigureDataSubjects();
+    }
+
+    // ──────────────────────────────────────────────
+    // DATA SUBJECT REQUESTS (P2-08)
+    // ──────────────────────────────────────────────
+    public static void ConfigureDataSubjects(this ModelBuilder builder)
+    {
+        builder.Entity<Arily.DataSubjects.DataSubjectRequest>(b =>
+        {
+            b.ToTable(ArilyConsts.DbTablePrefix + "DataSubjectRequests", ArilyConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Type).HasConversion<int>();
+            b.Property(x => x.Note).HasMaxLength(Arily.DataSubjects.DataSubjectRequest.NoteMaxLength);
+            b.HasIndex(x => new { x.TenantId, x.FarmerId, x.RequestedAt });
+        });
     }
 
     // ──────────────────────────────────────────────

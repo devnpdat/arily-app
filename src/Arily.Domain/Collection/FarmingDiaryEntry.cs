@@ -71,6 +71,15 @@ public class FarmingDiaryEntry : FullAuditedAggregateRoot<Guid>, IMultiTenant
         ReportedIpHash = reportedIpHash is { Length: > IpHashMaxLength } ? reportedIpHash[..IpHashMaxLength] : reportedIpHash;
     }
 
+    /// <summary>P2-08: xoá văn bản tự do và hash IP trước khi xoá mềm bản ghi.</summary>
+    public void Scrub()
+    {
+        Note = null;
+        InputName = null;
+        Dosage = null;
+        ReportedIpHash = null;
+    }
+
     private static string? Clean(string? value, int max)
     {
         if (string.IsNullOrWhiteSpace(value))

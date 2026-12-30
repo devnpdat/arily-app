@@ -116,7 +116,7 @@ public class PriceAlertEventHandler : ILocalEventHandler<PriceBoardPublishedEto>
                         && x.Status != PurchaseOrderStatus.Cancelled)
             .Select(x => x.FarmerId);
         var farmerQuery = (await _farmerRepository.GetQueryableAsync())
-            .Where(x => x.Status == FarmerStatus.Active && orderQuery.Contains(x.Id))
+            .Where(x => x.Status == FarmerStatus.Active && !x.IsAnonymized && orderQuery.Contains(x.Id))
             .Select(x => x.Id)
             .OrderBy(x => x);
         var candidateIds = await _executer.ToListAsync(farmerQuery);

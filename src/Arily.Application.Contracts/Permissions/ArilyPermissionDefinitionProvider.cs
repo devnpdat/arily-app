@@ -103,6 +103,11 @@ public class ArilyPermissionDefinitionProvider : PermissionDefinitionProvider
 
         g.AddPermission(ArilyPermissions.Pii.ViewFullPhone, L("Permission:Pii.ViewFullPhone"));
 
+        // Quyền của chủ thể dữ liệu (P2-08)
+        var dataSubject = g.AddPermission(ArilyPermissions.DataSubject.Default, L("Permission:DataSubject"));
+        dataSubject.AddChild(ArilyPermissions.DataSubject.Export, L("Permission:DataSubject.Export"));
+        dataSubject.AddChild(ArilyPermissions.DataSubject.Anonymize, L("Permission:DataSubject.Anonymize"));
+
         // Link xem công nợ cho nông dân (P1-02)
         var farmerLinks = g.AddPermission(ArilyPermissions.FarmerAccessLinks.Default, L("Permission:FarmerAccessLinks"));
         farmerLinks.AddChild(ArilyPermissions.FarmerAccessLinks.Issue, L("Permission:FarmerAccessLinks.Issue"));

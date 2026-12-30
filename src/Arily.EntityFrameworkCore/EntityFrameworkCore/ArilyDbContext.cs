@@ -146,6 +146,12 @@ public class ArilyDbContext :
 
     #endregion
 
+    #region DataSubjects
+
+    public DbSet<Arily.DataSubjects.DataSubjectRequest> DataSubjectRequests { get; set; }
+
+    #endregion
+
     #region PriceBoard
 
     public DbSet<Arily.PriceBoard.PriceBoardEntry> PriceBoardEntries { get; set; }

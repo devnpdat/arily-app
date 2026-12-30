@@ -6,6 +6,7 @@ using Arily.Crm.Farmers;
 using Arily.Permissions;
 using Arily.Privacy;
 using Arily.Redis;
+using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp.Domain.Repositories;
@@ -140,6 +141,8 @@ public class FarmerAppService : ArilyAppService, IFarmerAppService
     public async Task<FarmerDto> UpdateAsync(Guid id, CreateUpdateFarmerDto input)
     {
         var entity = await _repository.GetAsync(id);
+        if (entity.IsAnonymized)
+            throw new BusinessException(ArilyDomainErrorCodes.FarmerAnonymizedCannotUpdate);
         entity.Code = input.Code;
         entity.FullName = input.FullName;
         entity.NickName = input.NickName;

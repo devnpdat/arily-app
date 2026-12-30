@@ -199,6 +199,20 @@ public class NotificationOutbox : AuditedAggregateRoot<Guid>, IMultiTenant
             PayloadJson = ScrubbedPayload;
     }
 
+    public const string AnonymizedRecipientHash = "anonymized";
+    public const string AnonymizedRecipientMasked = "***";
+
+    /// <summary>
+    /// Ẩn danh hoá người nhận khi chủ thể dữ liệu yêu cầu: xoá SĐT mã hoá, hash và bản che.
+    /// Các cột này bắt buộc nên dùng chuỗi cố định thay vì null. Trạng thái và thời gian gửi giữ nguyên.
+    /// </summary>
+    public void AnonymizeRecipient()
+    {
+        RecipientEncrypted = "";
+        RecipientHash = AnonymizedRecipientHash;
+        RecipientMasked = AnonymizedRecipientMasked;
+    }
+
     private static string? Truncate(string? value, int max)
         => value == null ? null : value.Length <= max ? value : value[..max];
 }

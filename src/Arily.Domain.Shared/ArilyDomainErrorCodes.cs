@@ -253,4 +253,10 @@ public static class ArilyDomainErrorCodes
     public const string FarmingDiaryNotFound = "Arily:FarmingDiary:NotFound";
     public const string FarmingDiaryRangeInvalid = "Arily:FarmingDiary:RangeInvalid";
     public const string PaymentBankAccountChanged = "Arily:Payment:BankAccountChanged";
+
+    // Quyền của chủ thể dữ liệu (P2-08)
+    public const string DataSubjectConfirmCodeMismatch = "Arily:DataSubject:ConfirmCodeMismatch";
+    public const string DataSubjectAlreadyAnonymized = "Arily:DataSubject:AlreadyAnonymized";
+    public const string DataSubjectReasonRequired = "Arily:DataSubject:ReasonRequired";
+    public const string FarmerAnonymizedCannotUpdate = "Arily:Farmer:AnonymizedCannotUpdate";
 }

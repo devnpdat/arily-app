@@ -218,6 +218,12 @@ public class Dispute : FullAuditedAggregateRoot<Guid>, IMultiTenant
         return NewEvent(eventId, DisputeEventType.Overdue, DisputeActorType.System, null, Status, Status, null);
     }
 
+    /// <summary>P2-08: xoá lời nhập tự do của nông dân khi ẩn danh hoá. Giữ nguyên trạng thái, kết quả, bút toán.</summary>
+    public void ClearFarmerNote()
+    {
+        FarmerNote = null;
+    }
+
     private DisputeEvent NewEvent(
         Guid eventId,
         DisputeEventType type,

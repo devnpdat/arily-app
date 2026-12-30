@@ -314,4 +314,16 @@ public class FarmerGarden : FullAuditedAggregateRoot<Guid>, IMultiTenant
         GardenName = gardenName;
         Status = CommonStatus.Active;
     }
+
+    /// <summary>P2-08: bỏ toạ độ, ranh giới, địa chỉ và văn bản tự do; giữ diện tích và sản lượng ước tính.</summary>
+    public void Anonymize(string anonymousName)
+    {
+        GardenName = anonymousName;
+        Latitude = null;
+        Longitude = null;
+        Address = null;
+        Note = null;
+        SetBoundary(null);
+        ClearDeforestationDeclaration();
+    }
 }
