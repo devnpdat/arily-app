@@ -186,6 +186,106 @@ public class FarmerPaymentTests : ArilyEntityFrameworkCoreTestBase
         rows.Last().Note.ShouldBe("Tạm ứng (Cash)");
     }
 
+    private static readonly DateTime CashDay = new(2026, 6, 10, 5, 0, 0, DateTimeKind.Utc); // 12:00 ngày 10/6 giờ VN
+
+    private Task<FarmerPaymentDto> PayAsync(Guid farmerId, decimal amount, PaymentMethod method, DateTime paidAt)
+    {
+        var input = NewPayment(farmerId, amount);
+        input.PaymentMethod = method;
+        input.PaidAt = paidAt;
+        return _paymentAppService.CreateAsync(input);
+    }
+
+    [Theory]
+    [InlineData(4_999_999, false)]
+    [InlineData(5_000_000, true)]
+    public async Task Cash_Payment_Single_Amount_Should_Warn_From_Threshold(int amount, bool expected)
+    {
+        var (farmerId, _) = await CreateFarmerWithTicketAsync("W" + amount);
+
+        var r = await PayAsync(farmerId, amount, PaymentMethod.Cash, CashDay);
+
+        r.CashOverNonCashThreshold.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task Cash_Payments_Same_Farmer_Same_Vn_Day_Should_Warn_When_Total_Reaches_Threshold()
+    {
+        var (farmerId, _) = await CreateFarmerWithTicketAsync("WS");
+
+        var first = await PayAsync(farmerId, 3_000_000, PaymentMethod.Cash, CashDay);
+        var second = await PayAsync(farmerId, 3_000_000, PaymentMethod.Cash, CashDay.AddHours(1));
+
+        first.CashOverNonCashThreshold.ShouldBeFalse();
+        second.CashOverNonCashThreshold.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Cash_Payments_On_Different_Vn_Days_Should_Not_Be_Summed()
+    {
+        var (farmerId, _) = await CreateFarmerWithTicketAsync("WD");
+
+        await PayAsync(farmerId, 3_000_000, PaymentMethod.Cash, CashDay);
+        var nextDay = await PayAsync(farmerId, 3_000_000, PaymentMethod.Cash, CashDay.AddDays(1));
+
+        nextDay.CashOverNonCashThreshold.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Cash_Payment_Day_Boundary_Should_Use_Vietnam_Time()
+    {
+        var (farmerId, _) = await CreateFarmerWithTicketAsync("WB");
+
+        // 16:30 UTC ngày 10/6 = 23:30 ngày 10/6 giờ VN; 17:30 UTC = 00:30 ngày 11/6 giờ VN (khác ngày).
+        await PayAsync(farmerId, 3_000_000, PaymentMethod.Cash, new DateTime(2026, 6, 10, 16, 30, 0, DateTimeKind.Utc));
+        var after = await PayAsync(farmerId, 3_000_000, PaymentMethod.Cash, new DateTime(2026, 6, 10, 17, 30, 0, DateTimeKind.Utc));
+
+        after.CashOverNonCashThreshold.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Bank_Transfer_Over_Threshold_Should_Not_Warn_And_Not_Count_Towards_Cash_Total()
+    {
+        var (farmerId, _) = await CreateFarmerWithTicketAsync("WT");
+
+        var bank = await PayAsync(farmerId, 6_000_000, PaymentMethod.BankTransfer, CashDay);
+        var cash = await PayAsync(farmerId, 3_000_000, PaymentMethod.Cash, CashDay);
+
+        bank.CashOverNonCashThreshold.ShouldBeFalse();
+        cash.CashOverNonCashThreshold.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Cash_Advances_Should_Warn_By_Single_And_Daily_Total_And_Not_Mix_With_Payments()
+    {
+        var (farmerId, orderId) = await CreateFarmerWithTicketAsync("WA");
+
+        Task<PurchaseAdvanceDto> Advance(decimal amount, PaymentMethod method) => _advanceAppService.CreateAsync(
+            new CreatePurchaseAdvanceDto
+            {
+                PurchaseOrderId = orderId,
+                FarmerId = farmerId,
+                Amount = amount,
+                PaymentMethod = method,
+                AdvancedAt = CashDay
+            });
+
+        (await Advance(4_999_999, PaymentMethod.Cash)).CashOverNonCashThreshold.ShouldBeFalse(); // tổng ngày mới 4.999.999
+        (await Advance(1, PaymentMethod.Cash)).CashOverNonCashThreshold.ShouldBeTrue();           // tổng ngày đúng 5.000.000
+        (await Advance(6_000_000, PaymentMethod.BankTransfer)).CashOverNonCashThreshold.ShouldBeFalse();
+
+        // Khoản FarmerPayment tiền mặt không cộng vào tổng tạm ứng (tính riêng từng loại).
+        (await PayAsync(farmerId, 3_000_000, PaymentMethod.Cash, CashDay)).CashOverNonCashThreshold.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Threshold_Config_Should_Default_And_Allow_Disable()
+    {
+        CashPaymentWarning.IsOverThreshold(PaymentMethod.Cash, 10_000_000m, 0m, 0m).ShouldBeFalse(); // ≤ 0 = tắt
+        CashPaymentWarning.IsOverThreshold(PaymentMethod.Cash, 10_000_000m, 0m, -1m).ShouldBeFalse();
+        CashPaymentWarning.DefaultThresholdVnd.ShouldBe(5_000_000m);
+    }
+
     private static CreateFarmerPaymentDto NewPayment(Guid farmerId, decimal amount) => new()
     {
         FarmerId = farmerId,

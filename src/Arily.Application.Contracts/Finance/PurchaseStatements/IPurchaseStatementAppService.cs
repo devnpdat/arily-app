@@ -6,7 +6,7 @@ using Volo.Abp.Content;
 
 namespace Arily.Finance.PurchaseStatements;
 
-/// <summary>P2-02: bảng kê thu mua hàng hoá nông sản không có hoá đơn (mẫu 01/TNDN).</summary>
+/// <summary>P2-02: bảng kê thu mua hàng hoá nông sản không có hoá đơn (mẫu 02/TNDN, TT 20/2026/TT-BTC).</summary>
 public interface IPurchaseStatementAppService : IApplicationService
 {
     Task<PurchaseStatementDto> GetAsync(Guid id);
@@ -25,9 +25,9 @@ public interface IPurchaseStatementAppService : IApplicationService
     /// <summary>Draft → Locked. Sau khi khoá không sửa/xoá được và các đơn trong bảng kê không vào bảng kê khác.</summary>
     Task<PurchaseStatementDto> LockAsync(Guid id);
 
-    /// <summary>CSV UTF-8 có BOM, chống CSV injection, có ghi chú "Bản nháp theo mẫu 01/TNDN, cần kế toán kiểm tra".</summary>
+    /// <summary>CSV UTF-8 có BOM, chống CSV injection, có ghi chú "Bản nháp theo Mẫu số 02/TNDN ...", kèm ghi chú thanh toán không dùng tiền mặt từ 5 triệu đồng.</summary>
     Task<IRemoteStreamContent> ExportCsvAsync(Guid id);
 
-    /// <summary>HTML in A4 theo bố cục 01/TNDN, mọi dữ liệu được HtmlEncode.</summary>
+    /// <summary>HTML in A4 theo bố cục 02/TNDN, mọi dữ liệu được HtmlEncode.</summary>
     Task<IRemoteStreamContent> ExportHtmlAsync(Guid id, PurchaseStatementBuyerInfo? buyer);
 }

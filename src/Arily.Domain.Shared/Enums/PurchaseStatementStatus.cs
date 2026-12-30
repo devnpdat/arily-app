@@ -1,6 +1,6 @@
 namespace Arily.Enums;
 
-/// <summary>Trạng thái bảng kê thu mua (mẫu 01/TNDN).</summary>
+/// <summary>Trạng thái bảng kê thu mua (Mẫu số 02/TNDN, TT 20/2026/TT-BTC).</summary>
 public enum PurchaseStatementStatus
 {
     /// <summary>Nháp: sửa kỳ/địa điểm, tạo lại dòng hoặc xoá được. Một đơn mua có thể nằm trong nhiều bản nháp.</summary>

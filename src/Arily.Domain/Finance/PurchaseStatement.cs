@@ -7,7 +7,7 @@ using Volo.Abp.MultiTenancy;
 namespace Arily.Finance;
 
 /// <summary>
-/// P2-02: bảng kê thu mua hàng hoá nông sản không có hoá đơn (mẫu 01/TNDN, TT 78/2014).
+/// P2-02: bảng kê thu mua hàng hoá nông sản không có hoá đơn (mẫu 02/TNDN, TT 20/2026/TT-BTC; thay 01/TNDN TT 78/2014).
 /// Không lưu CCCD người bán (cột in để trống cho người lập ghi tay). Kỳ theo ngày giờ VN.
 /// Dòng nằm ở <see cref="PurchaseStatementLine"/>, tách khỏi aggregate để tạo lại dòng khi còn Draft không phải sửa collection EF.
 /// </summary>

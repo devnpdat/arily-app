@@ -260,6 +260,10 @@ public class PurchaseStatementTests : ArilyEntityFrameworkCoreTestBase
 
             bytes.Take(3).ShouldBe(new byte[] { 0xEF, 0xBB, 0xBF });
             text.ShouldContain(PurchaseStatementExporter.DraftNote);
+            text.ShouldContain("Mẫu số 02/TNDN (Thông tư 20/2026/TT-BTC)");
+            text.ShouldNotContain("01/TNDN");
+            text.ShouldContain("Số định danh cá nhân (ghi tay)");
+            text.ShouldContain("NĐ 320/2025/NĐ-CP");
             text.ShouldContain("'=HYPERLINK");
             text.ShouldContain("\"'+cmd, ghi chu\"");
             text.ShouldNotContain(",=HYPERLINK");
@@ -287,6 +291,10 @@ public class PurchaseStatementTests : ArilyEntityFrameworkCoreTestBase
             html.ShouldContain("&lt;script&gt;");
             html.ShouldContain("BẢNG KÊ THU MUA HÀNG HOÁ, DỊCH VỤ MUA VÀO KHÔNG CÓ HOÁ ĐƠN");
             html.ShouldContain(PurchaseStatementExporter.DraftNote);
+            html.ShouldContain("Mẫu số 02/TNDN");
+            html.ShouldNotContain("01/TNDN");
+            html.ShouldContain("Số định danh cá nhân (ghi tay)");
+            html.ShouldContain("NĐ 320/2025/NĐ-CP");
             html.ShouldContain("Một triệu hai trăm năm mươi nghìn đồng");
             html.ShouldContain("1.250.000");
             content.ContentType.ShouldBe("text/html");

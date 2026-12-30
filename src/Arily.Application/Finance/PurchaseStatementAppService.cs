@@ -17,7 +17,7 @@ using Volo.Abp.Domain.Repositories;
 namespace Arily.Finance;
 
 /// <summary>
-/// P2-02: bảng kê thu mua không hoá đơn (01/TNDN). Một đơn thuộc tối đa một bảng kê đã khoá nhờ cột
+/// P2-02: bảng kê thu mua không hoá đơn (02/TNDN). Một đơn thuộc tối đa một bảng kê đã khoá nhờ cột
 /// PurchaseStatementLine.LockedPurchaseOrderId + unique index lọc NOT NULL (xem EF mapping).
 /// </summary>
 [RemoteService(IsEnabled = false)]

@@ -14,4 +14,10 @@ public class FarmerPaymentDto : FullAuditedEntityDto<Guid>
     public string? BankReference { get; set; }
     public string? Note { get; set; }
     public string? ClientRequestId { get; set; }
+
+    /// <summary>
+    /// Chỉ cảnh báo, không lưu DB, chỉ tính khi trả về từ Create: true khi trả tiền mặt và khoản này, hoặc tổng tiền mặt
+    /// trong ngày (giờ VN) cho cùng nông dân, từ ngưỡng App:Payments:NonCashThresholdVnd (NĐ 320/2025/NĐ-CP).
+    /// </summary>
+    public bool CashOverNonCashThreshold { get; set; }
 }

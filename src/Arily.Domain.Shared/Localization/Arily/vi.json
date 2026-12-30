@@ -271,7 +271,7 @@
     "Arily:Sync:PullTakeInvalid": "Số bản ghi mỗi lần tải phải từ 1 đến 500.",
     "Arily:Sync:NotAllowed": "Tài khoản của bạn chưa được cấp quyền thực hiện thao tác này.",
     "Arily:Sync:ItemFailed": "Hệ thống gặp lỗi khi xử lý phiếu này. Vui lòng thử lại sau.",
-    "Permission:PurchaseStatements": "Bảng kê thu mua không hoá đơn (mẫu 01/TNDN)",
+    "Permission:PurchaseStatements": "Bảng kê thu mua không hoá đơn (mẫu 02/TNDN)",
     "Permission:PurchaseStatements.Create": "Tạo, tạo lại và xoá bảng kê nháp",
     "Permission:PurchaseStatements.Lock": "Khoá bảng kê thu mua",
     "Permission:PurchaseStatements.Export": "Xuất bảng kê thu mua",

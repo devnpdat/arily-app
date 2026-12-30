@@ -253,6 +253,35 @@ public class BusinessLedgerTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public void Default_Threshold_Should_Be_One_Billion()
+    {
+        BusinessLedgerAppService.DefaultThresholdVnd.ShouldBe(1_000_000_000m);
+    }
+
+    [Theory]
+    [InlineData(800_000_000, HouseholdRevenueThresholdStatus.Approaching)] // 80% ngưỡng 1 tỷ
+    [InlineData(1_000_000_000, HouseholdRevenueThresholdStatus.Approaching)] // đúng 1 tỷ: chưa vượt
+    [InlineData(1_000_000_001, HouseholdRevenueThresholdStatus.Exceeded)]
+    public async Task Default_Threshold_Boundary_Should_Use_One_Billion(long revenue, HouseholdRevenueThresholdStatus expected)
+    {
+        var tenant = Guid.NewGuid();
+        using (_currentTenant.Change(tenant))
+        {
+            var c = await SeedCustomerAsync(tenant);
+            await SeedSaleAsync(tenant, c, "S-BIG", revenue, Vn(2026, 4, 5), Vn(2026, 4, 5), SalesOrderStatus.Delivered);
+
+            // Không cấu hình ngưỡng: dùng mặc định 1 tỷ, ngưỡng cảnh báo mặc định 80%.
+            await WithConfigAsync(null, null, async () =>
+            {
+                var r = await WithUnitOfWorkAsync(() =>
+                    _ledger.GetSummaryAsync(new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 30)));
+                r.ThresholdVnd.ShouldBe(1_000_000_000m);
+                r.ThresholdStatus.ShouldBe(expected);
+            });
+        }
+    }
+
+    [Fact]
     public async Task Invalid_Range_Should_Throw()
     {
         var ex = await Should.ThrowAsync<BusinessException>(() =>

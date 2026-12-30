@@ -270,7 +270,7 @@
     "Arily:Sync:PullTakeInvalid": "Take must be between 1 and 500.",
     "Arily:Sync:NotAllowed": "Your account is not allowed to do this.",
     "Arily:Sync:ItemFailed": "A system error occurred while processing this item. Please try again later.",
-    "Permission:PurchaseStatements": "Purchase statements (form 01/TNDN)",
+    "Permission:PurchaseStatements": "Purchase statements (form 02/TNDN)",
     "Permission:PurchaseStatements.Create": "Create and delete draft purchase statements",
     "Permission:PurchaseStatements.Lock": "Lock purchase statements",
     "Permission:PurchaseStatements.Export": "Export purchase statements",

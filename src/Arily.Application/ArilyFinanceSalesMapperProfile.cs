@@ -18,7 +18,8 @@ public class ArilyFinanceSalesMapperProfile : Profile
     {
         CreateMap<LossAdjustmentOrder, LossAdjustmentOrderDto>();
         CreateMap<FarmerDebtLedger, FarmerDebtLedgerDto>();
-        CreateMap<FarmerPayment, FarmerPaymentDto>();
+        CreateMap<FarmerPayment, FarmerPaymentDto>()
+            .ForMember(d => d.CashOverNonCashThreshold, o => o.Ignore());
         CreateMap<BusinessExpense, BusinessExpenseDto>();
 
         CreateMap<Dispute, DisputeDto>().ForMember(d => d.Events, o => o.Ignore());

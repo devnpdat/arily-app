@@ -24,7 +24,9 @@ public class BusinessLedgerAppService : ArilyAppService, IBusinessLedgerAppServi
 
     public const string ThresholdConfigKey = "App:HouseholdBusiness:RevenueThresholdVnd";
     public const string WarnRatioConfigKey = "App:HouseholdBusiness:WarnRatio";
-    public const decimal DefaultThresholdVnd = 500_000_000m;
+    // Căn cứ: NĐ 141/2026/NĐ-CP (29/4/2026) sửa NĐ 68/2026/NĐ-CP: hộ kinh doanh doanh thu năm từ 1 tỷ đồng
+    // trở xuống không chịu GTGT/TNCN; trên 1 tỷ phải dùng hoá đơn điện tử. So sánh "Exceeded" là `>` ngưỡng.
+    public const decimal DefaultThresholdVnd = 1_000_000_000m;
     public const decimal DefaultWarnRatio = 0.8m;
 
     private readonly IRepository<SalesOrder, Guid> _salesRepository;

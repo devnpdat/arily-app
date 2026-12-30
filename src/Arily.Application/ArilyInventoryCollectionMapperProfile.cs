@@ -20,7 +20,8 @@ public class ArilyInventoryCollectionMapperProfile : Profile
         CreateMap<Arily.Scales.Scale, Arily.Scales.ScaleDto>()
             .ForMember(d => d.VerificationStatus, o => o.Ignore());
         CreateMap<ProductQualityRule, Arily.Collection.ProductQualityRules.ProductQualityRuleDto>();
-        CreateMap<PurchaseAdvance, PurchaseAdvanceDto>();
+        CreateMap<PurchaseAdvance, PurchaseAdvanceDto>()
+            .ForMember(d => d.CashOverNonCashThreshold, o => o.Ignore());
 
         CreateMap<Warehouse, WarehouseDto>();
         CreateMap<Lot, LotDto>()
