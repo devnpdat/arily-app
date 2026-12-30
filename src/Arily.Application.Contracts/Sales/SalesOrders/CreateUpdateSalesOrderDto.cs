@@ -7,9 +7,9 @@ namespace Arily.Sales.SalesOrders;
 
 public class CreateUpdateSalesOrderDto
 {
-    [Required]
+    /// <summary>Để trống khi tạo mới thì server tự sinh (BH + yyMMdd-NNNN).</summary>
     [StringLength(50)]
-    public string OrderNo { get; set; } = null!;
+    public string? OrderNo { get; set; }
 
     [Required]
     public Guid CustomerId { get; set; }

@@ -121,7 +121,7 @@ class _OrderFormScreenState extends State<_OrderFormScreen> {
   final _form = GlobalKey<FormState>();
   Json? _session, _farmer, _product;
   DateTime _date = DateTime.now();
-  final _orderNo = TextEditingController(text: autoCode('DM'));
+  final _orderNo = TextEditingController();
   final _qty = TextEditingController();
   final _price = TextEditingController();
   final _note = TextEditingController();
@@ -226,8 +226,7 @@ class _OrderFormScreenState extends State<_OrderFormScreen> {
               controller: _orderNo,
               maxLength: 50,
               style: const TextStyle(fontSize: 20),
-              decoration: const InputDecoration(labelText: 'Số đơn'),
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'Nhập số đơn' : null,
+              decoration: const InputDecoration(labelText: 'Số đơn (để trống tự sinh)'),
             ),
             TextFormField(
               controller: _note,

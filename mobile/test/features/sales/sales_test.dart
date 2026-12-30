@@ -127,7 +127,7 @@ void main() {
     expect(b['fullName'], 'Chợ Bình Điền');
     expect(b['phoneNumber'], '0911222333');
     expect(b['taxCode'], '0123456789');
-    expect((b['code'] as String).isNotEmpty, true);
+    expect(b['code'], '');
     expect(b['status'], 1);
   });
 

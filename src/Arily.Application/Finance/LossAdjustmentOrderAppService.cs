@@ -70,13 +70,20 @@ public class LossAdjustmentOrderAppService : ArilyAppService, ILossAdjustmentOrd
             throw new BusinessException(ArilyDomainErrorCodes.LossAdjustmentReasonCodeInvalid)
                 .WithData("ReasonCode", input.ReasonCode);
 
+        var adjustmentNo = input.AdjustmentNo;
+        if (string.IsNullOrWhiteSpace(adjustmentNo))
+        {
+            adjustmentNo = await LazyServiceProvider.LazyGetRequiredService<Arily.Documents.DocumentNumberGenerator>()
+                .NextAsync("HH", AdjustmentNoExistsAsync);
+        }
+
         var entity = new LossAdjustmentOrder(
             GuidGenerator.Create(),
             CurrentTenant.Id,
             input.LotId,
             input.FarmerId,
             input.PurchaseOrderId,
-            input.AdjustmentNo,
+            adjustmentNo,
             input.LossQuantityKg,
             input.LossAmount
         );
@@ -97,6 +104,15 @@ public class LossAdjustmentOrderAppService : ArilyAppService, ILossAdjustmentOrd
             $"Lệnh hao hụt {entity.AdjustmentNo}: trừ {entity.LossQuantityKg} kg");
 
         return ObjectMapper.Map<LossAdjustmentOrder, LossAdjustmentOrderDto>(entity);
+    }
+
+    private async Task<bool> AdjustmentNoExistsAsync(string adjustmentNo)
+    {
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            var query = await _repository.GetQueryableAsync();
+            return await AsyncExecuter.AnyAsync(query.Where(x => x.AdjustmentNo == adjustmentNo));
+        }
     }
 
     public async Task DeleteAsync(Guid id)

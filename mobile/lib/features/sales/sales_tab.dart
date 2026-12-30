@@ -381,7 +381,7 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
     });
     final old = widget.order;
     final body = {
-      'orderNo': old?['orderNo'] ?? 'BH${DateTime.now().millisecondsSinceEpoch}',
+      'orderNo': old?['orderNo'] ?? '', // đơn mới: server tự sinh
       'customerId': _customerId,
       'orderDate': old?['orderDate'] ?? isoDate(DateTime.now()),
       'deliveryDate': old?['deliveryDate'],

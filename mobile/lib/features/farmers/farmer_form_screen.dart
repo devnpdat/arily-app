@@ -19,8 +19,8 @@ class _FarmerFormScreenState extends State<FarmerFormScreen> {
   late final _address = TextEditingController(text: _s('address'));
   late final _nick = TextEditingController(text: _s('nickName'));
   late final _note = TextEditingController(text: _s('note'));
-  late final _code = TextEditingController(
-      text: widget.farmer != null ? _s('code') : 'ND${DateTime.now().millisecondsSinceEpoch ~/ 1000}');
+  // Tạo mới: để trống, server tự sinh mã.
+  late final _code = TextEditingController(text: widget.farmer != null ? _s('code') : '');
   late bool _active = widget.farmer == null || widget.farmer!['status'] != 0;
   bool _saving = false;
 
@@ -118,9 +118,8 @@ class _FarmerFormScreenState extends State<FarmerFormScreen> {
           TextFormField(
             controller: _code,
             style: const TextStyle(fontSize: 20),
-            decoration: const InputDecoration(labelText: 'Mã nông dân *'),
+            decoration: const InputDecoration(labelText: 'Mã nông dân (để trống tự sinh)'),
             maxLength: 50,
-            validator: (v) => _required(v, 'Nhập mã nông dân'),
           ),
           TextFormField(
             controller: _note,

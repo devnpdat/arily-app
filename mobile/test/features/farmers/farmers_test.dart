@@ -60,7 +60,8 @@ void main() {
     expect(body['phoneNumber'], '0912345678');
     expect(body['address'], 'Xã B');
     expect(body['status'], 1);
-    expect((body['code'] as String).isNotEmpty, isTrue);
+    // Để trống mã: gửi '' để server tự sinh.
+    expect(body['code'], '');
     // Đã pop về danh sách.
     expect(find.text('Thêm nông dân'), findsOneWidget);
     expect(api.requests.where((r) => r.method == 'GET' && r.url.path == '/api/app/farmers').length, 2);

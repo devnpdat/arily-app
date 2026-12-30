@@ -146,10 +146,17 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
 
     public async Task<SalesOrderDto> CreateAsync(CreateUpdateSalesOrderDto input)
     {
+        var orderNo = input.OrderNo;
+        if (string.IsNullOrWhiteSpace(orderNo))
+        {
+            orderNo = await LazyServiceProvider.LazyGetRequiredService<Arily.Documents.DocumentNumberGenerator>()
+                .NextAsync("BH", OrderNoExistsAsync);
+        }
+
         var entity = new SalesOrder(
             GuidGenerator.Create(),
             CurrentTenant.Id,
-            input.OrderNo,
+            orderNo,
             input.CustomerId,
             input.OrderDate
         );
@@ -164,6 +171,16 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
         await _repository.InsertAsync(entity);
 
         return ObjectMapper.Map<SalesOrder, SalesOrderDto>(entity);
+    }
+
+    /// <summary>Kiểm số đơn đã dùng chưa, tính cả bản ghi xoá mềm vì unique index (TenantId, OrderNo) vẫn giữ chúng.</summary>
+    private async Task<bool> OrderNoExistsAsync(string orderNo)
+    {
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            var query = await _repository.GetQueryableAsync();
+            return await AsyncExecuter.AnyAsync(query.Where(x => x.OrderNo == orderNo));
+        }
     }
 
     public async Task<SalesOrderDto> UpdateAsync(Guid id, CreateUpdateSalesOrderDto input)
@@ -182,7 +199,8 @@ public class SalesOrderAppService : ArilyAppService, ISalesOrderAppService
         await ValidateReferencesAsync(input);
         entity.RecalculateFromDetails(details, input.DiscountAmount);
 
-        entity.OrderNo = input.OrderNo;
+        if (!string.IsNullOrWhiteSpace(input.OrderNo))
+            entity.OrderNo = input.OrderNo;
         entity.CustomerId = input.CustomerId;
         entity.OrderDate = input.OrderDate;
         entity.DeliveryDate = input.DeliveryDate;

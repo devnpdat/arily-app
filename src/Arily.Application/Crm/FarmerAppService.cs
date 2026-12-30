@@ -118,7 +118,14 @@ public class FarmerAppService : ArilyAppService, IFarmerAppService
 
     public async Task<FarmerDto> CreateAsync(CreateUpdateFarmerDto input)
     {
-        var entity = new Farmer(GuidGenerator.Create(), CurrentTenant.Id, input.Code, input.FullName, input.PhoneNumber)
+        var code = input.Code;
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            code = await LazyServiceProvider.LazyGetRequiredService<Arily.Documents.DocumentNumberGenerator>()
+                .NextAsync("ND", CodeExistsAsync);
+        }
+
+        var entity = new Farmer(GuidGenerator.Create(), CurrentTenant.Id, code, input.FullName, input.PhoneNumber)
         {
             NickName = input.NickName,
             ProvinceCode = input.ProvinceCode,
@@ -138,12 +145,23 @@ public class FarmerAppService : ArilyAppService, IFarmerAppService
         return await MaskPhoneAsync(dto);
     }
 
+    /// <summary>Kiểm mã đã dùng chưa, tính cả bản ghi xoá mềm vì unique index (TenantId, Code) vẫn giữ chúng.</summary>
+    private async Task<bool> CodeExistsAsync(string code)
+    {
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            var query = await _repository.GetQueryableAsync();
+            return await AsyncExecuter.AnyAsync(query.Where(x => x.Code == code));
+        }
+    }
+
     public async Task<FarmerDto> UpdateAsync(Guid id, CreateUpdateFarmerDto input)
     {
         var entity = await _repository.GetAsync(id);
         if (entity.IsAnonymized)
             throw new BusinessException(ArilyDomainErrorCodes.FarmerAnonymizedCannotUpdate);
-        entity.Code = input.Code;
+        if (!string.IsNullOrWhiteSpace(input.Code))
+            entity.Code = input.Code;
         entity.FullName = input.FullName;
         entity.NickName = input.NickName;
         entity.PhoneNumber = input.PhoneNumber;

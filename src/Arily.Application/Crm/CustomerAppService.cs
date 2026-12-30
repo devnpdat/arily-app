@@ -81,7 +81,14 @@ public class CustomerAppService : ArilyAppService, ICustomerAppService
 
     public async Task<CustomerDto> CreateAsync(CreateUpdateCustomerDto input)
     {
-        var entity = new Customer(GuidGenerator.Create(), CurrentTenant.Id, input.Code, input.FullName)
+        var code = input.Code;
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            code = await LazyServiceProvider.LazyGetRequiredService<Arily.Documents.DocumentNumberGenerator>()
+                .NextAsync("KH", CodeExistsAsync);
+        }
+
+        var entity = new Customer(GuidGenerator.Create(), CurrentTenant.Id, code, input.FullName)
         {
             PhoneNumber = input.PhoneNumber,
             Email = input.Email,
@@ -102,10 +109,21 @@ public class CustomerAppService : ArilyAppService, ICustomerAppService
         return dto;
     }
 
+    /// <summary>Kiểm mã đã dùng chưa, tính cả bản ghi xoá mềm vì unique index (TenantId, Code) vẫn giữ chúng.</summary>
+    private async Task<bool> CodeExistsAsync(string code)
+    {
+        using (DataFilter.Disable<Volo.Abp.ISoftDelete>())
+        {
+            var query = await _repository.GetQueryableAsync();
+            return await AsyncExecuter.AnyAsync(query.Where(x => x.Code == code));
+        }
+    }
+
     public async Task<CustomerDto> UpdateAsync(Guid id, CreateUpdateCustomerDto input)
     {
         var entity = await _repository.GetAsync(id);
-        entity.Code = input.Code;
+        if (!string.IsNullOrWhiteSpace(input.Code))
+            entity.Code = input.Code;
         entity.FullName = input.FullName;
         entity.PhoneNumber = input.PhoneNumber;
         entity.Email = input.Email;

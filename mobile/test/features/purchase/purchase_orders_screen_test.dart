@@ -92,7 +92,7 @@ void main() {
     expect(body['productId'], 'p1');
     expect(body['expectedQuantityKg'], 120.5);
     expect(body['unitPrice'], 28000);
-    expect((body['orderNo'] as String).startsWith('DM'), isTrue);
+    expect(body['orderNo'], '');
     expect(find.text('Đã tạo đơn mua'), findsOneWidget);
     // pop về danh sách và tải lại
     expect(find.text('Đơn mua'), findsOneWidget);

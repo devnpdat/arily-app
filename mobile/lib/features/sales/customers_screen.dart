@@ -152,8 +152,8 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
     setState(() => _saving = true);
     final old = widget.customer;
     final body = {
-      // Server bắt buộc mã khách; khách mới tự sinh mã, khách cũ giữ nguyên.
-      'code': old?['code'] ?? 'KH${DateTime.now().millisecondsSinceEpoch}',
+      // Khách mới gửi '' để server tự sinh mã, khách cũ giữ nguyên.
+      'code': old?['code'] ?? '',
       'fullName': _name.text.trim(),
       'phoneNumber': _nullIfEmpty(_phone.text),
       'email': old?['email'],

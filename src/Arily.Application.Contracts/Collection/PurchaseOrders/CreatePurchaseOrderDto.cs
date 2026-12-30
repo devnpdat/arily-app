@@ -16,9 +16,9 @@ public class CreatePurchaseOrderDto
     [Required]
     public Guid ProductId { get; set; }
 
-    [Required]
+    /// <summary>Để trống thì server tự sinh (PM + yyMMdd-NNNN).</summary>
     [StringLength(50)]
-    public string OrderNo { get; set; } = null!;
+    public string? OrderNo { get; set; }
 
     [Required]
     public DateTime PurchaseDate { get; set; }

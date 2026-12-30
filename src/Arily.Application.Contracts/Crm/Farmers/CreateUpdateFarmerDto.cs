@@ -5,9 +5,9 @@ namespace Arily.Crm.Farmers;
 
 public class CreateUpdateFarmerDto
 {
-    [Required]
+    /// <summary>Để trống khi tạo mới thì server tự sinh (ND + yyMMdd-NNNN).</summary>
     [StringLength(50)]
-    public string Code { get; set; } = null!;
+    public string? Code { get; set; }
 
     [Required]
     [StringLength(200)]

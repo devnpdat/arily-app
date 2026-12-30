@@ -5,9 +5,9 @@ namespace Arily.Crm.Customers;
 
 public class CreateUpdateCustomerDto
 {
-    [Required]
+    /// <summary>Để trống khi tạo mới thì server tự sinh (KH + yyMMdd-NNNN).</summary>
     [StringLength(50)]
-    public string Code { get; set; } = null!;
+    public string? Code { get; set; }
 
     [Required]
     [StringLength(200)]

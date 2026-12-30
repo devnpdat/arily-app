@@ -222,7 +222,7 @@ void main() {
     expect(body['lossQuantityKg'], 5.5);
     expect(body['lossAmount'], 0);
     expect(body['reasonCode'], 'SPILL');
-    expect((body['adjustmentNo'] as String).startsWith('HH'), isTrue);
+    expect(body['adjustmentNo'], '');
   });
 
   testWidgets('form hao hụt lấy lý do từ server', (t) async {

@@ -148,12 +148,6 @@ class _LossAdjustmentFormScreenState extends State<LossAdjustmentFormScreen> {
     super.dispose();
   }
 
-  String _newNo() {
-    final n = DateTime.now();
-    String p(int v, [int w = 2]) => v.toString().padLeft(w, '0');
-    return 'HH${n.year}${p(n.month)}${p(n.day)}${p(n.hour)}${p(n.minute)}${p(n.second)}';
-  }
-
   Future<void> _save(List<Map<String, dynamic>> lots) async {
     if (!_form.currentState!.validate()) return;
     final lot = lots.firstWhere((l) => '${l['id']}' == _lotId);
@@ -162,7 +156,7 @@ class _LossAdjustmentFormScreenState extends State<LossAdjustmentFormScreen> {
       'lotId': lot['id'],
       'farmerId': lot['farmerId'],
       'purchaseOrderId': lot['purchaseOrderId'],
-      'adjustmentNo': _newNo(),
+      'adjustmentNo': '', // server tự sinh
       'lossQuantityKg': parseDecimal(_kg.text),
       'lossAmount': amountText.isEmpty ? 0 : parseVndAmount(amountText).value,
       'reasonCode': _reason,

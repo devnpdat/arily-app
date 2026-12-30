@@ -179,13 +179,20 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
                 throw new BusinessException(ArilyDomainErrorCodes.PurchaseOrderGardenMismatch);
         }
 
+        var orderNo = input.OrderNo;
+        if (string.IsNullOrWhiteSpace(orderNo))
+        {
+            orderNo = await LazyServiceProvider.LazyGetRequiredService<Arily.Documents.DocumentNumberGenerator>()
+                .NextAsync("PM", OrderNoExistsAsync);
+        }
+
         var order = new PurchaseOrder(
             GuidGenerator.Create(),
             CurrentTenant.Id,
             input.SessionId,
             input.FarmerId,
             input.ProductId,
-            input.OrderNo,
+            orderNo,
             input.PurchaseDate
         );
 
@@ -202,6 +209,16 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
         await FillPostedPriceAsync(dto);
         await FillCommittedPriceAsync(new List<PurchaseOrderDto> { dto });
         return dto;
+    }
+
+    /// <summary>Kiểm số đơn đã dùng chưa, tính cả bản ghi xoá mềm vì unique index (TenantId, OrderNo) vẫn giữ chúng.</summary>
+    private async Task<bool> OrderNoExistsAsync(string orderNo)
+    {
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            var query = await _purchaseOrderRepository.GetQueryableAsync();
+            return await AsyncExecuter.AnyAsync(query.Where(x => x.OrderNo == orderNo));
+        }
     }
 
     /// <summary>

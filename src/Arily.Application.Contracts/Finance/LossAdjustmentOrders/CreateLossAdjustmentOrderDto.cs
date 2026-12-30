@@ -14,9 +14,9 @@ public class CreateLossAdjustmentOrderDto
     [Required]
     public Guid PurchaseOrderId { get; set; }
 
-    [Required]
+    /// <summary>Để trống thì server tự sinh (HH + yyMMdd-NNNN).</summary>
     [StringLength(50)]
-    public string AdjustmentNo { get; set; } = null!;
+    public string? AdjustmentNo { get; set; }
 
     [Range(0, 100000)]
     public decimal LossQuantityKg { get; set; }
