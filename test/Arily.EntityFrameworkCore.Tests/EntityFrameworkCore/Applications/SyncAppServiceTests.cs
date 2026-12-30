@@ -1,0 +1,336 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Arily.Catalog;
+using Arily.Collection;
+using Arily.Collection.PurchaseAdvances;
+using Arily.Collection.PurchaseOrders;
+using Arily.Collection.WeighingTickets;
+using Arily.Crm;
+using Arily.Sync;
+using Shouldly;
+using Volo.Abp;
+using Volo.Abp.Domain.Repositories;
+using Xunit;
+
+namespace Arily.EntityFrameworkCore.Applications;
+
+public class SyncAppServiceTests : ArilyEntityFrameworkCoreTestBase
+{
+    private readonly ISyncAppService _sync;
+    private readonly IPurchaseOrderAppService _orderAppService;
+    private readonly IRepository<CollectionSession, Guid> _sessionRepository;
+    private readonly IRepository<WeighingTicket, Guid> _ticketRepository;
+    private readonly IRepository<PurchaseAdvance, Guid> _advanceRepository;
+    private readonly IRepository<Farmer, Guid> _farmerRepository;
+    private readonly IRepository<Product, Guid> _productRepository;
+    private readonly IRepository<UnitOfMeasure, Guid> _unitRepository;
+
+    public SyncAppServiceTests()
+    {
+        _sync = GetRequiredService<ISyncAppService>();
+        _orderAppService = GetRequiredService<IPurchaseOrderAppService>();
+        _sessionRepository = GetRequiredService<IRepository<CollectionSession, Guid>>();
+        _ticketRepository = GetRequiredService<IRepository<WeighingTicket, Guid>>();
+        _advanceRepository = GetRequiredService<IRepository<PurchaseAdvance, Guid>>();
+        _farmerRepository = GetRequiredService<IRepository<Farmer, Guid>>();
+        _productRepository = GetRequiredService<IRepository<Product, Guid>>();
+        _unitRepository = GetRequiredService<IRepository<UnitOfMeasure, Guid>>();
+    }
+
+    // ------------------------------------------------------------------ push
+
+    [Fact]
+    public async Task Push_New_Items_Should_Be_Created()
+    {
+        var order = await CreateOrderAsync("PO-SYNC-1");
+        var rid1 = NewRid();
+        var rid2 = NewRid();
+
+        var result = await _sync.PushAsync(new SyncPushInput
+        {
+            Items = new List<SyncPushItemDto>
+            {
+                TicketItem(rid1, order.Id, "WT-SYNC-1"),
+                AdvanceItem(rid2, order.Id, order.FarmerId, 100_000)
+            }
+        });
+
+        result.Results.Count.ShouldBe(2);
+        result.Results[0].Status.ShouldBe(SyncPushStatus.Created);
+        result.Results[0].ServerId.ShouldNotBeNull();
+        result.Results[1].Status.ShouldBe(SyncPushStatus.Created, result.Results[1].ErrorCode + " " + result.Results[1].ErrorMessage);
+        result.Results[1].ServerId.ShouldNotBeNull();
+
+        var tickets = await WithUnitOfWorkAsync(async () =>
+            await _ticketRepository.GetListAsync(x => x.ClientRequestId == rid1));
+        tickets.Count.ShouldBe(1);
+        tickets[0].Id.ShouldBe(result.Results[0].ServerId!.Value);
+    }
+
+    [Fact]
+    public async Task Push_Same_Batch_Twice_Should_Return_Duplicate_And_Not_Create_Again()
+    {
+        var order = await CreateOrderAsync("PO-SYNC-2");
+        var input = new SyncPushInput
+        {
+            Items = new List<SyncPushItemDto>
+            {
+                TicketItem(NewRid(), order.Id, "WT-SYNC-2"),
+                AdvanceItem(NewRid(), order.Id, order.FarmerId, 50_000)
+            }
+        };
+
+        var first = await _sync.PushAsync(input);
+        var second = await _sync.PushAsync(input);
+
+        first.Results.ShouldAllBe(x => x.Status == SyncPushStatus.Created);
+        second.Results.ShouldAllBe(x => x.Status == SyncPushStatus.Duplicate);
+        second.Results[0].ServerId.ShouldBe(first.Results[0].ServerId);
+        second.Results[1].ServerId.ShouldBe(first.Results[1].ServerId);
+
+        var ticketCount = await WithUnitOfWorkAsync(async () => await _ticketRepository.CountAsync(x => x.PurchaseOrderId == order.Id));
+        var advanceCount = await WithUnitOfWorkAsync(async () => await _advanceRepository.CountAsync(x => x.PurchaseOrderId == order.Id));
+        ticketCount.ShouldBe(1);
+        advanceCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Push_Mixed_Batch_Should_Reject_Bad_Items_And_Keep_Good_Ones()
+    {
+        var order = await CreateOrderAsync("PO-SYNC-3");
+        var goodRid = NewRid();
+        var missingOrderRid = NewRid();
+
+        var result = await _sync.PushAsync(new SyncPushInput
+        {
+            Items = new List<SyncPushItemDto>
+            {
+                TicketItem(missingOrderRid, Guid.NewGuid(), "WT-SYNC-3A"),          // đơn không tồn tại
+                new() { ClientRequestId = NewRid(), Type = "Bogus", Payload = Json(new { }) }, // loại lạ
+                new() { ClientRequestId = "", Type = SyncItemTypes.WeighingTicket, Payload = Json(new { }) }, // thiếu id
+                new() { ClientRequestId = NewRid(), Type = SyncItemTypes.WeighingTicket }, // thiếu payload
+                TicketItem(goodRid, order.Id, "WT-SYNC-3B")
+            }
+        });
+
+        result.Results.Count.ShouldBe(5);
+        result.Results[0].Status.ShouldBe(SyncPushStatus.Rejected);
+        result.Results[0].ErrorMessage.ShouldNotBeNullOrWhiteSpace();
+        result.Results[1].Status.ShouldBe(SyncPushStatus.Rejected);
+        result.Results[1].ErrorCode.ShouldBe(ArilyDomainErrorCodes.SyncItemTypeInvalid);
+        result.Results[1].ErrorMessage.ShouldNotBe(ArilyDomainErrorCodes.SyncItemTypeInvalid);
+        result.Results[2].Status.ShouldBe(SyncPushStatus.Rejected);
+        result.Results[2].ErrorCode.ShouldBe(ArilyDomainErrorCodes.SyncClientRequestIdRequired);
+        result.Results[3].Status.ShouldBe(SyncPushStatus.Rejected);
+        result.Results[3].ErrorCode.ShouldBe(ArilyDomainErrorCodes.SyncPayloadInvalid);
+        result.Results[4].Status.ShouldBe(SyncPushStatus.Created);
+
+        var rejectedSaved = await WithUnitOfWorkAsync(async () =>
+            await _ticketRepository.CountAsync(x => x.ClientRequestId == missingOrderRid));
+        rejectedSaved.ShouldBe(0);
+        var goodSaved = await WithUnitOfWorkAsync(async () =>
+            await _ticketRepository.CountAsync(x => x.ClientRequestId == goodRid));
+        goodSaved.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Push_Rejected_Item_Can_Be_Retried_After_Fix()
+    {
+        var order = await CreateOrderAsync("PO-SYNC-4");
+        var rid = NewRid();
+
+        var bad = await _sync.PushAsync(new SyncPushInput
+        {
+            Items = new List<SyncPushItemDto> { TicketItem(rid, Guid.NewGuid(), "WT-SYNC-4") }
+        });
+        bad.Results[0].Status.ShouldBe(SyncPushStatus.Rejected);
+
+        var good = await _sync.PushAsync(new SyncPushInput
+        {
+            Items = new List<SyncPushItemDto> { TicketItem(rid, order.Id, "WT-SYNC-4") }
+        });
+        good.Results[0].Status.ShouldBe(SyncPushStatus.Created);
+    }
+
+    [Fact]
+    public async Task Push_More_Than_200_Items_Should_Be_Refused()
+    {
+        var items = Enumerable.Range(0, SyncLimits.MaxPushItems + 1)
+            .Select(_ => new SyncPushItemDto { ClientRequestId = NewRid(), Type = SyncItemTypes.WeighingTicket, Payload = Json(new { }) })
+            .ToList();
+
+        var ex = await Should.ThrowAsync<BusinessException>(() => _sync.PushAsync(new SyncPushInput { Items = items }));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.SyncBatchTooLarge);
+    }
+
+    [Fact]
+    public async Task Push_Empty_Batch_Should_Be_Refused()
+    {
+        var ex = await Should.ThrowAsync<BusinessException>(() => _sync.PushAsync(new SyncPushInput()));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.SyncBatchEmpty);
+    }
+
+    // ------------------------------------------------------------------ pull
+
+    [Fact]
+    public async Task Pull_Should_Return_Delta_Since_And_Mask_Phone()
+    {
+        var before = DateTime.UtcNow.AddMinutes(-5);
+        var farmer = new Farmer(Guid.NewGuid(), null, "NDSYNC1", "Nguyễn Văn Sync", "0901234123");
+        var unit = new UnitOfMeasure(Guid.NewGuid(), null, "KGSYNC", "Ki-lô-gam");
+        var product = new Product(Guid.NewGuid(), null, Guid.NewGuid(), unit.Id, "SPSYNC1", "Sầu riêng sync");
+        await WithUnitOfWorkAsync(async () =>
+        {
+            await _farmerRepository.InsertAsync(farmer);
+            await _unitRepository.InsertAsync(unit);
+            await _productRepository.InsertAsync(product);
+        });
+
+        var all = await _sync.PullAsync(new SyncPullInput { Since = before, Take = SyncLimits.MaxPullTake });
+
+        all.HasMore.ShouldBeFalse();
+        all.ServerTime.ShouldBeGreaterThan(before);
+        all.NextSince.ShouldBe(all.ServerTime);
+        var f = all.Farmers.Single(x => x.Id == farmer.Id);
+        f.FullName.ShouldBe("Nguyễn Văn Sync");
+        all.Products.ShouldContain(x => x.Id == product.Id);
+        all.Units.ShouldContain(x => x.Id == unit.Id);
+
+        // Mốc sau mọi thay đổi: không còn gì.
+        var later = await _sync.PullAsync(new SyncPullInput { Since = all.ServerTime.AddMinutes(1) });
+        later.Farmers.ShouldBeEmpty();
+        later.Products.ShouldBeEmpty();
+        later.Units.ShouldBeEmpty();
+        later.Deleted.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Pull_Should_Never_Expose_Full_Phone()
+    {
+        var farmer = new Farmer(Guid.NewGuid(), null, "NDSYNC2", "Trần Thị Che", "0901234123");
+        await WithUnitOfWorkAsync(() => _farmerRepository.InsertAsync(farmer));
+
+        var result = await _sync.PullAsync(new SyncPullInput { Since = DateTime.UtcNow.AddMinutes(-5) });
+
+        var f = result.Farmers.Single(x => x.Id == farmer.Id);
+        f.MaskedPhone.ShouldBe("090****123");
+        JsonSerializer.Serialize(result).ShouldNotContain("0901234123");
+    }
+
+    [Fact]
+    public async Task Pull_Should_Return_Tombstone_For_Soft_Deleted_Record()
+    {
+        var since = DateTime.UtcNow.AddMinutes(-5);
+        var farmer = new Farmer(Guid.NewGuid(), null, "NDSYNC3", "Lê Văn Xoá", "0912345678");
+        await WithUnitOfWorkAsync(() => _farmerRepository.InsertAsync(farmer));
+        await WithUnitOfWorkAsync(() => _farmerRepository.DeleteAsync(farmer.Id));
+
+        var result = await _sync.PullAsync(new SyncPullInput { Since = since });
+
+        result.Deleted.ShouldContain(x => x.Type == "Farmer" && x.Id == farmer.Id);
+        result.Farmers.ShouldNotContain(x => x.Id == farmer.Id);
+    }
+
+    [Fact]
+    public async Task Pull_Should_Page_Stably_With_HasMore()
+    {
+        var since = DateTime.UtcNow.AddMinutes(-5);
+        var ids = new List<Guid>();
+        await WithUnitOfWorkAsync(async () =>
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                var farmer = new Farmer(Guid.NewGuid(), null, "NDPAGE" + i, "Nông dân trang " + i, "09000000" + i + "0");
+                ids.Add(farmer.Id);
+                await _farmerRepository.InsertAsync(farmer);
+            }
+        });
+
+        var seen = new List<Guid>();
+        var cursor = since;
+        var pages = 0;
+        SyncPullResultDto page;
+        do
+        {
+            page = await _sync.PullAsync(new SyncPullInput { Since = cursor, Take = 2 });
+            seen.AddRange(page.Farmers.Select(x => x.Id));
+            cursor = page.NextSince;
+            pages++;
+            pages.ShouldBeLessThan(20);
+        } while (page.HasMore);
+
+        pages.ShouldBeGreaterThan(1);
+        seen.Distinct().Count().ShouldBe(seen.Count);
+        foreach (var id in ids)
+            seen.ShouldContain(id);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(501)]
+    [InlineData(-1)]
+    public async Task Pull_Invalid_Take_Should_Be_Refused(int take)
+    {
+        var ex = await Should.ThrowAsync<BusinessException>(() => _sync.PullAsync(new SyncPullInput { Take = take }));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.SyncPullTakeInvalid);
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private static string NewRid() => Guid.NewGuid().ToString("N");
+
+    private static JsonElement Json(object value) => JsonSerializer.SerializeToElement(value);
+
+    private static SyncPushItemDto TicketItem(string rid, Guid orderId, string ticketNo) => new()
+    {
+        ClientRequestId = rid,
+        Type = SyncItemTypes.WeighingTicket,
+        ClientCreatedAt = DateTime.UtcNow,
+        Payload = Json(new
+        {
+            purchaseOrderId = orderId,
+            ticketNo,
+            grossWeightKg = 100,
+            tareWeightKg = 2,
+            weighedAt = DateTime.UtcNow
+        })
+    };
+
+    private static SyncPushItemDto AdvanceItem(string rid, Guid orderId, Guid farmerId, decimal amount) => new()
+    {
+        ClientRequestId = rid,
+        Type = SyncItemTypes.PurchaseAdvance,
+        ClientCreatedAt = DateTime.UtcNow,
+        Payload = Json(new
+        {
+            purchaseOrderId = orderId,
+            farmerId,
+            amount,
+            paymentMethod = "Cash",
+            advancedAt = DateTime.UtcNow
+        })
+    };
+
+    private async Task<PurchaseOrderDto> CreateOrderAsync(string orderNo)
+    {
+        var session = new CollectionSession(Guid.NewGuid(), null, "S-" + orderNo, "Phien test", DateTime.UtcNow, Guid.NewGuid())
+        {
+            Status = Arily.Enums.CollectionSessionStatus.Open
+        };
+        await WithUnitOfWorkAsync(() => _sessionRepository.InsertAsync(session));
+
+        return await _orderAppService.CreateAsync(new CreatePurchaseOrderDto
+        {
+            SessionId = session.Id,
+            FarmerId = Guid.NewGuid(),
+            ProductId = Guid.NewGuid(),
+            OrderNo = orderNo,
+            PurchaseDate = DateTime.UtcNow,
+            ExpectedQuantityKg = 100,
+            UnitPrice = 12_500
+        });
+    }
+}

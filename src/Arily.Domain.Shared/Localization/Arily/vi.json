@@ -262,6 +262,14 @@
     "Arily:HarvestForecast:GardenMismatch": "Vườn không thuộc nông dân này.",
     "Arily:HarvestForecast:TooManyActive": "Nông dân này đã có tối đa 20 dự báo đang theo dõi.",
     "Arily:HarvestForecast:NotFound": "Không tìm thấy dự báo thu hoạch.",
-    "Arily:HarvestForecast:CalendarRangeInvalid": "Khoảng xem lịch phải hợp lệ và tối đa 180 ngày."
+    "Arily:HarvestForecast:CalendarRangeInvalid": "Khoảng xem lịch phải hợp lệ và tối đa 180 ngày.",
+    "Arily:Sync:BatchEmpty": "Chưa có phiếu nào để đồng bộ.",
+    "Arily:Sync:BatchTooLarge": "Mỗi lần chỉ đồng bộ tối đa 200 phiếu. Vui lòng chia nhỏ rồi gửi lại.",
+    "Arily:Sync:ClientRequestIdRequired": "Phiếu thiếu mã đồng bộ (tối đa 64 ký tự).",
+    "Arily:Sync:ItemTypeInvalid": "Loại phiếu không hợp lệ. Chỉ nhận phiếu cân và phiếu tạm ứng.",
+    "Arily:Sync:PayloadInvalid": "Nội dung phiếu không đọc được. Vui lòng kiểm tra lại dữ liệu.",
+    "Arily:Sync:PullTakeInvalid": "Số bản ghi mỗi lần tải phải từ 1 đến 500.",
+    "Arily:Sync:NotAllowed": "Tài khoản của bạn chưa được cấp quyền thực hiện thao tác này.",
+    "Arily:Sync:ItemFailed": "Hệ thống gặp lỗi khi xử lý phiếu này. Vui lòng thử lại sau."
   }
 }

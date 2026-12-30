@@ -261,6 +261,14 @@
     "Arily:HarvestForecast:GardenMismatch": "The garden does not belong to this farmer.",
     "Arily:HarvestForecast:TooManyActive": "This farmer already has the maximum of 20 active forecasts.",
     "Arily:HarvestForecast:NotFound": "Harvest forecast not found.",
-    "Arily:HarvestForecast:CalendarRangeInvalid": "The calendar range must be valid and at most 180 days."
+    "Arily:HarvestForecast:CalendarRangeInvalid": "The calendar range must be valid and at most 180 days.",
+    "Arily:Sync:BatchEmpty": "There is nothing to sync.",
+    "Arily:Sync:BatchTooLarge": "A sync batch can hold at most 200 items. Split it and send again.",
+    "Arily:Sync:ClientRequestIdRequired": "The item is missing its sync id (max 64 characters).",
+    "Arily:Sync:ItemTypeInvalid": "Invalid item type. Only weighing tickets and purchase advances are accepted.",
+    "Arily:Sync:PayloadInvalid": "The item payload could not be read.",
+    "Arily:Sync:PullTakeInvalid": "Take must be between 1 and 500.",
+    "Arily:Sync:NotAllowed": "Your account is not allowed to do this.",
+    "Arily:Sync:ItemFailed": "A system error occurred while processing this item. Please try again later."
   }
 }

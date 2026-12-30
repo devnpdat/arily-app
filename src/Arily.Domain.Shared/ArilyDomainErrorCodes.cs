@@ -223,4 +223,14 @@ public static class ArilyDomainErrorCodes
     public const string HarvestForecastTooManyActive = "Arily:HarvestForecast:TooManyActive";
     public const string HarvestForecastNotFound = "Arily:HarvestForecast:NotFound";
     public const string HarvestForecastCalendarRangeInvalid = "Arily:HarvestForecast:CalendarRangeInvalid";
+
+    // Đồng bộ offline (P2-01)
+    public const string SyncBatchEmpty = "Arily:Sync:BatchEmpty";
+    public const string SyncBatchTooLarge = "Arily:Sync:BatchTooLarge";
+    public const string SyncClientRequestIdRequired = "Arily:Sync:ClientRequestIdRequired";
+    public const string SyncItemTypeInvalid = "Arily:Sync:ItemTypeInvalid";
+    public const string SyncPayloadInvalid = "Arily:Sync:PayloadInvalid";
+    public const string SyncPullTakeInvalid = "Arily:Sync:PullTakeInvalid";
+    public const string SyncNotAllowed = "Arily:Sync:NotAllowed";
+    public const string SyncItemFailed = "Arily:Sync:ItemFailed";
 }
