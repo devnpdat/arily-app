@@ -237,6 +237,39 @@ OutboxItem buildAdvanceOutboxItem(PurchaseAdvanceData data, {String? clientReque
       createdAt: (now ?? DateTime.now()).toUtc(),
     );
 
+/// Ngày giờ VN (UTC+7) của một thời điểm, chỉ lấy phần ngày: dùng để gộp tạm ứng cùng ngày.
+DateTime vnDay(DateTime utc) {
+  final t = utc.toUtc().add(const Duration(hours: 7));
+  return DateTime.utc(t.year, t.month, t.day);
+}
+
+/// Tổng tạm ứng tiền mặt của một nông dân trong ngày VN chứa [at], đang có ở máy.
+/// Không tính bản bị từ chối (server không ghi nhận).
+int cashAdvanceTotalSameVnDay(List<OutboxItem> advances, String farmerId, DateTime at) {
+  final day = vnDay(at);
+  var total = 0;
+  for (final i in advances) {
+    if (i.type != ApiContract.typePurchaseAdvance || i.status == OutboxStatus.rejected) continue;
+    final d = PurchaseAdvanceData.fromPayload(i.payload);
+    if (d.farmerId != farmerId || d.paymentMethod != 'Cash') continue;
+    if (vnDay(d.advancedAt) != day) continue;
+    total += d.amount;
+  }
+  return total;
+}
+
+/// Có nên cảnh báo tiền mặt không (không chặn). Giống CashPaymentWarning.IsOverThreshold phía server:
+/// threshold ≤ 0 = tắt; chỉ áp cho tiền mặt; cảnh báo khi số tiền hoặc (tổng cùng ngày + số tiền) ≥ ngưỡng.
+bool shouldWarnCashAdvance({
+  required String paymentMethod,
+  required int amount,
+  required int sameDayCashBefore,
+  required int threshold,
+}) {
+  if (threshold <= 0 || paymentMethod != 'Cash') return false;
+  return amount >= threshold || sameDayCashBefore + amount >= threshold;
+}
+
 /// Payload PurchaseAdvance theo hợp đồng sync.
 class PurchaseAdvanceData {
   const PurchaseAdvanceData({

@@ -22,4 +22,8 @@ abstract class LocalStore {
   // ---- sync_state ----
   Future<String?> getLastPullServerTime();
   Future<void> setLastPullServerTime(String value);
+
+  /// Cặp khoá/giá trị chung trong sync_state (ngưỡng tiền mặt, cờ cảnh báo từng tạm ứng).
+  Future<String?> getState(String key);
+  Future<void> setState(String key, String value);
 }

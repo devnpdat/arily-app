@@ -10,11 +10,13 @@ using Arily.Collection.PurchaseAdvances;
 using Arily.Collection.WeighingTickets;
 using Arily.Crm;
 using Arily.Enums;
+using Arily.Finance;
 using Arily.Permissions;
 using Arily.PriceBoard;
 using Arily.Privacy;
 using Arily.Scales;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Volo.Abp;
 using Volo.Abp.Data;
@@ -53,6 +55,7 @@ public class SyncAppService : ArilyAppService, ISyncAppService
     private readonly PriceBoardManager _priceBoardManager;
     private readonly IUnitOfWorkManager _unitOfWorkManager;
     private readonly ILogger<SyncAppService> _logger;
+    private readonly IConfiguration _configuration;
 
     public SyncAppService(
         IWeighingTicketAppService weighingTicketAppService,
@@ -67,8 +70,10 @@ public class SyncAppService : ArilyAppService, ISyncAppService
         IRepository<PriceBoardEntry, Guid> priceRepository,
         PriceBoardManager priceBoardManager,
         IUnitOfWorkManager unitOfWorkManager,
-        ILogger<SyncAppService> logger)
+        ILogger<SyncAppService> logger,
+        IConfiguration configuration)
     {
+        _configuration = configuration;
         _weighingTicketAppService = weighingTicketAppService;
         _purchaseAdvanceAppService = purchaseAdvanceAppService;
         _weighingTicketRepository = weighingTicketRepository;
@@ -168,6 +173,7 @@ public class SyncAppService : ArilyAppService, ISyncAppService
             dto.ClientRequestId = item.ClientRequestId;
             var created = await _purchaseAdvanceAppService.CreateAsync(dto);
             MarkCreated(result, created.Id);
+            result.CashOverNonCashThreshold = created.CashOverNonCashThreshold;
         }
     }
 
@@ -291,7 +297,11 @@ public class SyncAppService : ArilyAppService, ISyncAppService
         DateTime? since = input?.Since == null ? null : Clock.Normalize(input.Since.Value).ToUniversalTime();
         var limit = take + 1;
 
-        var result = new SyncPullResultDto { ServerTime = serverTime };
+        var result = new SyncPullResultDto
+        {
+            ServerTime = serverTime,
+            NonCashThresholdVnd = CashPaymentWarning.ReadThreshold(_configuration)
+        };
         var entries = new List<PullEntry>();
 
         if (await IsGrantedAsync(ArilyPermissions.Farmers.Default, "Farmer", result))

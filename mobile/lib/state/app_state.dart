@@ -36,6 +36,22 @@ class AppState extends ChangeNotifier {
 
   List<OutboxItem> tickets = [];
   List<OutboxItem> advances = [];
+
+  /// Ngưỡng cảnh báo tiền mặt (VND) lấy từ lần pull gần nhất; ≤ 0 = tắt.
+  int nonCashThresholdVnd = ApiContract.defaultNonCashThresholdVnd;
+
+  /// clientRequestId của tạm ứng mà server báo tiền mặt vượt ngưỡng.
+  Set<String> cashWarnedIds = {};
+
+  /// Có cần cảnh báo nếu lưu tạm ứng tiền mặt [amount] cho [farmerId] lúc này không.
+  bool shouldWarnCash({required String farmerId, required String paymentMethod, required int amount}) =>
+      shouldWarnCashAdvance(
+        paymentMethod: paymentMethod,
+        amount: amount,
+        sameDayCashBefore: cashAdvanceTotalSameVnDay(advances, farmerId, DateTime.now().toUtc()),
+        threshold: nonCashThresholdVnd,
+      );
+
   List<Farmer> farmers = [];
   List<Product> products = [];
   List<Scale> scales = [];
@@ -73,6 +89,14 @@ class AppState extends ChangeNotifier {
     final all = await store.listOutbox();
     tickets = all.where((i) => i.type == ApiContract.typeWeighingTicket).toList();
     advances = all.where((i) => i.type == ApiContract.typePurchaseAdvance).toList();
+    nonCashThresholdVnd = int.tryParse(await store.getState(ApiContract.stateNonCashThreshold) ?? '') ??
+        ApiContract.defaultNonCashThresholdVnd;
+    cashWarnedIds = {
+      for (final a in advances)
+        if (a.status == OutboxStatus.synced &&
+            await store.getState('${ApiContract.stateCashWarnPrefix}${a.clientRequestId}') == '1')
+          a.clientRequestId,
+    };
     farmers = (await store.listReference(ApiContract.tFarmers)).map(Farmer.fromJson).toList()
       ..sort((a, b) => a.fullName.compareTo(b.fullName));
     products = (await store.listReference(ApiContract.tProducts)).map(Product.fromJson).toList()

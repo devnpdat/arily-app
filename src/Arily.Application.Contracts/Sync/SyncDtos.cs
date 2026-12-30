@@ -70,6 +70,12 @@ public class SyncPushItemResultDto
     /// <summary>Id bản ghi trên server (Created hoặc Duplicate).</summary>
     public Guid? ServerId { get; set; }
 
+    /// <summary>
+    /// Chỉ có nghĩa với tạm ứng vừa được tạo (Created): khoản tiền mặt từ ngưỡng không dùng tiền mặt
+    /// (theo lần hoặc cộng dồn cùng nông dân cùng ngày VN). Bản push lặp (Duplicate) luôn là false.
+    /// </summary>
+    public bool CashOverNonCashThreshold { get; set; }
+
     /// <summary>Mã lỗi BusinessException (Rejected).</summary>
     public string? ErrorCode { get; set; }
 
@@ -98,6 +104,9 @@ public class SyncPullResultDto
     public DateTime NextSince { get; set; }
 
     public bool HasMore { get; set; }
+
+    /// <summary>Ngưỡng cảnh báo tiền mặt (VND) để app cảnh báo cả khi offline. ≤ 0 = tắt.</summary>
+    public decimal NonCashThresholdVnd { get; set; }
 
     public List<SyncFarmerDto> Farmers { get; set; } = new();
     public List<SyncProductDto> Products { get; set; } = new();

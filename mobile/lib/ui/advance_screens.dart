@@ -55,7 +55,8 @@ class _AdvanceTile extends StatelessWidget {
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
         subtitle: Text(
           '${order?.orderNo ?? ''} · ${paymentMethodLabel(data.paymentMethod)}\n${formatVnTime(data.advancedAt)}'
-          '${item.status == OutboxStatus.rejected ? '\n${item.error ?? ''}' : ''}',
+          '${item.status == OutboxStatus.rejected ? '\n${item.error ?? ''}' : ''}'
+          '${s.cashWarnedIds.contains(item.clientRequestId) ? '\n⚠ Tiền mặt từ ${formatVnd(s.nonCashThresholdVnd)}, nên chuyển khoản' : ''}',
           style: const TextStyle(fontSize: 17),
         ),
         trailing: Chip(
@@ -65,6 +66,32 @@ class _AdvanceTile extends StatelessWidget {
       ),
     );
   }
+}
+
+String cashWarningMessage(int thresholdVnd) =>
+    'Khoản tiền mặt từ ${formatVnd(thresholdVnd)} trở lên nên chuyển khoản để có chứng từ được tính vào chi phí thuế. '
+    'Vẫn lưu tiền mặt?';
+
+/// Hộp thoại cảnh báo tiền mặt (không chặn). Trả true nếu chọn "Vẫn lưu", false nếu "Sửa lại".
+Future<bool> showCashWarningDialog(BuildContext context, int thresholdVnd) async {
+  final r = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => AlertDialog(
+      content: Text(cashWarningMessage(thresholdVnd), style: const TextStyle(fontSize: 20)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Sửa lại', style: TextStyle(fontSize: 20)),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Vẫn lưu', style: TextStyle(fontSize: 20)),
+        ),
+      ],
+    ),
+  );
+  return r ?? false;
 }
 
 class CreateAdvanceScreen extends StatefulWidget {
@@ -101,6 +128,12 @@ class _CreateAdvanceScreenState extends State<CreateAdvanceScreen> {
     if (err != null) {
       setState(() => _error = err);
       return;
+    }
+    final farmerId = s.orderById(_orderId!)?.farmerId;
+    if (farmerId != null &&
+        s.shouldWarnCash(farmerId: farmerId, paymentMethod: _method, amount: parsed.value!)) {
+      final keep = await showCashWarningDialog(context, s.nonCashThresholdVnd);
+      if (!keep || !mounted) return;
     }
     setState(() {
       _saving = true;

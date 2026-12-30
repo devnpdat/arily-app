@@ -153,6 +153,15 @@ class SqliteLocalStore implements LocalStore {
   }
 
   @override
-  Future<void> setLastPullServerTime(String value) => _db
-      .insert('sync_state', {'key': _kLastPull, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
+  Future<void> setLastPullServerTime(String value) => setState(_kLastPull, value);
+
+  @override
+  Future<String?> getState(String key) async {
+    final rows = await _db.query('sync_state', where: 'key = ?', whereArgs: [key], limit: 1);
+    return rows.isEmpty ? null : rows.first['value'] as String?;
+  }
+
+  @override
+  Future<void> setState(String key, String value) => _db
+      .insert('sync_state', {'key': key, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
 }

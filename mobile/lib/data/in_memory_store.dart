@@ -74,4 +74,12 @@ class InMemoryLocalStore implements LocalStore {
 
   @override
   Future<void> setLastPullServerTime(String value) async => _lastPull = value;
+
+  final Map<String, String> _state = {};
+
+  @override
+  Future<String?> getState(String key) async => _state[key];
+
+  @override
+  Future<void> setState(String key, String value) async => _state[key] = value;
 }

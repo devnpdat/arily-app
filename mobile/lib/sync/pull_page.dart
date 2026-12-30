@@ -15,7 +15,11 @@ class PullPage {
     required this.rows,
     required this.deleted,
     required this.restrictedTypes,
+    this.nonCashThresholdVnd,
   });
+
+  /// Ngưỡng cảnh báo tiền mặt (VND) server trả; null nếu server cũ không trả. ≤ 0 = tắt.
+  final int? nonCashThresholdVnd;
 
   final String? serverTime;
   final String? nextSince;
@@ -43,6 +47,7 @@ class PullPage {
       serverTime: j[ApiContract.pullServerTimeKey]?.toString(),
       nextSince: j[ApiContract.pullNextSinceKey]?.toString(),
       hasMore: j[ApiContract.pullHasMoreKey] == true,
+      nonCashThresholdVnd: (j[ApiContract.pullNonCashThresholdKey] as num?)?.toInt(),
       rows: rows,
       deleted: deleted,
       restrictedTypes: (j[ApiContract.pullRestrictedTypesKey] as List<dynamic>? ?? const [])

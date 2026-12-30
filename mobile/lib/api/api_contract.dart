@@ -89,6 +89,11 @@ class ApiContract {
   static const String pullHasMoreKey = 'hasMore';
   static const String pullDeletedKey = 'deleted';
   static const String pullRestrictedTypesKey = 'restrictedTypes';
+  static const String pullNonCashThresholdKey = 'nonCashThresholdVnd';
+  static const String resultCashOverKey = 'cashOverNonCashThreshold';
+  static const int defaultNonCashThresholdVnd = 5000000;
+  static const String stateNonCashThreshold = 'nonCashThresholdVnd';
+  static const String stateCashWarnPrefix = 'cashWarn:';
   static const String deletedTypeKey = 'type';
   static const String deletedIdKey = 'id';
 

@@ -167,6 +167,9 @@ class SyncClient {
         switch (r[ApiContract.resultStatusKey]) {
           case ApiContract.statusCreated:
             await store.markSynced(id, r[ApiContract.resultServerIdKey]?.toString());
+            if (r[ApiContract.resultCashOverKey] == true) {
+              await store.setState('${ApiContract.stateCashWarnPrefix}$id', '1');
+            }
             out.created++;
             progress++;
           case ApiContract.statusDuplicate:
@@ -243,6 +246,10 @@ class SyncClient {
         out.deleted += e.value.length;
       }
       out.restrictedTypes = page.restrictedTypes;
+      final threshold = page.nonCashThresholdVnd;
+      if (threshold != null) {
+        await store.setState(ApiContract.stateNonCashThreshold, '$threshold');
+      }
 
       out.pages++;
       // Mốc kế tiếp: nextSince; thiếu thì dùng serverTime.

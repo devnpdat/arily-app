@@ -9,6 +9,7 @@ using Arily.Collection.PurchaseAdvances;
 using Arily.Collection.PurchaseOrders;
 using Arily.Collection.WeighingTickets;
 using Arily.Crm;
+using Arily.Finance;
 using Arily.Sync;
 using Shouldly;
 using Volo.Abp;
@@ -346,7 +347,8 @@ public class SyncAppServiceTests : ArilyEntityFrameworkCoreTestBase
         })
     };
 
-    private static SyncPushItemDto AdvanceItem(string rid, Guid orderId, Guid farmerId, decimal amount) => new()
+    private static SyncPushItemDto AdvanceItem(
+        string rid, Guid orderId, Guid farmerId, decimal amount, DateTime? advancedAt = null, string paymentMethod = "Cash") => new()
     {
         ClientRequestId = rid,
         Type = SyncItemTypes.PurchaseAdvance,
@@ -356,10 +358,87 @@ public class SyncAppServiceTests : ArilyEntityFrameworkCoreTestBase
             purchaseOrderId = orderId,
             farmerId,
             amount,
-            paymentMethod = "Cash",
-            advancedAt = DateTime.UtcNow
+            paymentMethod,
+            advancedAt = advancedAt ?? DateTime.UtcNow
         })
     };
+
+    // ------------------------------------------------------------------ cảnh báo tiền mặt (P2-01c)
+
+    [Fact]
+    public async Task Push_Advance_Cash_Over_Threshold_Should_Flag()
+    {
+        var order = await CreateOrderAsync("PO-SYNC-C1");
+        var result = await _sync.PushAsync(new SyncPushInput
+        {
+            Items = new List<SyncPushItemDto>
+            {
+                AdvanceItem(NewRid(), order.Id, order.FarmerId, 5_000_000),
+                AdvanceItem(NewRid(), order.Id, order.FarmerId, 100_000, paymentMethod: "BankTransfer")
+            }
+        });
+
+        result.Results[0].Status.ShouldBe(SyncPushStatus.Created, result.Results[0].ErrorCode);
+        result.Results[0].CashOverNonCashThreshold.ShouldBeTrue();
+        result.Results[1].Status.ShouldBe(SyncPushStatus.Created, result.Results[1].ErrorCode);
+        result.Results[1].CashOverNonCashThreshold.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Push_Advance_Same_Vn_Day_Should_Accumulate_And_Other_Day_Should_Not()
+    {
+        var order = await CreateOrderAsync("PO-SYNC-C2");
+        // Ngày VN hôm qua (đã qua hẳn nên không bị coi là tương lai) và ngày VN cách đó 2 ngày.
+        var (todayStart, _) = CashPaymentWarning.VietnamDayRangeUtc(DateTime.UtcNow);
+        var yesterday = todayStart.AddDays(-1);
+        var twoDaysAgo = todayStart.AddDays(-2);
+
+        var result = await _sync.PushAsync(new SyncPushInput
+        {
+            Items = new List<SyncPushItemDto>
+            {
+                AdvanceItem(NewRid(), order.Id, order.FarmerId, 3_000_000, yesterday.AddHours(1)),
+                AdvanceItem(NewRid(), order.Id, order.FarmerId, 2_000_000, yesterday.AddHours(5)),  // 3tr + 2tr = 5tr cùng ngày VN
+                AdvanceItem(NewRid(), order.Id, order.FarmerId, 2_000_000, twoDaysAgo.AddHours(1))  // ngày khác: chỉ 2tr
+            }
+        });
+
+        result.Results.ShouldAllBe(x => x.Status == SyncPushStatus.Created);
+        result.Results[0].CashOverNonCashThreshold.ShouldBeFalse();
+        result.Results[1].CashOverNonCashThreshold.ShouldBeTrue();
+        result.Results[2].CashOverNonCashThreshold.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Push_Advance_Duplicate_Should_Not_Flag_And_Not_Double_Count()
+    {
+        var order = await CreateOrderAsync("PO-SYNC-C3");
+        var (todayStart, _) = CashPaymentWarning.VietnamDayRangeUtc(DateTime.UtcNow);
+        var day = todayStart.AddDays(-1);
+        var rid = NewRid();
+        var first = AdvanceItem(rid, order.Id, order.FarmerId, 3_000_000, day.AddHours(1));
+
+        var r1 = await _sync.PushAsync(new SyncPushInput { Items = new List<SyncPushItemDto> { first } });
+        var r2 = await _sync.PushAsync(new SyncPushInput { Items = new List<SyncPushItemDto> { first } });
+        r1.Results[0].CashOverNonCashThreshold.ShouldBeFalse();
+        r2.Results[0].Status.ShouldBe(SyncPushStatus.Duplicate);
+        r2.Results[0].CashOverNonCashThreshold.ShouldBeFalse();
+
+        // Bản lặp không được tạo thêm dòng nên khoản 1tr tiếp theo (3tr + 1tr = 4tr) vẫn dưới ngưỡng.
+        var r3 = await _sync.PushAsync(new SyncPushInput
+        {
+            Items = new List<SyncPushItemDto> { AdvanceItem(NewRid(), order.Id, order.FarmerId, 1_000_000, day.AddHours(2)) }
+        });
+        r3.Results[0].Status.ShouldBe(SyncPushStatus.Created);
+        r3.Results[0].CashOverNonCashThreshold.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Pull_Should_Return_Non_Cash_Threshold()
+    {
+        var result = await _sync.PullAsync(new SyncPullInput { Take = 1 });
+        result.NonCashThresholdVnd.ShouldBe(CashPaymentWarning.DefaultThresholdVnd);
+    }
 
     private async Task<PurchaseOrderDto> CreateOrderAsync(string orderNo)
     {
