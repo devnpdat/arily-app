@@ -200,9 +200,9 @@ class AmountParse {
 
 /// Đọc số tiền VND. Chấp nhận "5000000" hoặc "5.000.000" (dấu chấm chỉ là phân cách hàng nghìn).
 /// Chặn rỗng, ≤ 0, số lẻ (có dấu phẩy hoặc dấu chấm sai vị trí) và số quá lớn.
-AmountParse parseVndAmount(String input) {
+AmountParse parseVndAmount(String input, {String emptyMessage = 'Nhập số tiền'}) {
   final s = input.trim().replaceAll(' ', '');
-  if (s.isEmpty) return const AmountParse.fail('Nhập số tiền tạm ứng');
+  if (s.isEmpty) return AmountParse.fail(emptyMessage);
   if (s.startsWith('-')) return const AmountParse.fail('Số tiền phải lớn hơn 0');
   final plain = RegExp(r'^\d+$');
   final grouped = RegExp(r'^\d{1,3}(\.\d{3})+$');

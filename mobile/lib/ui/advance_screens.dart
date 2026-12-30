@@ -118,7 +118,7 @@ class _CreateAdvanceScreenState extends State<CreateAdvanceScreen> {
 
   Future<void> _save() async {
     final s = context.read<AppState>();
-    final parsed = parseVndAmount(_amount.text);
+    final parsed = parseVndAmount(_amount.text, emptyMessage: 'Nhập số tiền tạm ứng');
     String? err;
     if (_orderId == null) {
       err = 'Chọn đơn mua';
@@ -152,7 +152,7 @@ class _CreateAdvanceScreenState extends State<CreateAdvanceScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final parsed = parseVndAmount(_amount.text);
+    final parsed = parseVndAmount(_amount.text, emptyMessage: 'Nhập số tiền tạm ứng');
     return Scaffold(
       appBar: AppBar(title: const Text('Tạm ứng mới')),
       body: ListView(
