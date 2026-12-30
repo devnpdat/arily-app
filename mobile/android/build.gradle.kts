@@ -15,6 +15,13 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
+// Plugin cũ (connectivity_plus 5.x) tự đặt compileSdk 33, trong khi androidx mới cần >= 34.
+// Ép mọi plugin Android compile với SDK 36 sau khi plugin tự cấu hình; không đổi targetSdk/minSdk.
+subprojects {
+    afterEvaluate {
+        extensions.findByType(com.android.build.gradle.LibraryExtension::class.java)?.compileSdk = 36
+    }
+}
 subprojects {
     project.evaluationDependsOn(":app")
 }
