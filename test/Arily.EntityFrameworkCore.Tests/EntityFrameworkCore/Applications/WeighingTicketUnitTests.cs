@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Arily.Collection;
 using Arily.Collection.PurchaseOrders;
@@ -147,6 +148,39 @@ public class WeighingTicketUnitTests : ArilyEntityFrameworkCoreTestBase
         second.GrossWeightKg.ShouldBe(1250m);
         second.InputUnit.ShouldBe(WeightUnit.Ta);
         (await _ticketAppService.GetListAsync(orderId)).Items.Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(58, 32, ReceiptCharset.Unicode)]
+    [InlineData(80, 48, ReceiptCharset.NoDiacritics)]
+    public async Task GetReceipt_Should_Return_Lines_And_EscPos_Bytes(int width, int maxChars, ReceiptCharset charset)
+    {
+        var orderId = await CreateOrderAsync("RC" + width);
+        var created = await _ticketAppService.CreateAsync(NewTicket(orderId, "WT-U-RC-" + width, 12.5m, 0.5m, WeightUnit.Ta));
+
+        var receipt = await _ticketAppService.GetReceiptAsync(created.Id, width, charset);
+
+        receipt.Lines.ShouldNotBeEmpty();
+        receipt.Lines.ShouldAllBe(l => l.Length <= maxChars);
+        var text = string.Join("\n", receipt.Lines);
+        text.ShouldContain("WT-U-RC-" + width);
+        text.ShouldContain("12 tạ (1.200 kg)"); // cân tịnh = 12,5 − 0,5 tạ
+        text.ShouldContain("****"); // SĐT đã che, không in nguyên số
+
+        var bytes = Convert.FromBase64String(receipt.EscPosBase64);
+        bytes[0].ShouldBe((byte)0x1B);
+        bytes[1].ShouldBe((byte)0x40);
+        bytes.TakeLast(4).ToArray().ShouldBe(new byte[] { 0x1D, 0x56, 0x42, 0x00 });
+    }
+
+    [Fact]
+    public async Task GetReceipt_Should_Reject_Unsupported_Width()
+    {
+        var orderId = await CreateOrderAsync("RCW");
+        var created = await _ticketAppService.CreateAsync(NewTicket(orderId, "WT-U-RCW", 100m, 0m, WeightUnit.Kg));
+
+        await Should.ThrowAsync<UserFriendlyException>(
+            () => _ticketAppService.GetReceiptAsync(created.Id, 57, ReceiptCharset.Unicode));
     }
 
     private static CreateWeighingTicketDto NewTicket(Guid orderId, string ticketNo, decimal gross, decimal tare, WeightUnit unit) => new()

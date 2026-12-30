@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Arily.Collection.Receipts;
 using Arily.Collection.WeighingTickets;
 using Arily.Enums;
 using Arily.Finance;
@@ -24,6 +25,9 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
     private readonly FarmerDebtLedgerManager _debtLedgerManager;
     private readonly Arily.Notifications.NotificationOutboxEnqueuer _notificationEnqueuer;
     private readonly IRepository<Arily.Scales.Scale, Guid> _scaleRepository;
+    private readonly IRepository<Arily.Crm.Farmer, Guid> _farmerRepository;
+    private readonly IRepository<Arily.Catalog.Product, Guid> _productRepository;
+    private readonly Volo.Abp.MultiTenancy.ITenantStore _tenantStore;
 
     public WeighingTicketAppService(
         IRepository<WeighingTicket, Guid> weighingTicketRepository,
@@ -31,8 +35,14 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
         IRepository<ProductQualityRule, Guid> ruleRepository,
         FarmerDebtLedgerManager debtLedgerManager,
         Arily.Notifications.NotificationOutboxEnqueuer notificationEnqueuer,
-        IRepository<Arily.Scales.Scale, Guid> scaleRepository)
+        IRepository<Arily.Scales.Scale, Guid> scaleRepository,
+        IRepository<Arily.Crm.Farmer, Guid> farmerRepository,
+        IRepository<Arily.Catalog.Product, Guid> productRepository,
+        Volo.Abp.MultiTenancy.ITenantStore tenantStore)
     {
+        _farmerRepository = farmerRepository;
+        _productRepository = productRepository;
+        _tenantStore = tenantStore;
         _scaleRepository = scaleRepository;
         _notificationEnqueuer = notificationEnqueuer;
         _ruleRepository = ruleRepository;
@@ -61,6 +71,60 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
         dto.NetWeightDisplay = WeightUnitConverter.Format(ticket.NetWeightKg, ticket.InputUnit);
         dto.PayableWeightDisplay = WeightUnitConverter.Format(ticket.PayableWeightKg, ticket.InputUnit);
         return dto;
+    }
+
+    public async Task<WeighingTicketReceiptDto> GetReceiptAsync(Guid id, int paperMm, ReceiptCharset charset)
+    {
+        if (paperMm != 58 && paperMm != 80)
+            throw new UserFriendlyException("Khổ giấy chỉ hỗ trợ 58 hoặc 80 mm.");
+        if (!Enum.IsDefined(charset))
+            throw new UserFriendlyException("Bộ chữ không hợp lệ.");
+
+        var ticket = await _weighingTicketRepository.GetAsync(id);
+        var order = await _purchaseOrderRepository.FindAsync(ticket.PurchaseOrderId);
+
+        string? farmerName = null, farmerPhone = null, productName = null, traderName = null;
+        if (order != null)
+        {
+            var farmer = await _farmerRepository.FindAsync(order.FarmerId);
+            farmerName = farmer?.FullName;
+            farmerPhone = farmer?.PhoneNumber;
+            var product = await _productRepository.FindAsync(order.ProductId);
+            productName = product?.Name;
+        }
+
+        if (CurrentTenant.Id.HasValue)
+            traderName = (await _tenantStore.FindAsync(CurrentTenant.Id.Value))?.Name;
+
+        var data = new WeighingTicketReceiptData
+        {
+            TraderName = traderName,
+            TicketNo = ticket.TicketNo,
+            WeighedAtUtc = ticket.WeighedAt,
+            FarmerName = farmerName,
+            FarmerPhone = farmerPhone,
+            ProductName = productName,
+            InputUnit = ticket.InputUnit,
+            GrossWeightKg = ticket.GrossWeightKg,
+            TareWeightKg = ticket.TareWeightKg,
+            NetWeightKg = ticket.NetWeightKg,
+            ImpurityPercent = ticket.ImpurityPercent,
+            ImpurityKg = ticket.ImpurityKg,
+            MoisturePercent = ticket.MoisturePercent,
+            MoistureKg = ticket.MoistureKg,
+            PayableWeightKg = ticket.PayableWeightKg,
+            UnitPriceVnd = order?.UnitPrice,
+            ScaleCode = ticket.ScaleCode,
+            ScaleVerificationExpiresAt = ticket.ScaleVerificationExpiresAt
+        };
+
+        var lines = WeighingTicketReceiptBuilder.Build(data, paperMm);
+        var bytes = EscPosEncoder.Encode(lines, charset);
+        return new WeighingTicketReceiptDto
+        {
+            Lines = lines.Select(x => x.Text).ToArray(),
+            EscPosBase64 = Convert.ToBase64String(bytes)
+        };
     }
 
     public async Task<ListResultDto<WeighingTicketDto>> GetListAsync(Guid purchaseOrderId)

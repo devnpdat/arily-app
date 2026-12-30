@@ -32,6 +32,17 @@ public class WeighingTicketController : ArilyController
         return await _weighingTicketAppService.GetAsync(id);
     }
 
+    /// <summary>Nội dung in phiếu cho máy in nhiệt Bluetooth: width = 58 | 80, charset = Unicode | NoDiacritics.</summary>
+    [HttpGet("{id:guid}/receipt")]
+    public async Task<WeighingTicketReceiptDto> GetReceiptAsync(
+        Guid id,
+        [FromQuery] int width = 58,
+        [FromQuery] Arily.Enums.ReceiptCharset charset = Arily.Enums.ReceiptCharset.Unicode)
+    {
+        _logger.LogInformation("GetWeighingTicketReceipt: id={Id} width={Width} charset={Charset}", id, width, charset);
+        return await _weighingTicketAppService.GetReceiptAsync(id, width, charset);
+    }
+
     [HttpGet]
     public async Task<ListResultDto<WeighingTicketDto>> GetListAsync([FromQuery] Guid purchaseOrderId)
     {
