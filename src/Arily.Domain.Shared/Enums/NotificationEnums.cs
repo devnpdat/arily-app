@@ -61,3 +61,10 @@ public enum DebtLinkEnqueueStatus
     /// <summary>App:FarmerPortalUrl chưa là URL tuyệt đối: không gửi link tương đối cho nông dân.</summary>
     LinkBaseUrlNotConfigured = 6
 }
+
+/// <summary>Trạng thái token Zalo OA của tenant. NeedsReconnect: refresh hỏng/hết hạn, cần uỷ quyền lại.</summary>
+public enum ZnsTokenStatus
+{
+    Ok = 0,
+    NeedsReconnect = 1
+}

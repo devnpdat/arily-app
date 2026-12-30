@@ -37,6 +37,7 @@ public class ArilyApplicationModule : AbpModule
     {
         await context.AddBackgroundWorkerAsync<DisputeOverdueWorker>();
         await context.AddBackgroundWorkerAsync<Arily.Notifications.NotificationDispatchWorker>();
+        await context.AddBackgroundWorkerAsync<Arily.Notifications.ZaloTokenRefreshWorker>();
         await context.AddBackgroundWorkerAsync<Arily.Collection.FarmerMediaOrphanCleanupWorker>();
         await context.AddBackgroundWorkerAsync<Arily.EInvoicing.EInvoiceRetryWorker>();
     }

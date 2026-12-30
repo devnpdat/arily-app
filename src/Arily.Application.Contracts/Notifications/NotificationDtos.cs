@@ -44,8 +44,28 @@ public class TenantNotificationSettingDto
 
     /// <summary>Token ghi một chiều: API chỉ báo đã có hay chưa.</summary>
     public bool HasZnsAccessToken { get; set; }
+
+    /// <summary>Kết nối qua OAuth (có refresh token). Không bao giờ trả token.</summary>
+    public bool ZnsConnectedViaOAuth { get; set; }
+
+    public ZnsTokenStatus ZnsTokenStatus { get; set; }
+
+    /// <summary>true = refresh token hỏng/hết hạn, ZNS tạm ngưng và tin rơi về in giấy: cần kết nối lại Zalo OA.</summary>
+    public bool ZnsNeedsReconnect { get; set; }
+    public DateTime? ZnsAccessTokenExpiresAt { get; set; }
     public int RetentionMonthsLog { get; set; }
     public bool IsEnabled { get; set; }
+}
+
+public class ZaloConnectUrlDto
+{
+    /// <summary>URL uỷ quyền Zalo OA (đã gắn PKCE + state). Hiệu lực 10 phút, dùng 1 lần.</summary>
+    public string Url { get; set; } = null!;
+}
+
+public class ZaloOAuthCallbackResultDto
+{
+    public bool Connected { get; set; }
 }
 
 public class UpdateTenantNotificationSettingInput

@@ -147,10 +147,10 @@ public class NotificationSettingAppService : ArilyAppService, INotificationSetti
             input.RetentionMonthsLog, input.IsEnabled, input.ZnsTemplateIdDebtLink, input.ZnsTemplateIdDisputeResult,
             input.PriceAlertEnabled, input.ZnsTemplateIdPriceAlert);
         if (!string.IsNullOrWhiteSpace(input.ZnsAccessToken))
-            setting.SetZnsAccessTokenEncrypted(_encryption.Encrypt(input.ZnsAccessToken.Trim())!);
+            setting.SetManualZnsAccessTokenEncrypted(_encryption.Encrypt(input.ZnsAccessToken.Trim())!);
 
         var usesZns = setting.GetChannels().Contains(NotificationChannel.ZaloZns);
-        if (setting.IsEnabled && usesZns && !setting.ZnsConfigured)
+        if (setting.IsEnabled && usesZns && !setting.ZnsHasCredentials)
             throw new BusinessException(ArilyDomainErrorCodes.NotificationZnsNotConfigured);
 
         if (isNew)
@@ -177,6 +177,10 @@ public class NotificationSettingAppService : ArilyAppService, INotificationSetti
         ZnsTemplateIdPriceAlert = x.ZnsTemplateIdPriceAlert,
         PriceAlertEnabled = x.PriceAlertEnabled,
         HasZnsAccessToken = x.HasZnsAccessToken,
+        ZnsConnectedViaOAuth = x.HasZnsRefreshToken,
+        ZnsTokenStatus = x.ZnsTokenStatus,
+        ZnsNeedsReconnect = x.ZnsNeedsReconnect,
+        ZnsAccessTokenExpiresAt = x.ZnsAccessTokenExpiresAt,
         RetentionMonthsLog = x.RetentionMonthsLog,
         IsEnabled = x.IsEnabled
     };

@@ -4151,9 +4151,18 @@ namespace Arily.Migrations
                     b.Property<string>("ZnsAccessTokenEncrypted")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("ZnsAccessTokenExpiresAt")
+                        .HasColumnType("timestamp without time zone");
+
                     b.Property<string>("ZnsOaId")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ZnsRefreshTokenEncrypted")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ZnsRefreshTokenExpiresAt")
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ZnsTemplateIdDebtLink")
                         .HasMaxLength(100)
@@ -4170,6 +4179,11 @@ namespace Arily.Migrations
                     b.Property<string>("ZnsTemplateIdTicket")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<int>("ZnsTokenStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.HasKey("Id");
 

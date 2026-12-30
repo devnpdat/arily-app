@@ -83,7 +83,10 @@ public static class ArilyDomainErrorCodes
     public const string NotificationNotFound = "Arily:Notification:NotFound";
     public const string NotificationSettingInvalid = "Arily:Notification:SettingInvalid";
     public const string NotificationZnsNotConfigured = "Arily:Notification:ZnsNotConfigured";
-    public const string NotificationResendLimit = "Arily:Notification:ResendLimit";
+    public const string ZaloOAuthNotConfigured = "Arily:Notification:ZaloOAuthNotConfigured";
+    public const string ZaloOAuthStateInvalid = "Arily:Notification:ZaloOAuthStateInvalid";
+    public const string ZaloOAuthExchangeFailed = "Arily:Notification:ZaloOAuthExchangeFailed";
+    public const string NotificationResendLimit ="Arily:Notification:ResendLimit";
     public const string NotificationResendNotAllowed = "Arily:Notification:ResendNotAllowed";
     public const string NotificationNoConsent = "Arily:Notification:NoConsent";
     public const string NotificationResendInProgress = "Arily:Notification:ResendInProgress";

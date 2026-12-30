@@ -19,3 +19,12 @@ public interface INotificationSettingAppService : IApplicationService
 
     Task<TenantNotificationSettingDto> UpdateAsync(UpdateTenantNotificationSettingInput input);
 }
+
+public interface IZaloOAuthAppService : IApplicationService
+{
+    /// <summary>URL uỷ quyền Zalo OA kèm PKCE + state (10 phút, dùng 1 lần) cho tenant hiện tại.</summary>
+    Task<ZaloConnectUrlDto> GetConnectUrlAsync();
+
+    /// <summary>Callback không cần đăng nhập, xác thực bằng state. Đổi code lấy token và lưu mã hoá.</summary>
+    Task<ZaloOAuthCallbackResultDto> HandleCallbackAsync(string? code, string? state);
+}

@@ -38,6 +38,7 @@ public class ZaloZnsSender :INotificationSender, ITransientDependency
     private readonly ICurrentTenant _currentTenant;
     private readonly IAsyncQueryableExecuter _executer;
     private readonly ILogger<ZaloZnsSender> _logger;
+    private readonly ZaloTokenRefresher _refresher;
 
     public ZaloZnsSender(
         IZnsHttpClientFactory httpClientFactory,
@@ -46,8 +47,10 @@ public class ZaloZnsSender :INotificationSender, ITransientDependency
         IConfiguration configuration,
         ICurrentTenant currentTenant,
         IAsyncQueryableExecuter executer,
-        ILogger<ZaloZnsSender> logger)
+        ILogger<ZaloZnsSender> logger,
+        ZaloTokenRefresher refresher)
     {
+        _refresher = refresher;
         _httpClientFactory = httpClientFactory;
         _settingRepository = settingRepository;
         _encryption = encryption;
@@ -81,6 +84,17 @@ public class ZaloZnsSender :INotificationSender, ITransientDependency
             if (string.IsNullOrEmpty(token))
                 return SendResult.Fail(NotificationFailureKind.Permanent, "NOT_CONFIGURED", "Không đọc được access token.");
 
+            // W-07: token OAuth còn dưới 1 giờ thì làm mới trước khi gửi.
+            var useOAuth = setting.HasZnsRefreshToken;
+            if (useOAuth && setting.ZnsAccessTokenExpiresWithin(DateTime.UtcNow, ZaloTokenRefresher.RefreshWindow))
+            {
+                var pre = await _refresher.RefreshIfExpiringAsync(ct);
+                if (pre.Status == ZaloRefreshStatus.NeedsReconnect)
+                    return NeedsReconnectResult();
+                if (!string.IsNullOrEmpty(pre.AccessToken))
+                    token = pre.AccessToken;
+            }
+
             var body = JsonSerializer.Serialize(new
             {
                 phone = PhoneNumberNormalizer.ToDigitsOnly(message.RecipientE164),
@@ -91,16 +105,20 @@ public class ZaloZnsSender :INotificationSender, ITransientDependency
             });
 
             var baseUrl = (_configuration[BaseUrlConfigKey] ?? DefaultBaseUrl).TrimEnd('/');
-            using var request = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/message/template")
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json")
-            };
-            request.Headers.TryAddWithoutValidation("access_token", token);
+            var result = await PostAsync(baseUrl, body, token, ct);
 
-            using var client = _httpClientFactory.CreateClient();
-            using var response = await client.SendAsync(request, ct);
-            var text = await response.Content.ReadAsStringAsync(ct);
-            return Classify(response, text);
+            // W-07: lỗi token thì làm mới 1 lần và gửi lại 1 lần. Refresh hỏng → NeedsReconnect (rơi về PrintOnly).
+            if (!result.Success && useOAuth && IsTokenError(result))
+            {
+                var re = await _refresher.RefreshAfterTokenErrorAsync(token, ct);
+                if (re.Status == ZaloRefreshStatus.NeedsReconnect)
+                    return NeedsReconnectResult();
+                if ((re.Status == ZaloRefreshStatus.Refreshed || re.Status == ZaloRefreshStatus.AlreadyFresh)
+                    && !string.IsNullOrEmpty(re.AccessToken))
+                    result = await PostAsync(baseUrl, body, re.AccessToken, ct);
+            }
+
+            return result;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -122,6 +140,28 @@ public class ZaloZnsSender :INotificationSender, ITransientDependency
             sw.Stop();
         }
     }
+
+    private async Task<SendResult> PostAsync(string baseUrl, string body, string token, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/message/template")
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/json")
+        };
+        request.Headers.TryAddWithoutValidation("access_token", token);
+
+        using var client = _httpClientFactory.CreateClient();
+        using var response = await client.SendAsync(request, ct);
+        var text = await response.Content.ReadAsStringAsync(ct);
+        return Classify(response, text);
+    }
+
+    /// <summary>Mã lỗi token sai/hết hạn (-124, -216: chưa kiểm chứng với tài liệu Zalo).</summary>
+    internal static bool IsTokenError(SendResult result) => result.ProviderCode is "-124" or "-216";
+
+    internal const string NeedsReconnectCode = "NEEDS_RECONNECT";
+
+    private static SendResult NeedsReconnectResult()
+        => SendResult.Fail(NotificationFailureKind.Permanent, NeedsReconnectCode, "Cần kết nối lại Zalo OA.");
 
     /// <summary>
     /// Phân loại phản hồi. CẦN ĐỐI CHIẾU với tài liệu Zalo ZNS (bảng mã lỗi) trước khi chạy thật:

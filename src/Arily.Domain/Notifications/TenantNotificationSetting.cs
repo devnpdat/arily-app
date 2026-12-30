@@ -34,6 +34,12 @@ public class TenantNotificationSetting : AuditedAggregateRoot<Guid>, IMultiTenan
     /// </summary>
     public bool PriceAlertEnabled { get; private set; }
     public string? ZnsAccessTokenEncrypted { get; private set; }
+
+    /// <summary>Refresh token mã hoá (W-07). Dùng 1 lần: mỗi lần refresh phải thay bằng token mới trả về.</summary>
+    public string? ZnsRefreshTokenEncrypted { get; private set; }
+    public DateTime? ZnsAccessTokenExpiresAt { get; private set; }
+    public DateTime? ZnsRefreshTokenExpiresAt { get; private set; }
+    public ZnsTokenStatus ZnsTokenStatus { get; private set; } = ZnsTokenStatus.Ok;
     public int RetentionMonthsLog { get; private set; } = DefaultRetentionMonths;
     public bool IsEnabled { get; private set; }
 
@@ -68,13 +74,49 @@ public class TenantNotificationSetting : AuditedAggregateRoot<Guid>, IMultiTenan
         IsEnabled = isEnabled;
     }
 
-    /// <summary>Đặt token đã mã hoá. null = giữ nguyên (write-only).</summary>
+    /// <summary>Đặt token đã mã hoá (giữ nguyên hành vi cũ, không đụng thông tin OAuth).</summary>
     public void SetZnsAccessTokenEncrypted(string encrypted)
     {
         ZnsAccessTokenEncrypted = encrypted;
     }
 
-    public bool ZnsConfigured => !string.IsNullOrEmpty(ZnsOaId) && !string.IsNullOrEmpty(ZnsTemplateIdTicket) && HasZnsAccessToken;
+    public bool HasZnsRefreshToken => !string.IsNullOrEmpty(ZnsRefreshTokenEncrypted);
+
+    public bool ZnsNeedsReconnect => ZnsTokenStatus == ZnsTokenStatus.NeedsReconnect;
+
+    /// <summary>Dán token tay (cách cũ): xoá thông tin OAuth cũ để không refresh nhầm.</summary>
+    public void SetManualZnsAccessTokenEncrypted(string encrypted)
+    {
+        ZnsAccessTokenEncrypted = encrypted;
+        ZnsRefreshTokenEncrypted = null;
+        ZnsAccessTokenExpiresAt = null;
+        ZnsRefreshTokenExpiresAt = null;
+        ZnsTokenStatus = ZnsTokenStatus.Ok;
+    }
+
+    /// <summary>Lưu cặp token mới (đổi code hoặc refresh xoay vòng), đặt trạng thái Ok.</summary>
+    public void SetZnsOAuthTokens(
+        string accessTokenEncrypted, string refreshTokenEncrypted,
+        DateTime accessExpiresAt, DateTime refreshExpiresAt)
+    {
+        ZnsAccessTokenEncrypted = accessTokenEncrypted;
+        ZnsRefreshTokenEncrypted = refreshTokenEncrypted;
+        ZnsAccessTokenExpiresAt = accessExpiresAt;
+        ZnsRefreshTokenExpiresAt = refreshExpiresAt;
+        ZnsTokenStatus = ZnsTokenStatus.Ok;
+    }
+
+    public void MarkZnsNeedsReconnect() => ZnsTokenStatus = ZnsTokenStatus.NeedsReconnect;
+
+    /// <summary>Token OAuth sắp hết hạn trong vòng <paramref name="window"/> (hoặc đã hết). Token dán tay không có hạn nên false.</summary>
+    public bool ZnsAccessTokenExpiresWithin(DateTime now, TimeSpan window)
+        => HasZnsRefreshToken && ZnsAccessTokenExpiresAt.HasValue && ZnsAccessTokenExpiresAt.Value <= now.Add(window);
+
+    /// <summary>Đủ OA, mẫu và token (chưa xét trạng thái token). Dùng khi kiểm tra cấu hình lúc lưu settings.</summary>
+    public bool ZnsHasCredentials => !string.IsNullOrEmpty(ZnsOaId) && !string.IsNullOrEmpty(ZnsTemplateIdTicket) && HasZnsAccessToken;
+
+    /// <summary>Dùng được để gửi: đủ cấu hình và token chưa bị đánh dấu cần kết nối lại.</summary>
+    public bool ZnsConfigured => ZnsHasCredentials && !ZnsNeedsReconnect;
 
     /// <summary>Mã mẫu ZNS theo loại thông báo; null nếu loại đó chưa cấu hình mẫu.</summary>
     public string? ZnsTemplateIdFor(string templateCode)
@@ -88,7 +130,8 @@ public class TenantNotificationSetting : AuditedAggregateRoot<Guid>, IMultiTenan
 
     /// <summary>Đủ OA, token và mẫu của đúng loại thông báo để gửi ZNS.</summary>
     public bool IsZnsConfiguredFor(string templateCode)
-        => !string.IsNullOrEmpty(ZnsOaId) && HasZnsAccessToken && !string.IsNullOrEmpty(ZnsTemplateIdFor(templateCode));
+        => !string.IsNullOrEmpty(ZnsOaId) && HasZnsAccessToken && !ZnsNeedsReconnect
+           && !string.IsNullOrEmpty(ZnsTemplateIdFor(templateCode));
 
     /// <summary>Danh sách kênh theo thứ tự ưu tiên; bỏ qua tên lạ và trùng.</summary>
     public IReadOnlyList<NotificationChannel> GetChannels() => ParseChannels(EnabledChannelsOrder);

@@ -65,4 +65,35 @@ public class NotificationSettingController : ArilyController
         _logger.LogInformation("UpdateNotificationSetting");
         return await _appService.UpdateAsync(input);
     }
+
+    /// <summary>URL uỷ quyền Zalo OA (OAuth v4 + PKCE). Cần đăng nhập.</summary>
+    [HttpGet("zalo/connect-url")]
+    public async Task<ZaloConnectUrlDto> GetZaloConnectUrlAsync([FromServices] IZaloOAuthAppService oauth)
+    {
+        _logger.LogInformation("GetZaloConnectUrl");
+        return await oauth.GetConnectUrlAsync();
+    }
+}
+
+/// <summary>Callback OAuth Zalo: không cần đăng nhập, xác thực bằng state dùng 1 lần. Không log code/state/token.</summary>
+[ApiController]
+[Route("api/zalo/oauth")]
+[AllowAnonymous]
+public class ZaloOAuthCallbackController : ArilyController
+{
+    private readonly IZaloOAuthAppService _appService;
+    private readonly ILogger<ZaloOAuthCallbackController> _logger;
+
+    public ZaloOAuthCallbackController(IZaloOAuthAppService appService, ILogger<ZaloOAuthCallbackController> logger)
+    {
+        _appService = appService;
+        _logger = logger;
+    }
+
+    [HttpGet("callback")]
+    public async Task<ZaloOAuthCallbackResultDto> CallbackAsync([FromQuery] string? code, [FromQuery] string? state)
+    {
+        _logger.LogInformation("ZaloOAuthCallback");
+        return await _appService.HandleCallbackAsync(code, state);
+    }
 }

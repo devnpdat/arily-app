@@ -60,7 +60,8 @@ public class ZaloZnsSenderTests : ArilyEntityFrameworkCoreTestBase
         var encryption = GetRequiredService<IStringEncryptionService>();
         var sender = new ZaloZnsSender(
             new FakeFactory(handler), settingRepo, encryption, GetRequiredService<IConfiguration>(),
-            currentTenant, GetRequiredService<IAsyncQueryableExecuter>(), NullLogger<ZaloZnsSender>.Instance);
+            currentTenant, GetRequiredService<IAsyncQueryableExecuter>(), NullLogger<ZaloZnsSender>.Instance,
+            GetRequiredService<ZaloTokenRefresher>());
 
         using (currentTenant.Change(Guid.NewGuid()))
         {

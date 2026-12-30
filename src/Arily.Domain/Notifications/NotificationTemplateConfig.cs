@@ -29,6 +29,6 @@ public static class NotificationTemplateConfig
     public static bool IsZnsConfiguredFor(IConfiguration configuration, TenantNotificationSetting setting, string templateCode)
         => !IsConfigBased(templateCode)
             ? setting.IsZnsConfiguredFor(templateCode)
-            : !string.IsNullOrEmpty(setting.ZnsOaId) && setting.HasZnsAccessToken
+            : !string.IsNullOrEmpty(setting.ZnsOaId) && setting.HasZnsAccessToken && !setting.ZnsNeedsReconnect
               && !string.IsNullOrEmpty(ResolveTemplateId(configuration, setting, templateCode));
 }
