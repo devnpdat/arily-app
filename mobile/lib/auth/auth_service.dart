@@ -79,6 +79,10 @@ class AuthService {
     required String userName,
     required String password,
   }) async {
+    final parsed = Uri.tryParse(baseUrl.trim());
+    if (parsed == null || !(parsed.isScheme('http') || parsed.isScheme('https')) || parsed.host.isEmpty) {
+      throw AuthException('Địa chỉ máy chủ chưa đúng, ví dụ: https://arily.vn');
+    }
     http.Response res;
     try {
       res = await _postToken(baseUrl, {

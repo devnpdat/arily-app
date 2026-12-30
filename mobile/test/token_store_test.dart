@@ -85,5 +85,24 @@ void main() {
       expect(auth.isLoggedIn, isFalse);
       expect(prefs.getString('baseUrl'), 'https://x.test');
     });
+
+    test('địa chỉ máy chủ thiếu host / sai scheme: báo tiếng Việt, không gọi mạng', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      var calls = 0;
+      final auth = AuthService(prefs, InMemoryTokenStore(), MockClient((_) async {
+        calls++;
+        return http.Response('', 500);
+      }));
+      await auth.init();
+      for (final url in ['https://', '', 'arily.vn', 'ftp://x.test']) {
+        await expectLater(
+          auth.login(baseUrl: url, userName: 'u', password: 'p'),
+          throwsA(isA<AuthException>().having((e) => e.message, 'message', contains('Địa chỉ máy chủ chưa đúng'))),
+        );
+      }
+      expect(calls, 0);
+      expect(auth.isLoggedIn, isFalse);
+    });
   });
 }
