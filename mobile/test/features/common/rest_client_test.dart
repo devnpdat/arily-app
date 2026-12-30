@@ -27,6 +27,14 @@ void main() {
     expect(seen.queryParameters, {'Filter': 'An', 'SkipCount': '0', 'MaxResultCount': '20'});
   });
 
+  test('path có / đầu vẫn giữ đường dẫn con của baseUrl', () {
+    final c = RestClient(
+        baseUrlProvider: () => 'https://x.test/arily/',
+        httpClient: MockClient((r) async => http.Response('', 200)),
+        tokenProvider: () async => null);
+    expect(c.uri('/api/app/farmers').toString(), 'https://x.test/arily/api/app/farmers');
+  });
+
   test('lỗi ABP trả message tiếng Việt từ server', () async {
     final c = make((r) async => http.Response.bytes(
         utf8.encode(jsonEncode({'error': {'message': 'Nông dân đã tồn tại'}})), 403));

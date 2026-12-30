@@ -61,7 +61,9 @@ class RestClient {
       for (final e in (query ?? const <String, Object?>{}).entries)
         if (e.value != null && '${e.value}'.isNotEmpty) e.key: '${e.value}',
     };
-    return ApiContract.buildUri(_baseUrl(), path, q);
+    // Bỏ '/' đầu để không mất đường dẫn con của baseUrl (vd https://x.vn/arily/).
+    final rel = path.startsWith('/') ? path.substring(1) : path;
+    return ApiContract.buildUri(_baseUrl(), rel, q);
   }
 
   Future<http.Response> _send(String method, Uri u, Object? body) async {
