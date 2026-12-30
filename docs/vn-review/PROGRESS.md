@@ -69,11 +69,11 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | W-05 | Bỏ mật khẩu mặc định, CORS/SelfUrl qua biến môi trường | Cao | ☐ Chưa | Kiro | | |
 | W-06 | Quy trình cất giữ/xoay vòng khoá PII (docs/ops) | Cao | ☐ Chưa | Kiro | | |
 | W-07 | Zalo ZNS: OAuth OA + tự làm mới token | Cao | ☐ Chưa | Kiro | | Cần OA của anh để chạy thật |
-| W-08 | SMS brandname: adapter, tắt mặc định | TB | ☐ Chưa | Kiro | | Cần tài khoản nhà mạng |
+| W-08 | SMS brandname: adapter, tắt mặc định | TB | ☑ Xong | Kiro | 31/12 · c2d2d73 | Adapter eSMS sau `App:Sms:Provider=esms`, mặc định tắt; ApiKey/SecretKey qua biến môi trường. Chưa gọi thật. Câu chữ SMS do Kiro soạn, phải đăng ký mẫu với eSMS trước khi bật (lỗi 146) |
 | W-09 | HĐĐT: adapter 1 nhà cung cấp, sau cờ | TB | ☐ Chưa | Kiro | | Hoãn: không đọc được tài liệu API công khai (MISA 451, Viettel trang rỗng); cần anh lấy tài liệu/tài khoản sandbox |
 | W-10 | In Bluetooth Classic trên Android; ghi giới hạn iOS | TB | ☑ Xong | Kiro | 5226aa6 | Plugin print_bluetooth_thermal đã dùng SPP trên Android, BLE trên iOS, nên không cần gateway mới. Có banner iOS, lỗi in tiếng Việt + nút "Thử lại", `docs/ops/printers.md`. Chưa in thử máy thật, bảng máy in đều "chưa thử" |
 | W-11 | Mobile offline: thanh toán, công nợ, tạo nông dân | Cao | ☐ Chưa | Kiro | | |
-| W-12 | Mobile: URL server theo flavor, ẩn ô URL | Cao | ☐ Chưa | Kiro | | |
+| W-12 | Mobile: URL server theo flavor, ẩn ô URL | Cao | ☑ Xong | Kiro | 31/12 · ba58366 | URL mặc định qua `--dart-define=ARILY_API_BASE_URL`, ô URL nằm trong "Nâng cao". Domain prod `api.arily.vn` chỉ là placeholder. Chưa chạy integration test trên thiết bị |
 | W-13 | Integration test iPhone sau thay đổi | TB | ☐ Chưa | Anh | | Cần mở khoá máy |
 | W-14 | Phát hành TestFlight/Play: hướng dẫn + script | TB | ☐ Chưa | Kiro | | Cần tài khoản dev của anh |
 | W-15 | Tự đăng ký tenant + khung gói cước | TB | ☐ Chưa | Kiro | | Chưa nối cổng thanh toán |
@@ -126,3 +126,5 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | 31/12/2026 | W-02 f01c1fb: CI workflow (1 vòng Kiro; CI GitHub đang chạy). |
 | 31/12/2026 | W-10 5226aa6: em tự chạy flutter analyze sạch, flutter test 141/141 (1 vòng Kiro). |
 | 31/12/2026 | W-16/17 2557708: em tự chạy dotnet test Domain 312/312 + EF 575/575 (1 vòng Kiro). |
+| 31/12/2026 | W-12 ba58366: em tự chạy flutter analyze sạch, flutter test 146/146 (2 vòng Kiro). |
+| 31/12/2026 | W-08 c2d2d73: em tự chạy dotnet test Domain 312/312 + EF 593/593 (1 vòng Kiro). |
