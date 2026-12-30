@@ -68,7 +68,7 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | W-04 | Dockerfile API + compose prod + migration trên DB sạch | Cao | ☐ Chưa | Kiro | | |
 | W-05 | Bỏ mật khẩu mặc định, CORS/SelfUrl qua biến môi trường | Cao | ☐ Chưa | Kiro | | |
 | W-06 | Quy trình cất giữ/xoay vòng khoá PII (docs/ops) | Cao | ☐ Chưa | Kiro | | |
-| W-07 | Zalo ZNS: OAuth OA + tự làm mới token | Cao | ☐ Chưa | Kiro | | Cần OA của anh để chạy thật |
+| W-07 | Zalo ZNS: OAuth OA + tự làm mới token | Cao | ☑ Xong | Kiro | 31/12 · 967b9b5 | OAuth v4 + PKCE, state 1 lần, token mã hoá, refresh xoay vòng + worker 30 phút, lỗi refresh → NeedsReconnect (rơi về PrintOnly). **Chưa chạy với Zalo thật**: header `secret_key`, mã lỗi -124/-216, hạn refresh 30 ngày là phỏng đoán, cần đối chiếu tài liệu Zalo khi có OA. Cần env `App:ZaloOa:SecretKey`, AppId, RedirectUri |
 | W-08 | SMS brandname: adapter, tắt mặc định | TB | ☑ Xong | Kiro | 31/12 · c2d2d73 | Adapter eSMS sau `App:Sms:Provider=esms`, mặc định tắt; ApiKey/SecretKey qua biến môi trường. Chưa gọi thật. Câu chữ SMS do Kiro soạn, phải đăng ký mẫu với eSMS trước khi bật (lỗi 146) |
 | W-09 | HĐĐT: adapter 1 nhà cung cấp, sau cờ | TB | ☐ Chưa | Kiro | | Hoãn: không đọc được tài liệu API công khai (MISA 451, Viettel trang rỗng); cần anh lấy tài liệu/tài khoản sandbox |
 | W-10 | In Bluetooth Classic trên Android; ghi giới hạn iOS | TB | ☑ Xong | Kiro | 5226aa6 | Plugin print_bluetooth_thermal đã dùng SPP trên Android, BLE trên iOS, nên không cần gateway mới. Có banner iOS, lỗi in tiếng Việt + nút "Thử lại", `docs/ops/printers.md`. Chưa in thử máy thật, bảng máy in đều "chưa thử" |
@@ -128,3 +128,4 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | 31/12/2026 | W-16/17 2557708: em tự chạy dotnet test Domain 312/312 + EF 575/575 (1 vòng Kiro). |
 | 31/12/2026 | W-12 ba58366: em tự chạy flutter analyze sạch, flutter test 146/146 (2 vòng Kiro). |
 | 31/12/2026 | W-08 c2d2d73: em tự chạy dotnet test Domain 312/312 + EF 593/593 (1 vòng Kiro). |
+| 31/12/2026 | W-07 967b9b5: em tự chạy dotnet test Domain 312/312 + EF 606/606 (1 vòng Kiro). |
