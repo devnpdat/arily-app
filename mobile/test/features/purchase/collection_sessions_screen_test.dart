@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers.dart';
 import 'tall.dart';
 
-Map<String, Object?> _session({int status = 0}) => {
+Map<String, Object?> _session({int status = 0, bool totals = false}) => {
       'id': 's1',
       'code': 'PT-001',
       'name': 'Phiên sáng Cái Bè',
@@ -13,10 +13,11 @@ Map<String, Object?> _session({int status = 0}) => {
       'productCategoryId': 'c1',
       'regionProvinceCode': 'Tiền Giang',
       'status': status,
+      if (totals) ...{'totalQuantityKg': 77.5, 'totalAmount': 1550000, 'orderCount': 2},
     };
 
-FakeApi _api({int status = 0}) => FakeApi({
-      'GET /api/app/collection-sessions': (_) => (200, paged([_session(status: status)])),
+FakeApi _api({int status = 0, bool totals = false}) => FakeApi({
+      'GET /api/app/collection-sessions': (_) => (200, paged([_session(status: status, totals: totals)])),
       'GET /api/app/product-categories': (_) => (
             200,
             paged([
@@ -84,7 +85,19 @@ void main() {
     expect(api.requests.where((r) => r.method == 'POST'), isEmpty);
   });
 
-  testWidgets('chi tiết phiên: tổng kg, tổng tiền (bỏ đơn huỷ), nút Mở phiên', (t) async {
+  testWidgets('chi tiết phiên: dùng tổng do server tính, không gọi purchase-orders', (t) async {
+    tall(t);
+    final api = _api(totals: true);
+    await t.pumpWidget(wrap(api, const CollectionSessionsScreen()));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Phiên sáng Cái Bè'));
+    await t.pumpAndSettle();
+    expect(find.text('77,5 kg'), findsOneWidget);
+    expect(find.text('1.550.000 đ'), findsOneWidget);
+    expect(api.requests.where((r) => r.url.path.endsWith('/purchase-orders')), isEmpty);
+  });
+
+  testWidgets('chi tiết phiên (backend cũ, thiếu tổng): tự cộng từ đơn, bỏ đơn huỷ, nút Mở phiên', (t) async {
     tall(t);
     final api = _api();
     await t.pumpWidget(wrap(api, const CollectionSessionsScreen()));

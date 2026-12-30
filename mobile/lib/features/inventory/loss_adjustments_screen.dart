@@ -120,6 +120,25 @@ class _LossAdjustmentFormScreenState extends State<LossAdjustmentFormScreen> {
   String? _reason;
   bool _saving = false;
   late final Future<PagedResult> _lots = api(context).getPaged('api/app/lots', take: 200);
+  late final Future<Map<String, String>> _reasons = _loadReasons();
+
+  /// Lấy danh mục lý do từ server; lỗi hoặc rỗng thì dùng danh sách cứng [lossReasons].
+  Future<Map<String, String>> _loadReasons() async {
+    try {
+      final r = await api(context).get('api/app/loss-adjustment-orders/reason-codes');
+      final out = <String, String>{};
+      if (r is List) {
+        for (final e in r) {
+          if (e is Map && e['code'] != null) {
+            out['${e['code']}'] = '${e['displayName'] ?? e['code']}';
+          }
+        }
+      }
+      return out.isEmpty ? lossReasons : out;
+    } catch (_) {
+      return lossReasons;
+    }
+  }
 
   @override
   void dispose() {
@@ -221,16 +240,21 @@ class _LossAdjustmentFormScreenState extends State<LossAdjustmentFormScreen> {
                 },
               ),
               const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _reason,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Lý do'),
-                style: const TextStyle(fontSize: 20, color: Colors.black),
-                items: [
-                  for (final e in lossReasons.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
-                ],
-                onChanged: (v) => setState(() => _reason = v),
-                validator: (v) => v == null ? 'Chọn lý do' : null,
+              FutureBuilder<Map<String, String>>(
+                future: _reasons,
+                initialData: lossReasons,
+                builder: (context, rs) => DropdownButtonFormField<String>(
+                  initialValue: _reason,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Lý do'),
+                  style: const TextStyle(fontSize: 20, color: Colors.black),
+                  items: [
+                    for (final e in (rs.data ?? lossReasons).entries)
+                      DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  ],
+                  onChanged: (v) => setState(() => _reason = v),
+                  validator: (v) => v == null ? 'Chọn lý do' : null,
+                ),
               ),
               const SizedBox(height: 16),
               TextFormField(

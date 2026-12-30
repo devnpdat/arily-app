@@ -17,4 +17,13 @@ public class CollectionSessionDto : FullAuditedEntityDto<Guid>
     public DateTime? StartedAt { get; set; }
     public DateTime? ClosedAt { get; set; }
     public string? Note { get; set; }
+
+    /// <summary>Tổng kg (ExpectedQuantityKg) các đơn của phiên, bỏ đơn đã huỷ. Tính lúc đọc, không lưu.</summary>
+    public decimal TotalQuantityKg { get; set; }
+
+    /// <summary>Tổng tiền hàng (GrossAmount) các đơn của phiên, bỏ đơn đã huỷ. Tính lúc đọc, không lưu.</summary>
+    public decimal TotalAmount { get; set; }
+
+    /// <summary>Số đơn của phiên, bỏ đơn đã huỷ.</summary>
+    public int OrderCount { get; set; }
 }

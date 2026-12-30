@@ -315,6 +315,12 @@
     "Arily:CreditStatement:ConsentRequired": "The farmer must tick the consent box before a statement is issued.",
     "Arily:CreditStatement:AlreadyRevoked": "The statement is already revoked.",
     "Arily:CreditStatement:RevokeReasonRequired": "A revoke reason is required.",
-    "Arily:CreditStatement:SigningKeyMissing": "The statement signing key is not configured."
+    "Arily:CreditStatement:SigningKeyMissing": "The statement signing key is not configured.",
+    "Arily:LossAdjustment:ReasonCodeInvalid": "The loss reason code is not valid.",
+    "LossReason:DRYING": "Drying loss",
+    "LossReason:MOISTURE": "Moisture loss",
+    "LossReason:SPILL": "Spillage",
+    "LossReason:DAMAGED": "Damaged",
+    "LossReason:OTHER": "Other"
   }
 }

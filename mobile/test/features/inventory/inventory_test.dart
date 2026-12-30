@@ -225,6 +225,39 @@ void main() {
     expect((body['adjustmentNo'] as String).startsWith('HH'), isTrue);
   });
 
+  testWidgets('form hao hụt lấy lý do từ server', (t) async {
+    _bigScreen(t);
+    final api = FakeApi({
+      'GET /api/app/loss-adjustment-orders/reason-codes': (_) => (
+            200,
+            [
+              {'code': 'DRYING', 'displayName': 'Hao do phơi sấy'},
+              {'code': 'SPILL', 'displayName': 'Rơi vãi (server)'},
+            ]
+          ),
+      'GET /api/app/lots': (_) => (200, paged([lot()])),
+    });
+    await t.pumpWidget(wrap(api, const LossAdjustmentFormScreen()));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(DropdownButtonFormField<String>).last);
+    await t.pumpAndSettle();
+    expect(find.text('Rơi vãi (server)'), findsWidgets);
+    expect(find.text('Rơi vãi, đổ vỡ'), findsNothing);
+  });
+
+  testWidgets('form hao hụt: server lỗi thì dùng danh sách dự phòng', (t) async {
+    _bigScreen(t);
+    final api = FakeApi({
+      'GET /api/app/loss-adjustment-orders/reason-codes': (_) => (500, {'error': {'message': 'lỗi'}}),
+      'GET /api/app/lots': (_) => (200, paged([lot()])),
+    });
+    await t.pumpWidget(wrap(api, const LossAdjustmentFormScreen()));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(DropdownButtonFormField<String>).last);
+    await t.pumpAndSettle();
+    expect(find.text('Rơi vãi, đổ vỡ'), findsWidgets);
+  });
+
   testWidgets('lỗi tạo phiếu hao hụt hiện message', (t) async {
     _bigScreen(t);
     final api = FakeApi({

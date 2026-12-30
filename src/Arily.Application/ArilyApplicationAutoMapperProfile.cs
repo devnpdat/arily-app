@@ -44,7 +44,10 @@ public class ArilyApplicationAutoMapperProfile : Profile
         CreateMap<GardenCertification, GardenCertificationDto>();
         CreateMap<LotLabTest, LotLabTestDto>();
 
-        CreateMap<CollectionSession, CollectionSessionDto>();
+        CreateMap<CollectionSession, CollectionSessionDto>()
+            .ForMember(d => d.TotalQuantityKg, o => o.Ignore())
+            .ForMember(d => d.TotalAmount, o => o.Ignore())
+            .ForMember(d => d.OrderCount, o => o.Ignore());
         CreateMap<PurchaseOrder, PurchaseOrderDto>();
         CreateMap<PriceCommitment, Arily.Collection.PriceCommitments.PriceCommitmentDto>()
             .ForMember(d => d.EffectiveStatus, o => o.Ignore());

@@ -200,6 +200,20 @@ class _SessionDetailScreenState extends State<_SessionDetailScreen> {
 
   int get _status => asNum(_s['status'])?.toInt() ?? 0;
 
+  /// Tổng do server tính (totalQuantityKg, totalAmount, orderCount); null nếu backend cũ không trả đủ.
+  ({num kg, num amount})? get _serverTotals {
+    final kg = asNum(_s['totalQuantityKg']);
+    final amount = asNum(_s['totalAmount']);
+    final count = asNum(_s['orderCount']);
+    if (kg == null || amount == null || count == null) return null;
+    return (kg: kg, amount: amount);
+  }
+
+  Widget _totalsRow(num kg, num amount) => Row(children: [
+        Expanded(child: StatTile(label: 'Tổng khối lượng', value: '${formatQty(kg)} kg')),
+        Expanded(child: StatTile(label: 'Tổng tiền', value: formatVnd(amount))),
+      ]);
+
   Future<List<Json>> _loadOrders() async =>
       (await api(context).getPaged('api/app/purchase-orders', query: {'SessionId': _s['id']}, take: 200)).items;
 
@@ -247,19 +261,20 @@ class _SessionDetailScreenState extends State<_SessionDetailScreen> {
           if (s['closedAt'] != null) InfoRow('Đóng lúc', formatDateTime(s['closedAt'])),
           if ((s['note'] as String?)?.isNotEmpty ?? false) InfoRow('Ghi chú', '${s['note']}'),
           const SizedBox(height: 8),
-          AsyncLoader<List<Json>>(
-            key: ValueKey(_rev),
-            load: _loadOrders,
-            builder: (context, orders, _) {
-              final live = orders.where((o) => asNum(o['status']) != 3);
-              final kg = live.fold<num>(0, (a, o) => a + (asNum(o['expectedQuantityKg']) ?? 0));
-              final money = live.fold<num>(0, (a, o) => a + (asNum(o['grossAmount']) ?? 0));
-              return Row(children: [
-                Expanded(child: StatTile(label: 'Tổng khối lượng', value: '${formatQty(kg)} kg')),
-                Expanded(child: StatTile(label: 'Tổng tiền', value: formatVnd(money))),
-              ]);
-            },
-          ),
+          if (_serverTotals != null)
+            _totalsRow(_serverTotals!.kg, _serverTotals!.amount)
+          else
+            // Backend cũ chưa trả tổng: tự cộng từ danh sách đơn (bỏ đơn huỷ).
+            AsyncLoader<List<Json>>(
+              key: ValueKey(_rev),
+              load: _loadOrders,
+              builder: (context, orders, _) {
+                final live = orders.where((o) => asNum(o['status']) != 3);
+                final kg = live.fold<num>(0, (a, o) => a + (asNum(o['expectedQuantityKg']) ?? 0));
+                final money = live.fold<num>(0, (a, o) => a + (asNum(o['grossAmount']) ?? 0));
+                return _totalsRow(kg, money);
+              },
+            ),
           const SizedBox(height: 16),
           if (_status == 0)
             FilledButton(

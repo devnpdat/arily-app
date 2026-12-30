@@ -11,6 +11,7 @@ public static class ArilyDomainErrorCodes
     public const string WeightTooPrecise = "Arily:Weight:TooPrecise";
     public const string PurchaseAdvanceAmountMustNotBeNegative = "Arily:PurchaseAdvance:AmountMustNotBeNegative";
     public const string LossAdjustmentAmountMustNotBeNegative = "Arily:LossAdjustment:AmountMustNotBeNegative";
+    public const string LossAdjustmentReasonCodeInvalid = "Arily:LossAdjustment:ReasonCodeInvalid";
     public const string DebtLedgerAmountMustBePositive = "Arily:DebtLedger:AmountMustBePositive";
     public const string DebtLedgerBusy = "Arily:DebtLedger:Busy";
     public const string FarmerPaymentAmountMustBePositive = "Arily:FarmerPayment:AmountMustBePositive";

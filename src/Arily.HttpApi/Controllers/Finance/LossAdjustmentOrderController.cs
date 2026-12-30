@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Arily.Finance.LossAdjustmentOrders;
 using Arily.Permissions;
@@ -23,6 +24,13 @@ public class LossAdjustmentOrderController : ArilyController
     {
         _appService = appService;
         _logger = logger;
+    }
+
+    [HttpGet("reason-codes")]
+    [Authorize(ArilyPermissions.LossAdjustmentOrders.Default)]
+    public async Task<List<LossReasonDto>> GetReasonCodesAsync()
+    {
+        return await _appService.GetReasonCodesAsync();
     }
 
     [HttpGet("{id:guid}")]

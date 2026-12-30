@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Arily.Enums;
 using Arily.Finance.LossAdjustmentOrders;
+using Arily.Inventory;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Repositories;
@@ -54,8 +55,21 @@ public class LossAdjustmentOrderAppService : ArilyAppService, ILossAdjustmentOrd
         );
     }
 
+    public Task<List<LossReasonDto>> GetReasonCodesAsync()
+    {
+        var items = LossReasonCodes.All
+            .Select(c => new LossReasonDto { Code = c, DisplayName = L[LossReasonCodes.LocalizationKey(c)] })
+            .ToList();
+        return Task.FromResult(items);
+    }
+
     public async Task<LossAdjustmentOrderDto> CreateAsync(CreateLossAdjustmentOrderDto input)
     {
+        // ReasonCode là tuỳ chọn: bỏ trống thì cho qua, có giá trị thì phải nằm trong danh mục.
+        if (!string.IsNullOrWhiteSpace(input.ReasonCode) && !LossReasonCodes.IsValid(input.ReasonCode))
+            throw new BusinessException(ArilyDomainErrorCodes.LossAdjustmentReasonCodeInvalid)
+                .WithData("ReasonCode", input.ReasonCode);
+
         var entity = new LossAdjustmentOrder(
             GuidGenerator.Create(),
             CurrentTenant.Id,
