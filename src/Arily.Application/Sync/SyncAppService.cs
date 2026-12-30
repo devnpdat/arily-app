@@ -47,7 +47,9 @@ public class SyncAppService : ArilyAppService, ISyncAppService
     private readonly IRepository<Product, Guid> _productRepository;
     private readonly IRepository<UnitOfMeasure, Guid> _unitRepository;
     private readonly IRepository<Scale, Guid> _scaleRepository;
+    private readonly IRepository<PurchaseOrder, Guid> _orderRepository;
     private readonly IRepository<PriceBoardEntry, Guid> _priceRepository;
+    private const int FirstPullOrderDays = 30;
     private readonly PriceBoardManager _priceBoardManager;
     private readonly IUnitOfWorkManager _unitOfWorkManager;
     private readonly ILogger<SyncAppService> _logger;
@@ -61,6 +63,7 @@ public class SyncAppService : ArilyAppService, ISyncAppService
         IRepository<Product, Guid> productRepository,
         IRepository<UnitOfMeasure, Guid> unitRepository,
         IRepository<Scale, Guid> scaleRepository,
+        IRepository<PurchaseOrder, Guid> orderRepository,
         IRepository<PriceBoardEntry, Guid> priceRepository,
         PriceBoardManager priceBoardManager,
         IUnitOfWorkManager unitOfWorkManager,
@@ -74,6 +77,7 @@ public class SyncAppService : ArilyAppService, ISyncAppService
         _productRepository = productRepository;
         _unitRepository = unitRepository;
         _scaleRepository = scaleRepository;
+        _orderRepository = orderRepository;
         _priceRepository = priceRepository;
         _priceBoardManager = priceBoardManager;
         _unitOfWorkManager = unitOfWorkManager;
@@ -362,6 +366,27 @@ public class SyncAppService : ArilyAppService, ISyncAppService
             await AddTombstonesAsync(_scaleRepository, "Scale", since, limit, entries);
         }
 
+        if (await IsGrantedAsync(ArilyPermissions.PurchaseOrders.Default, "PurchaseOrder", result))
+        {
+            foreach (var x in await ChangedOrdersAsync(since, limit))
+            {
+                var o = x;
+                entries.Add(new PullEntry("PurchaseOrder", o.Id, ChangeTime(o), r => r.PurchaseOrders.Add(new SyncPurchaseOrderDto
+                {
+                    Id = o.Id,
+                    OrderNo = o.OrderNo,
+                    FarmerId = o.FarmerId,
+                    ProductId = o.ProductId,
+                    GardenId = o.GardenId,
+                    UnitPrice = o.UnitPrice,
+                    Status = o.Status.ToString(),
+                    PurchaseDate = o.PurchaseDate
+                })));
+            }
+
+            await AddTombstonesAsync(_orderRepository, "PurchaseOrder", since, limit, entries);
+        }
+
         if (await IsGrantedAsync(ArilyPermissions.PriceBoard.Default, "PriceBoardEntry", result))
         {
             foreach (var x in await TodayPricesAsync(since))
@@ -424,6 +449,32 @@ public class SyncAppService : ArilyAppService, ISyncAppService
         {
             var s = since.Value;
             query = query.Where(x => (x.LastModificationTime ?? x.CreationTime) > s);
+        }
+
+        var ordered = query
+            .OrderBy(x => x.LastModificationTime ?? x.CreationTime)
+            .ThenBy(x => x.Id)
+            .Take(limit);
+        return await AsyncExecuter.ToListAsync(ordered);
+    }
+
+    /// <summary>
+    /// Đơn mua đổi sau <paramref name="since"/> (mọi trạng thái). Lần đầu (since = null): chỉ Draft/Confirmed
+    /// có PurchaseDate trong 30 ngày gần nhất.
+    /// </summary>
+    private async Task<List<PurchaseOrder>> ChangedOrdersAsync(DateTime? since, int limit)
+    {
+        var query = await _orderRepository.GetQueryableAsync();
+        if (since != null)
+        {
+            var s = since.Value;
+            query = query.Where(x => (x.LastModificationTime ?? x.CreationTime) > s);
+        }
+        else
+        {
+            var from = Clock.Now.ToUniversalTime().AddDays(-FirstPullOrderDays);
+            query = query.Where(x => (x.Status == PurchaseOrderStatus.Draft || x.Status == PurchaseOrderStatus.Confirmed)
+                                     && x.PurchaseDate >= from);
         }
 
         var ordered = query

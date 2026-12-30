@@ -103,6 +103,25 @@ public class OpenIddictDataSeedContributor : IDataSeedContributor, ITransientDep
             );
         }
 
+        // Mobile Client (app thương lái, public, Password + RefreshToken, không secret)
+        var mobileClientId = configurationSection["Arily_Mobile:ClientId"];
+        if (!mobileClientId.IsNullOrWhiteSpace())
+        {
+            await CreateApplicationAsync(
+                name: mobileClientId!,
+                type: OpenIddictConstants.ClientTypes.Public,
+                consentType: OpenIddictConstants.ConsentTypes.Implicit,
+                displayName: "Mobile Application",
+                secret: null,
+                grantTypes: new List<string>
+                {
+                    OpenIddictConstants.GrantTypes.Password,
+                    OpenIddictConstants.GrantTypes.RefreshToken
+                },
+                scopes: commonScopes
+            );
+        }
+
         // Swagger Client
         var swaggerClientId = configurationSection["Arily_Swagger:ClientId"];
         if (!swaggerClientId.IsNullOrWhiteSpace())

@@ -278,6 +278,53 @@ public class SyncAppServiceTests : ArilyEntityFrameworkCoreTestBase
         ex.Code.ShouldBe(ArilyDomainErrorCodes.SyncPullTakeInvalid);
     }
 
+    [Fact]
+    public async Task Pull_First_Time_Should_Return_Confirmed_Order_But_Not_Completed()
+    {
+        var confirmed = await CreateOrderAsync("PO-SYNC-P1");
+        await _orderAppService.ConfirmAsync(confirmed.Id);
+        var completed = await CreateOrderAsync("PO-SYNC-P2");
+        await _orderAppService.ConfirmAsync(completed.Id);
+        await _orderAppService.CompleteAsync(completed.Id);
+
+        var result = await _sync.PullAsync(new SyncPullInput { Take = SyncLimits.MaxPullTake });
+
+        var dto = result.PurchaseOrders.Single(x => x.Id == confirmed.Id);
+        dto.Status.ShouldBe("Confirmed");
+        dto.OrderNo.ShouldBe("PO-SYNC-P1");
+        dto.FarmerId.ShouldBe(confirmed.FarmerId);
+        dto.UnitPrice.ShouldBe(12_500);
+        result.PurchaseOrders.ShouldNotContain(x => x.Id == completed.Id);
+    }
+
+    [Fact]
+    public async Task Pull_Delta_Should_Return_Order_Changed_To_Cancelled()
+    {
+        var order = await CreateOrderAsync("PO-SYNC-P3");
+        await _orderAppService.ConfirmAsync(order.Id);
+        await Task.Delay(50);
+        var since = DateTime.UtcNow;
+        await Task.Delay(50);
+        await _orderAppService.CancelAsync(order.Id, new CancelPurchaseOrderDto { Reason = "Nông dân bán cho người khác" });
+
+        var result = await _sync.PullAsync(new SyncPullInput { Since = since, Take = SyncLimits.MaxPullTake });
+
+        result.PurchaseOrders.Single(x => x.Id == order.Id).Status.ShouldBe("Cancelled");
+    }
+
+    [Fact]
+    public async Task Pull_Should_Return_Tombstone_For_Soft_Deleted_Order()
+    {
+        var since = DateTime.UtcNow.AddMinutes(-5);
+        var order = await CreateOrderAsync("PO-SYNC-P4");
+        await _orderAppService.DeleteAsync(order.Id);
+
+        var result = await _sync.PullAsync(new SyncPullInput { Since = since, Take = SyncLimits.MaxPullTake });
+
+        result.Deleted.ShouldContain(x => x.Type == "PurchaseOrder" && x.Id == order.Id);
+        result.PurchaseOrders.ShouldNotContain(x => x.Id == order.Id);
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static string NewRid() => Guid.NewGuid().ToString("N");

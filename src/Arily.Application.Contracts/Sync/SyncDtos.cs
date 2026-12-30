@@ -105,6 +105,12 @@ public class SyncPullResultDto
     public List<SyncPriceDto> Prices { get; set; } = new();
     public List<SyncScaleDto> Scales { get; set; } = new();
 
+    /// <summary>
+    /// Đơn mua. Lần kéo đầu (since trống) chỉ gồm đơn Draft/Confirmed trong 30 ngày gần nhất;
+    /// khi có since thì trả mọi trạng thái để app biết đơn đã Completed/Cancelled.
+    /// </summary>
+    public List<SyncPurchaseOrderDto> PurchaseOrders { get; set; } = new();
+
     /// <summary>Bản ghi đã xoá mềm sau <c>since</c>: app xoá khỏi máy.</summary>
     public List<SyncDeletedDto> Deleted { get; set; } = new();
 
@@ -164,9 +170,24 @@ public class SyncScaleDto
     public bool IsActive { get; set; }
 }
 
+public class SyncPurchaseOrderDto
+{
+    public Guid Id { get; set; }
+    public string OrderNo { get; set; } = null!;
+    public Guid FarmerId { get; set; }
+    public Guid ProductId { get; set; }
+    public Guid? GardenId { get; set; }
+    public decimal UnitPrice { get; set; }
+
+    /// <summary>Draft | Confirmed | Completed | Cancelled.</summary>
+    public string Status { get; set; } = null!;
+
+    public DateTime PurchaseDate { get; set; }
+}
+
 public class SyncDeletedDto
 {
-    /// <summary>Farmer | Product | UnitOfMeasure | Scale.</summary>
+    /// <summary>Farmer | Product | UnitOfMeasure | Scale | PurchaseOrder.</summary>
     public string Type { get; set; } = null!;
 
     public Guid Id { get; set; }
