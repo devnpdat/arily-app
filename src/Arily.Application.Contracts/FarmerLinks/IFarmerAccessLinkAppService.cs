@@ -20,7 +20,7 @@ public interface IFarmerPortalAppService : IApplicationService
     /// <param name="token">Secret trong URL. Không bao giờ ghi log.</param>
     /// <param name="cursor">Con trỏ trang kế, null = trang đầu.</param>
     /// <param name="ip">IP người xem, chỉ dùng để băm.</param>
-    Task<FarmerPortalResult> ViewAsync(string? token, string? cursor, string? ip, string? userAgent);
+    Task<FarmerPortalResult> ViewAsync(string? token, string? cursor, string? ip, string? userAgent, string? productQuery = null);
 
     /// <summary>Chi tiết phiếu cân. Phiếu không thuộc nông dân của token (hoặc khác tenant) → Status = NotFound.</summary>
     Task<FarmerTicketResult> GetTicketAsync(string? token, Guid ticketId, string? ip, string? userAgent);

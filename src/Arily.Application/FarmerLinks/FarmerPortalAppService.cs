@@ -186,11 +186,14 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         }
     }
 
-    public Task<FarmerPortalResult> ViewAsync(string? token, string? cursor, string? ip, string? userAgent)
+    public Task<FarmerPortalResult> ViewAsync(string? token, string? cursor, string? ip, string? userAgent, string? productQuery = null)
         => WithValidLinkAsync(token, ip, userAgent,
             async ctx =>
             {
-                var model = await BuildModelAsync(ctx.Farmer, cursor, ctx.Now);
+                var q = productQuery?.Trim();
+                if (q is { Length: > MaxProductQueryLength })
+                    q = q[..MaxProductQueryLength];
+                var model = await BuildModelAsync(ctx.Farmer, cursor, ctx.Now, q);
                 await TryRecordAccessAsync(ctx.Link.Id, ctx.Now);
                 return new FarmerPortalResult { Status = FarmerLinkAccessResult.Ok, Model = model };
             },
@@ -941,7 +944,7 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         await _logRepository.InsertAsync(log, autoSave: true);
     }
 
-    private async Task<FarmerPortalViewModel> BuildModelAsync(Farmer farmer, string? cursor, DateTime now)
+    private async Task<FarmerPortalViewModel> BuildModelAsync(Farmer farmer, string? cursor, DateTime now, string? productQuery = null)
     {
         // Số dư hiện tại = RunningBalance của dòng ghi sổ mới nhất (như FarmerDebtLedgerManager).
         var latestQuery = (await _ledgerRepository.GetQueryableAsync())
@@ -969,9 +972,11 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
         var page = rows.Take(PageSize).ToList();
         var balance = VndMoney.Round(latest?.RunningBalance ?? 0m);
         var commitments = await BuildPriceCommitmentRowsAsync(farmer.Id, now);
-        var (forecasts, productOptions) = await BuildHarvestForecastPartsAsync(farmer.Id);
+        var (forecasts, productOptions, filterVisible) = await BuildHarvestForecastPartsAsync(farmer.Id, now, productQuery);
         return new FarmerPortalViewModel
         {
+            ProductFilterVisible = filterVisible,
+            ProductQuery = string.IsNullOrWhiteSpace(productQuery) ? null : productQuery.Trim(),
             PriceCommitments = commitments,
             HarvestForecasts = forecasts,
             ProductOptions = productOptions,
@@ -995,7 +1000,8 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
     }
 
     /// <summary>P3-06: dự báo Active của nông dân (tối đa 20) và danh sách sản phẩm Active cho form.</summary>
-    private async Task<(List<PortalHarvestForecastRow>, List<PortalProductOption>)> BuildHarvestForecastPartsAsync(Guid farmerId)
+    private async Task<(List<PortalHarvestForecastRow>, List<PortalProductOption>, bool)> BuildHarvestForecastPartsAsync(
+        Guid farmerId, DateTime now, string? productQuery)
     {
         var query = (await _harvestForecastRepository.GetQueryableAsync())
             .Where(x => x.FarmerId == farmerId && x.Status == HarvestForecastStatus.Active)
@@ -1003,14 +1009,36 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
             .Take(HarvestForecast.MaxActivePerFarmer);
         var items = await AsyncExecuter.ToListAsync(query);
 
-        var optionQuery = (await _productRepository.GetQueryableAsync())
-            .Where(x => x.Status == CommonStatus.Active)
-            .OrderBy(x => x.Name)
-            .Take(100);
-        var products = await AsyncExecuter.ToListAsync(optionQuery);
-        var options = products.Select(x => new PortalProductOption { Id = x.Id, Name = x.Name }).ToList();
+        // P3-06b: sản phẩm nông dân đã bán trong 365 ngày (đơn đã xác nhận/hoàn tất) lên đầu, rồi các sản phẩm
+        // đang hoạt động còn lại theo tên; tối đa MaxProductOptions. Có q thì lọc theo tên (không phân biệt hoa thường, dấu).
+        var soldSince = now.AddDays(-SoldProductLookbackDays);
+        var soldQuery = (await _orderRepository.GetQueryableAsync())
+            .Where(o => o.FarmerId == farmerId && o.PurchaseDate >= soldSince
+                        && (o.Status == PurchaseOrderStatus.Confirmed || o.Status == PurchaseOrderStatus.Completed))
+            .Select(o => o.ProductId)
+            .Distinct();
+        var soldIds = (await AsyncExecuter.ToListAsync(soldQuery)).ToHashSet();
 
-        var names = products.ToDictionary(x => x.Id, x => x.Name);
+        var activeQuery = (await _productRepository.GetQueryableAsync())
+            .Where(x => x.Status == CommonStatus.Active)
+            .Select(x => new { x.Id, x.Name });
+        var active = await AsyncExecuter.ToListAsync(activeQuery);
+
+        var needle = FoldForSearch(productQuery);
+        var matched = needle.Length == 0
+            ? active
+            : active.Where(x => FoldForSearch(x.Name).Contains(needle, StringComparison.Ordinal)).ToList();
+        var ordered = matched
+            .OrderBy(x => soldIds.Contains(x.Id) ? 0 : 1)
+            .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(x => x.Id)
+            .ToList();
+        // Ô lọc hiện khi tenant có nhiều hơn giới hạn (đếm trên toàn bộ sản phẩm hoạt động) hoặc đang lọc.
+        var filterVisible = active.Count > MaxProductOptions || needle.Length > 0;
+        var options = ordered.Take(MaxProductOptions)
+            .Select(x => new PortalProductOption { Id = x.Id, Name = x.Name }).ToList();
+
+        var names = options.ToDictionary(x => x.Id, x => x.Name);
         var missing = items.Select(x => x.ProductId).Where(x => !names.ContainsKey(x)).Distinct().ToList();
         if (missing.Count > 0)
         {
@@ -1027,7 +1055,26 @@ public class FarmerPortalAppService : ArilyAppService, IFarmerPortalAppService
             ExpectedTo = x.ExpectedTo,
             EstimatedKg = x.EstimatedKg
         }).ToList();
-        return (rows, options);
+        return (rows, options, filterVisible);
+    }
+
+    private const int MaxProductOptions = 300;
+    private const int SoldProductLookbackDays = 365;
+    private const int MaxProductQueryLength = 100;
+
+    /// <summary>Chuẩn hoá để so khớp tên: bỏ dấu (kể cả đ/Đ), hạ chữ thường, cắt khoảng trắng. Độ dài q đã cắt ở ViewAsync.</summary>
+    internal static string FoldForSearch(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return string.Empty;
+        var normalized = text.Trim().Replace('đ', 'd').Replace('Đ', 'D').Normalize(System.Text.NormalizationForm.FormD);
+        var sb = new System.Text.StringBuilder(normalized.Length);
+        foreach (var c in normalized)
+        {
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+                sb.Append(char.ToLowerInvariant(c));
+        }
+        return sb.ToString().Normalize(System.Text.NormalizationForm.FormC);
     }
 
     /// <summary>Giá hẹn Sent/Confirmed của nông dân, chưa quá HarvestTo (giờ VN), mới nhất trước.</summary>

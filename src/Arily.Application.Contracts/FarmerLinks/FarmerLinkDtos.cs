@@ -140,6 +140,12 @@ public class FarmerPortalViewModel
     /// <summary>P3-06: dự báo thu hoạch đang theo dõi (Active) và danh sách sản phẩm cho form.</summary>
     public List<PortalHarvestForecastRow> HarvestForecasts { get; set; } = new();
     public List<PortalProductOption> ProductOptions { get; set; } = new();
+
+    /// <summary>P3-06b: hiện ô lọc sản phẩm theo tên (tenant có nhiều sản phẩm hơn giới hạn, hoặc đang lọc).</summary>
+    public bool ProductFilterVisible { get; set; }
+
+    /// <summary>P3-06b: từ khoá lọc (query string q) đang áp dụng; null nếu không lọc.</summary>
+    public string? ProductQuery { get; set; }
     public List<PortalLedgerRow> Rows { get; set; } = new();
     public string? NextCursor { get; set; }
 }

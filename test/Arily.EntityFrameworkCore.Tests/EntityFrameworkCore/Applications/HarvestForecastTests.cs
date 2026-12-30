@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Arily.Catalog;
+using Arily.Collection;
 using Arily.Collection.HarvestForecasts;
 using Arily.Consents;
 using Arily.Crm;
@@ -30,6 +31,7 @@ public class HarvestForecastTests : ArilyEntityFrameworkCoreTestBase
     private readonly IRepository<Farmer, Guid> _farmerRepository;
     private readonly IRepository<Product, Guid> _productRepository;
     private readonly IRepository<FarmerGarden, Guid> _gardenRepository;
+    private readonly IRepository<PurchaseOrder, Guid> _orderRepository;
     private readonly ICurrentTenant _currentTenant;
 
     public HarvestForecastTests()
@@ -42,6 +44,7 @@ public class HarvestForecastTests : ArilyEntityFrameworkCoreTestBase
         _farmerRepository = GetRequiredService<IRepository<Farmer, Guid>>();
         _productRepository = GetRequiredService<IRepository<Product, Guid>>();
         _gardenRepository = GetRequiredService<IRepository<FarmerGarden, Guid>>();
+        _orderRepository = GetRequiredService<IRepository<PurchaseOrder, Guid>>();
         _currentTenant = GetRequiredService<ICurrentTenant>();
     }
 
@@ -444,6 +447,82 @@ public class HarvestForecastTests : ArilyEntityFrameworkCoreTestBase
                 .Code.ShouldBe(ArilyDomainErrorCodes.HarvestForecastInvalidTransition);
             (await Should.ThrowAsync<BusinessException>(() => WithUnitOfWorkAsync(() => _appService.MarkHarvestedAsync(created.Id))))
                 .Code.ShouldBe(ArilyDomainErrorCodes.HarvestForecastInvalidTransition);
+        }
+    }
+
+    private async Task<Guid> InsertProductAsync(string name)
+    {
+        var product = new Product(Guid.NewGuid(), _currentTenant.Id, Guid.NewGuid(), Guid.NewGuid(), "HF-" + Guid.NewGuid().ToString("N")[..10], name);
+        await WithUnitOfWorkAsync(() => _productRepository.InsertAsync(product));
+        return product.Id;
+    }
+
+    private async Task InsertOrderAsync(Guid farmerId, Guid productId, DateTime purchaseDate, PurchaseOrderStatus status)
+    {
+        var order = new PurchaseOrder(Guid.NewGuid(), _currentTenant.Id, Guid.NewGuid(), farmerId, productId,
+            "PO-" + Guid.NewGuid().ToString("N")[..10], purchaseDate);
+        if (status == PurchaseOrderStatus.Confirmed || status == PurchaseOrderStatus.Completed)
+            order.Confirm();
+        if (status == PurchaseOrderStatus.Completed)
+            order.Complete();
+        if (status == PurchaseOrderStatus.Cancelled)
+            order.Cancel("test");
+        await WithUnitOfWorkAsync(() => _orderRepository.InsertAsync(order));
+    }
+
+    [Fact]
+    public async Task Portal_Product_Options_Put_Recently_Sold_First_Then_Active_By_Name()
+    {
+        var s = await SetupAsync("PO1");
+        using (_currentTenant.Change(s.TenantId))
+        {
+            var apple = await InsertProductAsync("Tao");
+            var zebra = await InsertProductAsync("Zebra");
+            var soldNew = await InsertProductAsync("Sau rieng");
+            var soldOld = await InsertProductAsync("Mit");
+            var cancelled = await InsertProductAsync("Cam");
+            await InsertOrderAsync(s.FarmerId, soldNew, DateTime.UtcNow.AddDays(-10), PurchaseOrderStatus.Completed);
+            await InsertOrderAsync(s.FarmerId, zebra, DateTime.UtcNow.AddDays(-300), PurchaseOrderStatus.Confirmed);
+            await InsertOrderAsync(s.FarmerId, soldOld, DateTime.UtcNow.AddDays(-400), PurchaseOrderStatus.Completed);
+            await InsertOrderAsync(s.FarmerId, cancelled, DateTime.UtcNow.AddDays(-5), PurchaseOrderStatus.Cancelled);
+
+            var view = await WithUnitOfWorkAsync(() => _portal.ViewAsync(s.Secret, null, Ip, "test"));
+            var names = view.Model!.ProductOptions.Select(x => x.Name).ToList();
+
+            // Đã bán trong 365 ngày (theo tên): Sau rieng, Zebra. Còn lại theo tên.
+            names.Take(2).ShouldBe(new[] { "Sau rieng", "Zebra" });
+            names.Skip(2).ToList().ShouldBe(names.Skip(2).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToList());
+            names.ShouldContain("Mit");
+            names.ShouldContain("Cam");
+            names.ShouldContain("Tao");
+            view.Model.ProductFilterVisible.ShouldBeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task Portal_Product_Options_Cap_At_300_And_Filter_By_Name_Ignoring_Diacritics()
+    {
+        var s = await SetupAsync("PO2");
+        using (_currentTenant.Change(s.TenantId))
+        {
+            var products = Enumerable.Range(0, 305)
+                .Select(i => new Product(Guid.NewGuid(), _currentTenant.Id, Guid.NewGuid(), Guid.NewGuid(),
+                    "HFB-" + i, "Nong san " + i.ToString("D3")))
+                .ToList();
+            var special = new Product(Guid.NewGuid(), _currentTenant.Id, Guid.NewGuid(), Guid.NewGuid(), "HFB-X", "Sầu riêng Ri6");
+            products.Add(special);
+            await WithUnitOfWorkAsync(() => _productRepository.InsertManyAsync(products));
+
+            var all = await WithUnitOfWorkAsync(() => _portal.ViewAsync(s.Secret, null, Ip, "test"));
+            all.Model!.ProductOptions.Count.ShouldBe(300);
+            all.Model.ProductFilterVisible.ShouldBeTrue();
+
+            var filtered = await WithUnitOfWorkAsync(() => _portal.ViewAsync(s.Secret, null, Ip, "test", "SAU RIENG"));
+            filtered.Model!.ProductOptions.Select(x => x.Id).ShouldBe(new[] { special.Id });
+            filtered.Model.ProductQuery.ShouldBe("SAU RIENG");
+
+            var none = await WithUnitOfWorkAsync(() => _portal.ViewAsync(s.Secret, null, Ip, "test", "khong co"));
+            none.Model!.ProductOptions.ShouldBeEmpty();
         }
     }
 

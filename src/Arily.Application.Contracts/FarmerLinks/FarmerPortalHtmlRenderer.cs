@@ -110,8 +110,20 @@ public static class FarmerPortalHtmlRenderer
               .Append(f.Id.ToString()).Append("/cancel\"><button type=\"submit\">Huỷ lịch này</button></form>");
         }
 
+        if (m.ProductFilterVisible)
+        {
+            sb.Append("<form method=\"get\" action=\"").Append(Base(token)).Append("\">")
+              .Append("<label>Tìm nông sản<input type=\"search\" name=\"q\" maxlength=\"100\" value=\"")
+              .Append(Enc(m.ProductQuery ?? string.Empty)).Append("\"></label>")
+              .Append("<button type=\"submit\">Tìm</button></form>");
+        }
+
         if (m.ProductOptions.Count == 0)
+        {
+            if (m.ProductFilterVisible && !string.IsNullOrEmpty(m.ProductQuery))
+                sb.Append("<p>Không tìm thấy nông sản phù hợp.</p>");
             return;
+        }
 
         sb.Append("<p>Báo vườn sắp thu hoạch:</p>")
           .Append("<form method=\"post\" action=\"").Append(Base(token)).Append("/harvest-forecasts\">")

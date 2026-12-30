@@ -25,6 +25,8 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
     private readonly Arily.Inventory.InventoryManager _inventoryManager;
     private readonly IRepository<Arily.Crm.FarmerGarden, Guid> _gardenRepository;
     private readonly IRepository<PriceCommitment, Guid> _priceCommitmentRepository;
+    private readonly IRepository<PurchaseOrderDetail, Guid> _detailRepository;
+    private readonly IRepository<Arily.Catalog.ProductGrade, Guid> _productGradeRepository;
 
     /// <summary>Ngưỡng cảnh báo: UnitPrice thấp hơn giá niêm yết quá 5%.</summary>
     private const decimal BelowPostedPriceRatio = 0.05m;
@@ -40,8 +42,12 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
         Arily.PriceBoard.PriceBoardManager priceBoardManager,
         Arily.Inventory.InventoryManager inventoryManager,
         IRepository<Arily.Crm.FarmerGarden, Guid> gardenRepository,
-        IRepository<PriceCommitment, Guid> priceCommitmentRepository)
+        IRepository<PriceCommitment, Guid> priceCommitmentRepository,
+        IRepository<PurchaseOrderDetail, Guid> detailRepository,
+        IRepository<Arily.Catalog.ProductGrade, Guid> productGradeRepository)
     {
+        _detailRepository = detailRepository;
+        _productGradeRepository = productGradeRepository;
         _priceCommitmentRepository = priceCommitmentRepository;
         _inventoryManager = inventoryManager;
         _gardenRepository = gardenRepository;
@@ -152,6 +158,7 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
 
         var dtos = ObjectMapper.Map<List<PurchaseOrder>, List<PurchaseOrderDto>>(orders);
         await FillOpenDisputeCountAsync(dtos);
+        await FillPostedPriceAsync(dtos);
         await FillCommittedPriceAsync(dtos);
         return new PagedResultDto<PurchaseOrderDto>(totalCount, dtos);
     }
@@ -216,7 +223,7 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
             dto.BelowCommittedPrice = false;
             dto.PriceCommitmentId = null;
 
-            var orderDate = Arily.PriceBoard.PriceBoardManager.ToVnDate(dto.PurchaseDate.ToUniversalTime());
+            var orderDate = Arily.PriceBoard.PriceBoardManager.ToVnDate(dto.PurchaseDate);
             var hit = commitments
                 .Where(c => c.FarmerId == dto.FarmerId && c.ProductId == dto.ProductId
                             && c.IsBelowCommittedPrice(orderDate, dto.UnitPrice))
@@ -230,12 +237,92 @@ public class PurchaseOrderAppService : ArilyAppService, IPurchaseOrderAppService
         }
     }
 
-    /// <summary>P1-05: chỉ cảnh báo, không chặn. Đơn không có hạng nên so với giá niêm yết không hạng.</summary>
-    private async Task FillPostedPriceAsync(PurchaseOrderDto dto)
+    private Task FillPostedPriceAsync(PurchaseOrderDto dto) => FillPostedPriceAsync(new List<PurchaseOrderDto> { dto });
+
+    /// <summary>
+    /// P1-05/P1-05b: chỉ cảnh báo, không chặn. Dòng chi tiết có hạng mà bảng giá có dòng đúng hạng đó
+    /// (khớp tên hạng của dòng, hoặc tên/mã ProductGrade theo GradeId, không phân biệt hoa thường) thì so với giá hạng;
+    /// ngược lại so với giá chung của sản phẩm (hạng rỗng). Đơn chưa có dòng chi tiết so UnitPrice với giá chung.
+    /// Cờ = có ít nhất một dòng thấp hơn giá tham chiếu quá 5%. Batch theo trang: không N+1.
+    /// </summary>
+    private async Task FillPostedPriceAsync(List<PurchaseOrderDto> dtos)
     {
-        var posted = await _priceBoardManager.GetReferencePriceAsync(dto.ProductId, null, dto.PurchaseDate);
-        dto.PostedPricePerKg = posted;
-        dto.BelowPostedPrice = posted.HasValue && dto.UnitPrice < posted.Value * (1 - BelowPostedPriceRatio);
+        if (dtos.Count == 0)
+            return;
+
+        var orderIds = dtos.Select(x => x.Id).ToList();
+        var detailQuery = (await _detailRepository.GetQueryableAsync()).Where(d => orderIds.Contains(d.PurchaseOrderId));
+        var detailsByOrder = (await AsyncExecuter.ToListAsync(detailQuery))
+            .GroupBy(d => d.PurchaseOrderId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var gradeIds = detailsByOrder.Values.SelectMany(x => x).Where(d => d.GradeId.HasValue)
+            .Select(d => d.GradeId!.Value).Distinct().ToList();
+        var gradeNames = new Dictionary<Guid, string?[]>();
+        if (gradeIds.Count > 0)
+        {
+            var gq = (await _productGradeRepository.GetQueryableAsync()).Where(g => gradeIds.Contains(g.Id));
+            gradeNames = (await AsyncExecuter.ToListAsync(gq)).ToDictionary(g => g.Id, g => new[] { g.Name, g.Code });
+        }
+
+        var productIds = dtos.Select(x => x.ProductId).Distinct().ToList();
+        var dates = dtos.Select(x => Arily.PriceBoard.PriceBoardManager.ToVnDate(x.PurchaseDate))
+            .Distinct().ToList();
+        var prices = await _priceBoardManager.GetReferencePricesAsync(productIds, dates);
+
+        foreach (var dto in dtos)
+        {
+            var date = Arily.PriceBoard.PriceBoardManager.ToVnDate(dto.PurchaseDate);
+            decimal? generic = prices.TryGetValue((dto.ProductId, date, string.Empty), out var gp) ? gp : null;
+
+            // (đơn giá, giá tham chiếu) của từng dòng cần so.
+            var lines = new List<(decimal Unit, decimal? Reference)>();
+            if (detailsByOrder.TryGetValue(dto.Id, out var details) && details.Count > 0)
+            {
+                foreach (var d in details)
+                {
+                    var candidates = new List<string?> { d.GradeName };
+                    if (d.GradeId.HasValue && gradeNames.TryGetValue(d.GradeId.Value, out var names))
+                        candidates.AddRange(names);
+
+                    decimal? gradePrice = null;
+                    foreach (var c in candidates)
+                    {
+                        var key = Arily.PriceBoard.PriceBoardEntry.NormalizeGrade(c);
+                        if (key.Length == 0)
+                            continue;
+                        var hit = prices.FirstOrDefault(p => p.Key.ProductId == dto.ProductId && p.Key.Date == date
+                            && string.Equals(p.Key.Grade, key, StringComparison.OrdinalIgnoreCase));
+                        if (hit.Key.Grade != null)
+                        {
+                            gradePrice = hit.Value;
+                            break;
+                        }
+                    }
+
+                    lines.Add((d.UnitPrice, gradePrice ?? generic));
+                }
+            }
+            else
+            {
+                lines.Add((dto.UnitPrice, generic));
+            }
+
+            decimal? posted = lines[0].Reference ?? generic;
+            var below = false;
+            foreach (var (unit, reference) in lines)
+            {
+                if (reference.HasValue && unit < reference.Value * (1 - BelowPostedPriceRatio))
+                {
+                    below = true;
+                    posted = reference;
+                    break;
+                }
+            }
+
+            dto.PostedPricePerKg = posted;
+            dto.BelowPostedPrice = below;
+        }
     }
 
     public async Task DeleteAsync(Guid id)

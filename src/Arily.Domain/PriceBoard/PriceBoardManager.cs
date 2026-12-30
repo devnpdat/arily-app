@@ -203,6 +203,30 @@ public class PriceBoardManager : DomainService
         return entry?.UnitPricePerKg;
     }
 
+    /// <summary>
+    /// Giá niêm yết hiệu lực theo (sản phẩm, ngày VN, hạng) cho nhiều sản phẩm/ngày trong 1 query.
+    /// Hạng rỗng = giá chung của sản phẩm. Mỗi khoá lấy phiên lớn nhất, trong phiên lấy Version lớn nhất
+    /// (cùng quy tắc với <see cref="GetReferencePriceAsync"/>).
+    /// </summary>
+    public async Task<Dictionary<(Guid ProductId, DateOnly Date, string Grade), decimal>> GetReferencePricesAsync(
+        IReadOnlyCollection<Guid> productIds, IReadOnlyCollection<DateOnly> dates)
+    {
+        var result = new Dictionary<(Guid, DateOnly, string), decimal>();
+        if (productIds.Count == 0 || dates.Count == 0)
+            return result;
+
+        var query = (await _repository.GetQueryableAsync())
+            .Where(x => productIds.Contains(x.ProductId) && dates.Contains(x.EffectiveDate));
+        var items = await AsyncExecuter.ToListAsync(query);
+        foreach (var g in items.GroupBy(x => (x.ProductId, x.EffectiveDate, x.Grade)))
+        {
+            var best = g.OrderByDescending(x => x.SessionNo).ThenByDescending(x => x.Version).First();
+            result[g.Key] = best.UnitPricePerKg;
+        }
+
+        return result;
+    }
+
     private static IEnumerable<PriceBoardEntry> LatestPerKey(IEnumerable<PriceBoardEntry> items) =>
         items
             .GroupBy(x => (x.ProductId, x.EffectiveDate, x.SessionNo, x.Grade))

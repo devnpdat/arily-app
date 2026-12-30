@@ -34,7 +34,7 @@ public class FarmerPortalController : ArilyController
     }
 
     [HttpGet("/f/{token}")]
-    public Task<IActionResult> ViewAsync(string token) => RenderAsync(token, null);
+    public Task<IActionResult> ViewAsync(string token, [FromQuery] string? q) => RenderAsync(token, null, q);
 
     [HttpGet("/f/{token}/more")]
     public Task<IActionResult> MoreAsync(string token, [FromQuery] string? cursor) => RenderAsync(token, cursor);
@@ -345,13 +345,13 @@ public class FarmerPortalController : ArilyController
         }
     }
 
-    private async Task<IActionResult> RenderAsync(string token, string? cursor)
+    private async Task<IActionResult> RenderAsync(string token, string? cursor, string? productQuery = null)
     {
         SetSecurityHeaders();
 
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var userAgent = Request.Headers.UserAgent.ToString();
-        var result = await _appService.ViewAsync(token, cursor, ip, userAgent);
+        var result = await _appService.ViewAsync(token, cursor, ip, userAgent, productQuery);
 
         switch (result.Status)
         {

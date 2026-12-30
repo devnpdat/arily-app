@@ -20,6 +20,7 @@ public class PriceBoardTests : ArilyEntityFrameworkCoreTestBase
     private readonly IPriceBoardAppService _appService;
     private readonly IPurchaseOrderAppService _orderAppService;
     private readonly PriceBoardManager _manager;
+    private readonly IRepository<PurchaseOrderDetail, Guid> _detailRepository;
     private readonly IRepository<Product, Guid> _productRepository;
     private readonly IRepository<Farmer, Guid> _farmerRepository;
     private readonly IRepository<CollectionSession, Guid> _sessionRepository;
@@ -32,6 +33,7 @@ public class PriceBoardTests : ArilyEntityFrameworkCoreTestBase
         _appService = GetRequiredService<IPriceBoardAppService>();
         _orderAppService = GetRequiredService<IPurchaseOrderAppService>();
         _manager = GetRequiredService<PriceBoardManager>();
+        _detailRepository = GetRequiredService<IRepository<PurchaseOrderDetail, Guid>>();
         _productRepository = GetRequiredService<IRepository<Product, Guid>>();
         _farmerRepository = GetRequiredService<IRepository<Farmer, Guid>>();
         _sessionRepository = GetRequiredService<IRepository<CollectionSession, Guid>>();
@@ -226,13 +228,71 @@ public class PriceBoardTests : ArilyEntityFrameworkCoreTestBase
         }
     }
 
-    private Task<PriceBoardEntryDto> PublishAsync(Guid productId, decimal price, Guid? request = null, bool confirm = false) =>
+    [Fact]
+    public async Task Order_Line_With_Grade_Compares_To_Grade_Price_Else_Generic_Price()
+    {
+        using (_currentTenant.Change(Guid.NewGuid()))
+        {
+            var productId = await CreateProductAsync("P10");
+            await PublishAsync(productId, 10_000);
+            await PublishAsync(productId, 20_000, grade: "Loai 1");
+
+            // Nhánh có giá hạng: 15.000 < 20.000 * 0.95 -> cờ bật, dù cao hơn giá chung 10.000.
+            var gradeBelow = await CreateOrderAsync(productId, "G1", 15_000);
+            await AddDetailAsync(gradeBelow.Id, "loai 1", 15_000);
+            (await _orderAppService.GetAsync(gradeBelow.Id)).BelowPostedPrice.ShouldBe(true);
+            (await _orderAppService.GetAsync(gradeBelow.Id)).PostedPricePerKg.ShouldBe(20_000);
+
+            // Giá hạng đạt (19.500 >= 19.000) -> không cờ.
+            var gradeOk = await CreateOrderAsync(productId, "G2", 19_500);
+            await AddDetailAsync(gradeOk.Id, "Loai 1", 19_500);
+            (await _orderAppService.GetAsync(gradeOk.Id)).BelowPostedPrice.ShouldBe(false);
+
+            // Nhánh cũ: hạng không có dòng trong bảng giá -> so với giá chung 10.000.
+            var noGradeRow = await CreateOrderAsync(productId, "G3", 9_000);
+            await AddDetailAsync(noGradeRow.Id, "Loai 2", 9_000);
+            (await _orderAppService.GetAsync(noGradeRow.Id)).BelowPostedPrice.ShouldBe(true);
+            (await _orderAppService.GetAsync(noGradeRow.Id)).PostedPricePerKg.ShouldBe(10_000);
+
+            var noGradeOk = await CreateOrderAsync(productId, "G4", 9_800);
+            await AddDetailAsync(noGradeOk.Id, "Loai 2", 9_800);
+            (await _orderAppService.GetAsync(noGradeOk.Id)).BelowPostedPrice.ShouldBe(false);
+        }
+    }
+
+    [Fact]
+    public async Task Purchase_Order_List_Returns_BelowPostedPrice_Flag()
+    {
+        using (_currentTenant.Change(Guid.NewGuid()))
+        {
+            var productId = await CreateProductAsync("P11");
+            await PublishAsync(productId, 10_000);
+            await PublishAsync(productId, 20_000, grade: "Loai 1");
+
+            var below = await CreateOrderAsync(productId, "L1", 9_000);
+            var ok = await CreateOrderAsync(productId, "L2", 9_900);
+            var gradeBelow = await CreateOrderAsync(productId, "L3", 15_000);
+            await AddDetailAsync(gradeBelow.Id, "Loai 1", 15_000);
+
+            var list = await _orderAppService.GetListAsync(new GetPurchaseOrderListInput { MaxResultCount = 50 });
+            list.Items.Single(x => x.Id == below.Id).BelowPostedPrice.ShouldBe(true);
+            list.Items.Single(x => x.Id == ok.Id).BelowPostedPrice.ShouldBe(false);
+            list.Items.Single(x => x.Id == gradeBelow.Id).BelowPostedPrice.ShouldBe(true);
+        }
+    }
+
+    private Task AddDetailAsync(Guid orderId, string gradeName, decimal unitPrice) =>
+        WithUnitOfWorkAsync(() => _detailRepository.InsertAsync(
+            new PurchaseOrderDetail(Guid.NewGuid(), orderId, 100, unitPrice) { GradeName = gradeName }));
+
+    private Task<PriceBoardEntryDto> PublishAsync(Guid productId, decimal price, Guid? request = null, bool confirm = false, string? grade = null) =>
         _appService.PublishAsync(new PublishPriceInput
         {
             ProductId = productId,
             UnitPricePerKg = price,
             ClientRequestId = request ?? Guid.NewGuid(),
-            ConfirmLargeChange = confirm
+            ConfirmLargeChange = confirm,
+            Grade = grade
         });
 
     private async Task<Guid> CreateProductAsync(string code)
