@@ -169,6 +169,20 @@ public class NotificationOutbox : AuditedAggregateRoot<Guid>, IMultiTenant
         NextAttemptAt = now;
     }
 
+    /// <summary>
+    /// Dời lần gửi tới <paramref name="at"/> (giờ yên lặng). Không phải một lần thử: không tăng AttemptCount, không ghi lỗi.
+    /// Về Pending và nhả lock.
+    /// </summary>
+    public void DeferUntil(DateTime at)
+    {
+        if (Status != NotificationStatus.Pending && Status != NotificationStatus.Sending)
+            throw new InvalidOperationException($"Không thể dời outbox ở trạng thái {Status}.");
+
+        Status = NotificationStatus.Pending;
+        NextAttemptAt = at;
+        LockedUntil = null;
+    }
+
     /// <summary>Payload chứa URL kèm token xem công nợ (bí mật dùng được đến khi link hết hạn).</summary>
     public bool HasSecretPayload => SubjectType == SubjectDebtLink || SubjectType == SubjectPriceCommitmentSent;
 

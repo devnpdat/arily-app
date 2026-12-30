@@ -10,6 +10,7 @@ using Arily.Consents;
 using Arily.Crm;
 using Arily.Enums;
 using Arily.Notifications;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Volo.Abp.Domain.Repositories;
@@ -422,15 +423,56 @@ public class NotificationOutboxTests : ArilyEntityFrameworkCoreTestBase
         }
     }
 
+    // ---------- Giờ yên lặng ----------
+
+    [Fact]
+    public async Task Dispatch_Zns_In_Quiet_Hours_Defers_Without_Sending_Or_Counting_Attempt()
+    {
+        using (_currentTenant.Change(Guid.NewGuid()))
+        {
+            await SetupAsync("ZaloZns,PrintOnly", withConsent: true);
+            var sender = new FakeSender();
+            var dispatcher = CreateDispatcher(sender, quietHours: true);
+            // 22:00 giờ VN = 15:00 UTC.
+            var now = new DateTime(2999, 1, 1, 15, 0, 0, DateTimeKind.Utc);
+
+            await RunAsync(dispatcher, now);
+
+            var o = (await GetOutboxesAsync()).Single();
+            o.Status.ShouldBe(NotificationStatus.Pending);
+            o.AttemptCount.ShouldBe(0);
+            o.LockedUntil.ShouldBeNull();
+            o.LastError.ShouldBeNull();
+            sender.Calls.ShouldBe(0);
+            // 06:00 VN hôm sau = 23:00 UTC cùng ngày, cộng tối đa 15 phút.
+            var sixAmVn = new DateTime(2999, 1, 1, 23, 0, 0, DateTimeKind.Utc);
+            o.NextAttemptAt.ShouldBeGreaterThanOrEqualTo(sixAmVn);
+            o.NextAttemptAt.ShouldBeLessThanOrEqualTo(sixAmVn.AddMinutes(15));
+            (await GetLogsAsync()).Count.ShouldBe(0);
+
+            // Qua 06:15 VN thì gửi bình thường.
+            await RunAsync(dispatcher, sixAmVn.AddMinutes(16));
+            sender.Calls.ShouldBe(1);
+            (await GetOutboxesAsync()).Single().Status.ShouldBe(NotificationStatus.Sent);
+        }
+    }
+
     // ---------- Helpers ----------
 
-    private NotificationDispatcher CreateDispatcher(INotificationSender zns)
+    /// <summary>Mặc định tắt giờ yên lặng để test không phụ thuộc giờ chạy; test giờ yên lặng truyền quietHours: true.</summary>
+    private NotificationDispatcher CreateDispatcher(INotificationSender zns, bool quietHours = false)
     {
         var resolver = new FakeResolver(zns);
         var enqueuer = ActivatorUtilities.CreateInstance<NotificationOutboxEnqueuer>(
             ServiceProvider, (INotificationSenderResolver)resolver);
+        IConfiguration config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Notifications:QuietHours:Enabled"] = quietHours ? "true" : "false"
+            })
+            .Build();
         return ActivatorUtilities.CreateInstance<NotificationDispatcher>(
-            ServiceProvider, enqueuer, (INotificationSenderResolver)resolver);
+            ServiceProvider, enqueuer, (INotificationSenderResolver)resolver, config);
     }
 
     private Task RunAsync(NotificationDispatcher dispatcher, DateTime now)

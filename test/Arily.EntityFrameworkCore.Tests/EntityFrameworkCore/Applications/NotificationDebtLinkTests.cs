@@ -8,6 +8,7 @@ using Arily.Crm;
 using Arily.Enums;
 using Arily.FarmerLinks;
 using Arily.Notifications;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Volo.Abp.Domain.Repositories;
@@ -268,8 +269,12 @@ public class NotificationDebtLinkTests : ArilyEntityFrameworkCoreTestBase
         var resolver = new FakeResolver(zns);
         var enqueuer = ActivatorUtilities.CreateInstance<NotificationOutboxEnqueuer>(
             ServiceProvider, (INotificationSenderResolver)resolver);
+        // Tắt giờ yên lặng để test không phụ thuộc giờ chạy.
+        IConfiguration config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Notifications:QuietHours:Enabled"] = "false" })
+            .Build();
         return ActivatorUtilities.CreateInstance<NotificationDispatcher>(
-            ServiceProvider, enqueuer, (INotificationSenderResolver)resolver);
+            ServiceProvider, enqueuer, (INotificationSenderResolver)resolver, config);
     }
 
     private Task<List<NotificationOutbox>> GetOutboxesAsync() => WithUnitOfWorkAsync(async () =>

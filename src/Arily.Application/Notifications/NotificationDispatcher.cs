@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Arily.Consents;
 using Arily.Enums;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Volo.Abp.Data;
 using Volo.Abp.DependencyInjection;
@@ -33,6 +34,7 @@ public class NotificationDispatcher : ITransientDependency
     private readonly IStringEncryptionService _encryption;
     private readonly IAsyncQueryableExecuter _executer;
     private readonly ILogger<NotificationDispatcher> _logger;
+    private readonly IConfiguration _configuration;
 
     public NotificationDispatcher(
         IRepository<NotificationOutbox, Guid> outboxRepository,
@@ -41,8 +43,10 @@ public class NotificationDispatcher : ITransientDependency
         IConsentChecker consentChecker,
         IStringEncryptionService encryption,
         IAsyncQueryableExecuter executer,
-        ILogger<NotificationDispatcher> logger)
+        ILogger<NotificationDispatcher> logger,
+        IConfiguration configuration)
     {
+        _configuration = configuration;
         _outboxRepository = outboxRepository;
         _enqueuer = enqueuer;
         _senderResolver = senderResolver;
@@ -118,8 +122,32 @@ public class NotificationDispatcher : ITransientDependency
         }
     }
 
+    private QuietHoursSettings ReadQuietHours()
+    {
+        var d = QuietHoursSettings.Default;
+        var section = "Notifications:QuietHours:";
+        var enabled = bool.TryParse(_configuration[section + "Enabled"], out var e) ? e : d.Enabled;
+        var start = int.TryParse(_configuration[section + "StartHour"], out var s) ? s : d.StartHour;
+        var end = int.TryParse(_configuration[section + "EndHour"], out var n) ? n : d.EndHour;
+        return new QuietHoursSettings(enabled, start, end);
+    }
+
     private async Task ProcessOneAsync(NotificationOutbox outbox, DateTime now, CancellationToken ct)
     {
+        // Giờ yên lặng: ZNS/SMS không gửi ban đêm. Dời lịch, không tính là một lần thử. PrintOnly không ảnh hưởng.
+        if (outbox.Channel is NotificationChannel.ZaloZns or NotificationChannel.SmsBrandname)
+        {
+            var quiet = ReadQuietHours();
+            if (QuietHours.IsQuiet(now, quiet))
+            {
+                // Cộng 0–15 phút ngẫu nhiên để các tin không dồn vào đúng EndHour.
+                var at = QuietHours.NextAllowedUtc(now, quiet).AddSeconds(Random.Shared.Next(0, 15 * 60 + 1));
+                outbox.DeferUntil(at);
+                await _outboxRepository.UpdateAsync(outbox, autoSave: true);
+                return;
+            }
+        }
+
         var attemptNo = outbox.AttemptCount + 1;
 
         // Kiểm tra lại consent ngay trước khi gửi (rút consent khi đang chờ).
