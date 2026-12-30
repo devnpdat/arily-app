@@ -62,7 +62,7 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 
 | ID | Hạng mục | Mức | Trạng thái | Người làm | Bằng chứng/MR | Ghi chú |
 |---|---|---|---|---|---|---|
-| W-01 | Push nhánh, commit docs/planning | Cao | ☐ Chưa | Minh Khánh | | |
+| W-01 | Push nhánh, commit docs/planning | Cao | ☑ Xong | Minh Khánh | 31/12 | Nhánh đã có trên origin |
 | W-02 | CI GitHub Actions (.NET build/test + flutter analyze/test) | Cao | ☐ Chưa | Kiro | | |
 | W-03 | Gọn hạ tầng: Kafka/ES/Kibana/APM tắt mặc định | TB | ☐ Chưa | Kiro | | |
 | W-04 | Dockerfile API + compose prod + migration trên DB sạch | Cao | ☐ Chưa | Kiro | | |
@@ -70,7 +70,7 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | W-06 | Quy trình cất giữ/xoay vòng khoá PII (docs/ops) | Cao | ☐ Chưa | Kiro | | |
 | W-07 | Zalo ZNS: OAuth OA + tự làm mới token | Cao | ☐ Chưa | Kiro | | Cần OA của anh để chạy thật |
 | W-08 | SMS brandname: adapter, tắt mặc định | TB | ☐ Chưa | Kiro | | Cần tài khoản nhà mạng |
-| W-09 | HĐĐT: adapter 1 nhà cung cấp, sau cờ | TB | ☐ Chưa | Kiro | | Cần tài khoản HĐĐT |
+| W-09 | HĐĐT: adapter 1 nhà cung cấp, sau cờ | TB | ☐ Chưa | Kiro | | Hoãn: không đọc được tài liệu API công khai (MISA 451, Viettel trang rỗng); cần anh lấy tài liệu/tài khoản sandbox |
 | W-10 | In Bluetooth Classic trên Android; ghi giới hạn iOS | TB | ☐ Chưa | Kiro | | |
 | W-11 | Mobile offline: thanh toán, công nợ, tạo nông dân | Cao | ☐ Chưa | Kiro | | |
 | W-12 | Mobile: URL server theo flavor, ẩn ô URL | Cao | ☐ Chưa | Kiro | | |
@@ -80,9 +80,9 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | W-16 | Chống trùng mã tự sinh khi tạo đồng thời | Thấp | ☐ Chưa | Kiro | | |
 | W-17 | Index API số dư công nợ | Thấp | ☐ Chưa | Kiro | | |
 | W-18 | Review độc lập trước khi merge main | TB | ☐ Chưa | Kiro (reviewer) | | Merge main: anh quyết |
-| W-19 | Bộ câu hỏi phỏng vấn thương lái | Cao | ☐ Chưa | Minh Khánh | | Tài liệu, không đánh Xong |
+| W-19 | Bộ câu hỏi phỏng vấn thương lái | Cao | ☐ Chưa | Minh Khánh | | Đã soạn `09-field-interview-kit.md`; chưa phỏng vấn |
 | W-20 | Đóng băng tính năng giai đoạn 3 | TB | ☑ Xong | Minh Khánh | quyết định 31/12 | Chỉ sửa lỗi |
-| W-21 | Danh sách câu hỏi cho luật sư | TB | ☐ Chưa | Minh Khánh | | Tài liệu, không đánh Xong |
+| W-21 | Danh sách câu hỏi cho luật sư | TB | ☐ Chưa | Minh Khánh | | Đã soạn `10-lawyer-questions.md`; chưa gửi luật sư |
 
 ## Nhật ký
 
