@@ -2949,6 +2949,9 @@ namespace Arily.Migrations
                     b.Property<decimal>("RunningBalance")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<Guid?>("SourceWeighingTicketId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("TenantId");
@@ -2959,6 +2962,9 @@ namespace Arily.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "FarmerId");
+
+                    b.HasIndex("TenantId", "SourceWeighingTicketId")
+                        .HasDatabaseName("IX_FarmerDebtLedgers_SourceWeighingTicketId");
 
                     b.HasIndex("TenantId", "TransactionDate");
 
