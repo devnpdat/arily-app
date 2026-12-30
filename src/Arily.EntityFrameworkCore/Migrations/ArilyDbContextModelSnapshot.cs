@@ -95,6 +95,11 @@ namespace Arily.Migrations
                     b.Property<Guid>("ProductCategoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("RequiresLabTestForChina")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
