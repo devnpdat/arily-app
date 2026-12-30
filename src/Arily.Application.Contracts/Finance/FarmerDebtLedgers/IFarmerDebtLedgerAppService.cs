@@ -9,4 +9,5 @@ public interface IFarmerDebtLedgerAppService : IApplicationService
 {
     Task<FarmerDebtLedgerDto> GetAsync(Guid id);
     Task<PagedResultDto<FarmerDebtLedgerDto>> GetListAsync(GetFarmerDebtLedgerListInput input);
+    Task<FarmerDebtBalanceListResultDto> GetBalancesAsync(GetFarmerDebtBalanceListInput input);
 }

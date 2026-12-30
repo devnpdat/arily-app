@@ -25,6 +25,15 @@ public class FarmerDebtLedgerController : ArilyController
         _logger = logger;
     }
 
+    [HttpGet("balances")]
+    [Authorize(ArilyPermissions.FarmerDebtLedgers.Default)]
+    public async Task<FarmerDebtBalanceListResultDto> GetBalancesAsync([FromQuery] GetFarmerDebtBalanceListInput input)
+    {
+        _logger.LogInformation("GetFarmerDebtBalances: onlyOutstanding={OnlyOutstanding} hasFilter={HasFilter} skip={Skip} take={Take}",
+            input.OnlyOutstanding, !string.IsNullOrWhiteSpace(input.Filter), input.SkipCount, input.MaxResultCount);
+        return await _appService.GetBalancesAsync(input);
+    }
+
     [HttpGet("{id:guid}")]
     [Authorize(ArilyPermissions.FarmerDebtLedgers.Default)]
     public async Task<FarmerDebtLedgerDto> GetAsync(Guid id)

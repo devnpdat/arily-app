@@ -12,9 +12,9 @@ class _DebtRow {
 }
 
 class _DebtData {
-  _DebtData(this.rows);
+  _DebtData(this.rows, this.total);
   final List<_DebtRow> rows;
-  num get total => rows.fold<num>(0, (s, r) => s + r.balance);
+  final num total;
 }
 
 /// Tab công nợ: tổng còn nợ + danh sách nông dân còn nợ, tìm theo tên.
@@ -27,11 +27,9 @@ class DebtTab extends StatefulWidget {
 
 class _DebtTabState extends State<DebtTab> {
   static const _pageSize = 200;
-  static const _maxLedgerRows = 2000;
 
-  // Tăng _gen để AsyncLoader tạo lại và tải lại (AsyncLoaderState.reload của common đang lỗi setState trả Future).
-  int _gen = 0;
-  void _reload() => setState(() => _gen++);
+  final _loader = GlobalKey<AsyncLoaderState<_DebtData>>();
+  void _reload() => _loader.currentState?.reload();
   final _search = TextEditingController();
   String _query = '';
 
@@ -41,35 +39,22 @@ class _DebtTabState extends State<DebtTab> {
     super.dispose();
   }
 
-  /// Số dư hiện tại của mỗi nông dân = RunningBalance của dòng sổ mới nhất.
-  /// API sổ nợ trả dòng mới nhất trước nên lấy dòng đầu tiên gặp của từng farmerId.
+  /// Server đã tính số dư mỗi nông dân và tổng còn nợ (của mọi dòng khớp bộ lọc, không chỉ trang này).
   Future<_DebtData> _load() async {
     final c = api(context);
-    final farmers = await c.getPaged(
-      'api/app/farmers',
-      query: {'Filter': _query.isEmpty ? null : _query},
-      take: _pageSize,
-      sorting: 'FullName',
-    );
-    final byId = {for (final f in farmers.items) '${f['id']}': f};
-    final balances = <String, num>{};
-    var skip = 0;
-    while (skip < _maxLedgerRows) {
-      final page = await c.getPaged('api/app/farmer-debt-ledgers', skip: skip, take: _pageSize);
-      for (final l in page.items) {
-        balances.putIfAbsent('${l['farmerId']}', () => asNum(l['runningBalance']) ?? 0);
-      }
-      skip += _pageSize;
-      if (page.items.isEmpty || skip >= page.totalCount) break;
-    }
-    final rows = <_DebtRow>[];
-    balances.forEach((id, balance) {
-      final f = byId[id];
-      if (f == null || balance == 0) return;
-      rows.add(_DebtRow(id, '${f['fullName'] ?? ''}', '${f['phoneNumber'] ?? ''}', balance));
+    final j = await c.getMap('api/app/farmer-debt-ledgers/balances', {
+      'Filter': _query.isEmpty ? null : _query,
+      'OnlyOutstanding': 'true',
+      'SkipCount': 0,
+      'MaxResultCount': _pageSize,
+      'Sorting': 'Balance desc',
     });
-    rows.sort((a, b) => b.balance.compareTo(a.balance));
-    return _DebtData(rows);
+    final items = (j['items'] is List ? j['items'] as List : const []).whereType<Map<String, dynamic>>();
+    final rows = [
+      for (final b in items)
+        _DebtRow('${b['farmerId']}', '${b['farmerName'] ?? ''}', '${b['phoneNumber'] ?? ''}', asNum(b['balance']) ?? 0),
+    ];
+    return _DebtData(rows, asNum(j['totalOutstanding']) ?? 0);
   }
 
   void _applySearch(String v) {
@@ -111,10 +96,10 @@ class _DebtTabState extends State<DebtTab> {
         ),
         Expanded(
           child: AsyncLoader<_DebtData>(
-            key: ValueKey(_gen),
+            key: _loader,
             load: _load,
             builder: (context, data, reload) => RefreshIndicator(
-              onRefresh: () async => _reload(),
+              onRefresh: reload,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.only(bottom: 24),

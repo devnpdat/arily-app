@@ -17,38 +17,36 @@ Map<String, Object?> ledger(String id, String farmerId, int type, num amount, nu
 void main() {
   testWidgets('tab công nợ: tổng còn nợ và danh sách theo số dư mới nhất', (t) async {
     final api = FakeApi({
-      'GET /api/app/farmers': (_) => (
+      // Server đã tổng hợp: totalOutstanding lấy từ JSON (cao hơn tổng 2 dòng hiển thị vì còn các dòng ngoài trang).
+      'GET /api/app/farmer-debt-ledgers/balances': (_) => (
             200,
-            paged([
-              {'id': '1', 'fullName': 'Nguyễn Văn An', 'phoneNumber': '0900000001'},
-              {'id': '2', 'fullName': 'Trần Thị Bình', 'phoneNumber': '0900000002'},
-              {'id': '3', 'fullName': 'Đã Hết Nợ', 'phoneNumber': '0900000003'},
-            ])
-          ),
-      // Mới nhất trước: dòng đầu của mỗi nông dân là số dư hiện tại.
-      'GET /api/app/farmer-debt-ledgers': (_) => (
-            200,
-            paged([
-              ledger('a', '1', 4, -1000000, 4000000),
-              ledger('b', '2', 1, 2000000, 2000000),
-              ledger('c', '1', 1, 5000000, 5000000),
-              ledger('d', '3', 4, -100, 0),
-            ])
+            {
+              'totalCount': 2,
+              'totalOutstanding': 9000000,
+              'items': [
+                {'farmerId': '1', 'farmerName': 'Nguyễn Văn An', 'phoneNumber': '0900***001', 'balance': 4000000},
+                {'farmerId': '2', 'farmerName': 'Trần Thị Bình', 'phoneNumber': '0900***002', 'balance': 2000000},
+              ],
+            }
           ),
     });
     await t.pumpWidget(wrap(api, const DebtTab()));
     await t.pumpAndSettle();
-    expect(find.text('6.000.000 đ'), findsOneWidget); // tổng
+    expect(find.text('9.000.000 đ'), findsOneWidget); // tổng từ server
     expect(find.text('4.000.000 đ'), findsOneWidget);
     expect(find.text('2.000.000 đ'), findsOneWidget);
     expect(find.text('Nguyễn Văn An'), findsOneWidget);
-    expect(find.text('Đã Hết Nợ'), findsNothing);
+
+    final req = api.requests.singleWhere((r) => r.url.path.endsWith('/farmer-debt-ledgers/balances'));
+    expect(req.url.queryParameters['OnlyOutstanding'], 'true');
+    expect(req.url.queryParameters['Sorting'], 'Balance desc');
+    expect(req.url.queryParameters['MaxResultCount'], '200');
+    expect(req.url.queryParameters.containsKey('Filter'), isFalse);
   });
 
   testWidgets('tab công nợ: lỗi API hiện message', (t) async {
     final api = FakeApi({
-      'GET /api/app/farmers': (_) => (200, paged([])),
-      'GET /api/app/farmer-debt-ledgers': (_) => (403, {'error': {'message': 'Bạn không có quyền xem công nợ'}}),
+      'GET /api/app/farmer-debt-ledgers/balances': (_) => (403, {'error': {'message': 'Bạn không có quyền xem công nợ'}}),
     });
     await t.pumpWidget(wrap(api, const DebtTab()));
     await t.pumpAndSettle();
