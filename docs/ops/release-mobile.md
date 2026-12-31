@@ -11,7 +11,7 @@ Hiện trạng (31/12/2026):
 | iOS bundle id | `vn.arily.arilyMobile` | `mobile/ios/Runner.xcodeproj/project.pbxproj` |
 | iOS team | đã đặt `DEVELOPMENT_TEAM` | như trên |
 | URL API | `--dart-define=ARILY_API_BASE_URL=...`; `api.arily.vn` mới là placeholder | `mobile/lib/auth/server_config.dart` |
-| Ký Android | đọc `mobile/android/key.properties` (đã gitignore). **Thiếu file thì bản release tự ký bằng khoá debug** và Play sẽ từ chối | `build.gradle.kts` |
+| Ký Android | đọc `mobile/android/key.properties` (đã gitignore, mẫu `key.properties.example`). Thiếu file, thiếu khoá hoặc `storeFile` không tồn tại thì build release **báo lỗi**; chỉ ký debug khi đặt `ARILY_ALLOW_DEBUG_SIGNING=1` (build thử, không nộp store) | `build.gradle.kts` |
 
 ## 0. Việc anh phải làm trước (tốn tiền / cần tài khoản)
 
@@ -39,7 +39,7 @@ Tăng version mỗi lần nộp: sửa `version: 1.0.0+N` trong `pubspec.yaml`. 
 keytool -genkey -v -keystore ~/.ssh/keys/arily-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
 ```
 
-Tạo `mobile/android/key.properties` (không commit):
+Tạo `mobile/android/key.properties` từ mẫu (không commit): `cp mobile/android/key.properties.example mobile/android/key.properties` rồi điền:
 
 ```
 storePassword=<anh tự nhập>
@@ -49,6 +49,8 @@ storeFile=/Users/<user>/.ssh/keys/arily-upload.jks
 ```
 
 Cất file `.jks` + mật khẩu vào trình quản lý mật khẩu. Mất khoá upload thì phải xin Google đặt lại (mất vài ngày).
+
+Thiếu `key.properties` (hoặc thiếu `storeFile`/`storePassword`/`keyAlias`/`keyPassword`, hoặc `storeFile` trỏ sai) thì `flutter build apk|appbundle --release` dừng với lỗi chỉ cách sửa. Build debug không bị ảnh hưởng. Chỉ để build thử (vd CI) mới đặt `ARILY_ALLOW_DEBUG_SIGNING=1`: bản đó ký bằng khoá debug, Play từ chối.
 
 ### 2.2 Build
 
@@ -88,5 +90,4 @@ flutter build ipa --release --dart-define=ARILY_API_BASE_URL=https://<domain API
 
 ## 5. Việc còn mở
 
-- Nên sửa `build.gradle.kts` để build release **báo lỗi** khi thiếu `key.properties`, thay vì âm thầm ký debug (giao Kiro khi cần).
 - Script tự động (fastlane hoặc CI) chưa làm. Nên đợi nộp tay thành công một lần rồi mới tự động hoá.

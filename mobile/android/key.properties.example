@@ -1,0 +1,9 @@
+# Mẫu cấu hình ký bản release Android. KHÔNG commit file thật.
+#   cp key.properties.example key.properties   (trong mobile/android)
+# rồi điền giá trị thật. key.properties, *.jks, *.keystore đã nằm trong .gitignore.
+# Tạo khoá upload: xem docs/ops/release-mobile.md mục 2.1.
+storePassword=<mat-khau-keystore>
+keyPassword=<mat-khau-khoa>
+keyAlias=upload
+# Đường dẫn tuyệt đối, khoá đặt ngoài repo
+storeFile=/Users/<user>/.ssh/keys/arily-upload.jks
