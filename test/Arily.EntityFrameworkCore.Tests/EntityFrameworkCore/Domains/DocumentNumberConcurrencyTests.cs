@@ -70,4 +70,21 @@ public class DocumentNumberConcurrencyTests : ArilyEntityFrameworkCoreTestBase
         });
         code.ShouldEndWith("-0004");
     }
+
+    [Fact]
+    public async Task Random_Suffix_Branch_Should_Have_4_Chars_And_Spread()
+    {
+        // Mọi mã không có hậu tố đều đã dùng: buộc đi vào nhánh hậu tố ngẫu nhiên.
+        var codes = new HashSet<string>();
+        for (var i = 0; i < 200; i++)
+        {
+            var code = await _generator.NextAsync("RS", c => Task.FromResult(c.Split('-').Length == 2));
+            var parts = code.Split('-');
+            parts.Length.ShouldBe(3);
+            parts[2].Length.ShouldBe(4);
+            codes.Add(code);
+        }
+
+        codes.Count.ShouldBeGreaterThan(32);
+    }
 }

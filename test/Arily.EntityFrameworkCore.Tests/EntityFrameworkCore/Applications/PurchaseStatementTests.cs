@@ -245,6 +245,30 @@ public class PurchaseStatementTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task NextNo_Should_Pass_9999_Without_Duplicates()
+    {
+        var tenant = Guid.NewGuid();
+        var manager = GetRequiredService<PurchaseStatementManager>();
+        var repo = GetRequiredService<IRepository<PurchaseStatement, Guid>>();
+        var year = VietnamDate.Today(GetRequiredService<Volo.Abp.Timing.IClock>().Now).Year;
+        var prefix = $"BK-{year}-";
+
+        Task Seed(string no) => WithUnitOfWorkAsync(() => repo.InsertAsync(
+            new PurchaseStatement(Guid.NewGuid(), tenant, no, new DateOnly(year, 1, 1), new DateOnly(year, 1, 31), null, null, null),
+            autoSave: true));
+
+        using (_currentTenant.Change(tenant))
+        {
+            await Seed(prefix + "9998");
+            await Seed(prefix + "9999");
+            (await WithUnitOfWorkAsync(() => manager.NextNoAsync())).ShouldBe(prefix + "10000");
+
+            await Seed(prefix + "10000");
+            (await WithUnitOfWorkAsync(() => manager.NextNoAsync())).ShouldBe(prefix + "10001");
+        }
+    }
+
+    [Fact]
     public async Task Export_Csv_Should_Have_Bom_Note_Blank_Cccd_And_Neutralise_Formulas()
     {
         var tenant = Guid.NewGuid();

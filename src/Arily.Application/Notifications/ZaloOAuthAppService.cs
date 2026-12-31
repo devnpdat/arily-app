@@ -10,6 +10,7 @@ using Microsoft.Extensions.Configuration;
 using Volo.Abp;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Caching;
+using Volo.Abp.DistributedLocking;
 using Volo.Abp.MultiTenancy;
 using Volo.Abp.Timing;
 
@@ -31,6 +32,8 @@ public class ZaloOAuthStateCacheItem
 public class ZaloOAuthAppService : ArilyAppService, IZaloOAuthAppService
 {
     public static readonly TimeSpan StateLifetime = TimeSpan.FromMinutes(10);
+
+    private static readonly TimeSpan StateLockTimeout = TimeSpan.FromSeconds(5);
 
     private readonly IDistributedCache<ZaloOAuthStateCacheItem> _cache;
     private readonly IConfiguration _configuration;
@@ -87,11 +90,22 @@ public class ZaloOAuthAppService : ArilyAppService, IZaloOAuthAppService
         if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state))
             throw new BusinessException(ArilyDomainErrorCodes.ZaloOAuthStateInvalid);
 
-        // State dùng 1 lần: xoá ngay khi đọc, kể cả khi bước sau lỗi.
-        var item = await _cache.GetAsync(state);
-        if (item == null)
-            throw new BusinessException(ArilyDomainErrorCodes.ZaloOAuthStateInvalid);
-        await _cache.RemoveAsync(state);
+        // State dùng 1 lần: đọc và xoá trong khoá theo state (2 callback song song cùng state chỉ 1 lần lấy được),
+        // xoá ngay khi đọc, kể cả khi bước sau lỗi. Khoá dùng hash để key không chứa state.
+        var distributedLock = LazyServiceProvider.LazyGetRequiredService<IAbpDistributedLock>();
+        var lockKey = "ZaloOAuthState:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(state)));
+        ZaloOAuthStateCacheItem? item;
+        await using (var handle = await distributedLock.TryAcquireAsync(lockKey, StateLockTimeout))
+        {
+            if (handle == null)
+                throw new BusinessException(ArilyDomainErrorCodes.ZaloOAuthStateInvalid);
+
+            item = await _cache.GetAsync(state);
+            if (item == null)
+                throw new BusinessException(ArilyDomainErrorCodes.ZaloOAuthStateInvalid);
+            await _cache.RemoveAsync(state);
+        }
+
         if (item.ExpiresAt <= _clock.Now)
             throw new BusinessException(ArilyDomainErrorCodes.ZaloOAuthStateInvalid);
 

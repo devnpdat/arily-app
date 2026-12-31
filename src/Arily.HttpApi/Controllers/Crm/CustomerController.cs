@@ -44,7 +44,7 @@ public class CustomerController : ArilyController
     [Authorize(ArilyPermissions.Customers.Create)]
     public async Task<CustomerDto> CreateAsync([FromBody] CreateUpdateCustomerDto input)
     {
-        _logger.LogInformation("CreateCustomer: code={Code} name={FullName}", input.Code, input.FullName);
+        _logger.LogInformation("CreateCustomer: code={Code}", input.Code);
         return await _customerAppService.CreateAsync(input);
     }
 
@@ -52,7 +52,7 @@ public class CustomerController : ArilyController
     [Authorize(ArilyPermissions.Customers.Edit)]
     public async Task<CustomerDto> UpdateAsync(Guid id, [FromBody] CreateUpdateCustomerDto input)
     {
-        _logger.LogInformation("UpdateCustomer: id={Id} code={Code} name={FullName}", id, input.Code, input.FullName);
+        _logger.LogInformation("UpdateCustomer: id={Id} code={Code}", id, input.Code);
         return await _customerAppService.UpdateAsync(id, input);
     }
 

@@ -4,6 +4,7 @@ using Arily.Notifications;
 using Arily.Permissions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Logging;
 using Volo.Abp.Application.Dtos;
 
@@ -79,6 +80,7 @@ public class NotificationSettingController : ArilyController
 [ApiController]
 [Route("api/zalo/oauth")]
 [AllowAnonymous]
+[EnableRateLimiting(Arily.Controllers.FarmerLinks.FarmerPortalController.PolicyName)] // cùng policy theo IP với /verify
 public class ZaloOAuthCallbackController : ArilyController
 {
     private readonly IZaloOAuthAppService _appService;

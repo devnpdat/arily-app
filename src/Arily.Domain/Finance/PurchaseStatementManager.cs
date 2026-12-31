@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Arily.Crm;
+using Microsoft.Extensions.Logging;
 using Volo.Abp;
 using Volo.Abp.Data;
 using Volo.Abp.DistributedLocking;
@@ -55,7 +56,18 @@ public class PurchaseStatementManager : DomainService
             else
             {
                 uow.Items[key] = handle;
-                uow.Disposed += (_, _) => handle.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                uow.Disposed += (_, _) =>
+                {
+                    try
+                    {
+                        handle.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                    }
+                    catch (Exception ex)
+                    {
+                        // Khoá sẽ tự hết hạn; không ném lỗi từ handler dispose của UoW.
+                        Logger.LogWarning(ex, "Release lock {LockKey} failed", key);
+                    }
+                };
             }
         }
 
@@ -67,7 +79,9 @@ public class PurchaseStatementManager : DomainService
             var query = await _repository.GetQueryableAsync();
             numbers = await AsyncExecuter.ToListAsync(
                 query.Where(x => x.No.StartsWith(prefix))
-                    .OrderByDescending(x => x.No)
+                    // Sắp theo độ dài trước: qua 9999 thì "10000" dài hơn "9999" nên vẫn là số lớn nhất.
+                    .OrderByDescending(x => x.No.Length)
+                    .ThenByDescending(x => x.No)
                     .Select(x => x.No)
                     .Take(1));
         }

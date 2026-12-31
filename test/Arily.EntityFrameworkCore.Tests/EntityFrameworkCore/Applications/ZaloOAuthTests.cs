@@ -283,6 +283,34 @@ public class ZaloOAuthTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Concurrent_Callbacks_Same_State_Only_First_Succeeds()
+    {
+        var handler = new FakeHandler(_ => Json(TokensJson("A1", "R1")));
+        var service = CreateAppService(handler, new Clock());
+        string url;
+        using (GetRequiredService<ICurrentTenant>().Change(Guid.NewGuid()))
+            url = (await service.GetConnectUrlAsync()).Url;
+        var (state, _) = ParseConnectUrl(url);
+
+        async Task<bool> Run()
+        {
+            try
+            {
+                return (await service.HandleCallbackAsync("code", state)).Connected;
+            }
+            catch (BusinessException ex) when (ex.Code == ArilyDomainErrorCodes.ZaloOAuthStateInvalid)
+            {
+                return false;
+            }
+        }
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(Run)));
+
+        results.Count(r => r).ShouldBe(1);
+        handler.OAuthCalls.Count().ShouldBe(1);
+    }
+
+    [Fact]
     public async Task OAuth_Without_Config_Reports_Clear_Error_And_Manual_Token_Still_Works()
     {
         var service = CreateAppService(new FakeHandler(_ => Json("{}")), new Clock(), oauthConfigured: false);

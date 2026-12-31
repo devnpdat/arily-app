@@ -44,7 +44,7 @@ public class FarmerController : ArilyController
     [Authorize(ArilyPermissions.Farmers.Create)]
     public async Task<FarmerDto> CreateAsync([FromBody] CreateUpdateFarmerDto input)
     {
-        _logger.LogInformation("CreateFarmer: code={Code} name={FullName}", input.Code, input.FullName);
+        _logger.LogInformation("CreateFarmer: code={Code}", input.Code);
         return await _farmerAppService.CreateAsync(input);
     }
 
@@ -52,7 +52,7 @@ public class FarmerController : ArilyController
     [Authorize(ArilyPermissions.Farmers.Edit)]
     public async Task<FarmerDto> UpdateAsync(Guid id, [FromBody] CreateUpdateFarmerDto input)
     {
-        _logger.LogInformation("UpdateFarmer: id={Id} code={Code} name={FullName}", id, input.Code, input.FullName);
+        _logger.LogInformation("UpdateFarmer: id={Id} code={Code}", id, input.Code);
         return await _farmerAppService.UpdateAsync(id, input);
     }
 

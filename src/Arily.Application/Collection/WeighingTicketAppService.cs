@@ -131,10 +131,9 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
     {
         var query = await _weighingTicketRepository.GetQueryableAsync();
 
-        var tickets = query
+        var tickets = await AsyncExecuter.ToListAsync(query
             .Where(x => x.PurchaseOrderId == purchaseOrderId)
-            .OrderByDescending(x => x.WeighedAt)
-            .ToList();
+            .OrderByDescending(x => x.WeighedAt));
 
         return new ListResultDto<WeighingTicketDto>(tickets.Select(ToDto).ToList());
     }

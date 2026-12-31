@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Arily.Enums;
+using Microsoft.Extensions.Logging;
 using Volo.Abp;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Domain.Services;
@@ -71,8 +72,15 @@ public class FarmerDebtLedgerManager : DomainService
         uow.Items[key] = handle;
         uow.Disposed += (_, _) =>
         {
-            // Event đồng bộ; nhả khoá sau commit/rollback.
-            handle.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            // Event đồng bộ; nhả khoá sau commit/rollback. Lỗi nhả khoá chỉ ghi log (khoá tự hết hạn).
+            try
+            {
+                handle.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "Release lock {LockKey} failed", key);
+            }
         };
         return NoopDisposable.Instance;
     }

@@ -1,5 +1,7 @@
 using System;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.DistributedLocking;
@@ -28,6 +30,9 @@ public class DocumentNumberGenerator : ITransientDependency
     private readonly IAbpDistributedLock _distributedLock;
     private readonly IUnitOfWorkManager _uowManager;
     private readonly ICurrentTenant _currentTenant;
+
+    /// <summary>Property injection theo kiểu ABP; mặc định NullLogger.</summary>
+    public ILogger<DocumentNumberGenerator> Logger { get; set; } = NullLogger<DocumentNumberGenerator>.Instance;
 
     public DocumentNumberGenerator(
         IClock clock,
@@ -69,7 +74,18 @@ public class DocumentNumberGenerator : ITransientDependency
             return handle;
 
         uow.Items[key] = handle;
-        uow.Disposed += (_, _) => handle.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        uow.Disposed += (_, _) =>
+        {
+            // Event đồng bộ; lỗi nhả khoá chỉ ghi log (khoá tự hết hạn), không ném ra khỏi dispose UoW.
+            try
+            {
+                handle.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "Release lock {LockKey} failed", key);
+            }
+        };
         return NoopDisposable.Instance;
     }
 
@@ -169,5 +185,6 @@ public class DocumentNumberGenerator : ITransientDependency
         return null;
     }
 
-    private static string RandomSuffix() => Random.Shared.Next(0, 36 * 36 * 36 * 36).ToString("X4");
+    /// <summary>Hậu tố 4 ký tự hex (65 536 giá trị). 0xFFFF là giá trị lớn nhất nên "X4" luôn ra đúng 4 ký tự.</summary>
+    internal static string RandomSuffix() => Random.Shared.Next(0, 0x10000).ToString("X4");
 }
