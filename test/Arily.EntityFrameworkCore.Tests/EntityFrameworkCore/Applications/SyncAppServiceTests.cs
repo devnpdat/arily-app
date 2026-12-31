@@ -10,6 +10,7 @@ using Arily.Collection.PurchaseOrders;
 using Arily.Collection.WeighingTickets;
 using Arily.Crm;
 using Arily.Finance;
+using Arily.Permissions;
 using Arily.Sync;
 using Shouldly;
 using Volo.Abp;
@@ -25,6 +26,7 @@ public class SyncAppServiceTests : ArilyEntityFrameworkCoreTestBase
     private readonly IRepository<CollectionSession, Guid> _sessionRepository;
     private readonly IRepository<WeighingTicket, Guid> _ticketRepository;
     private readonly IRepository<PurchaseAdvance, Guid> _advanceRepository;
+    private readonly IRepository<FarmerPayment, Guid> _paymentRepository;
     private readonly IRepository<Farmer, Guid> _farmerRepository;
     private readonly IRepository<Product, Guid> _productRepository;
     private readonly IRepository<UnitOfMeasure, Guid> _unitRepository;
@@ -36,6 +38,7 @@ public class SyncAppServiceTests : ArilyEntityFrameworkCoreTestBase
         _sessionRepository = GetRequiredService<IRepository<CollectionSession, Guid>>();
         _ticketRepository = GetRequiredService<IRepository<WeighingTicket, Guid>>();
         _advanceRepository = GetRequiredService<IRepository<PurchaseAdvance, Guid>>();
+        _paymentRepository = GetRequiredService<IRepository<FarmerPayment, Guid>>();
         _farmerRepository = GetRequiredService<IRepository<Farmer, Guid>>();
         _productRepository = GetRequiredService<IRepository<Product, Guid>>();
         _unitRepository = GetRequiredService<IRepository<UnitOfMeasure, Guid>>();
@@ -476,6 +479,77 @@ public class SyncAppServiceTests : ArilyEntityFrameworkCoreTestBase
         var result = await _sync.PushAsync(new SyncPushInput { Items = new List<SyncPushItemDto> { item } });
         result.Results[0].Status.ShouldBe(SyncPushStatus.Created, result.Results[0].ErrorCode);
         result.Results[0].CashOverNonCashThreshold.ShouldBeTrue();
+    }
+
+    // ------------------------------------------------------------------ FarmerPayment (W-11)
+
+    private static SyncPushItemDto PaymentItem(
+        string rid, Guid farmerId, decimal amount, string paymentMethod = "BankTransfer", DateTime? paidAt = null) => new()
+    {
+        ClientRequestId = rid,
+        Type = SyncItemTypes.FarmerPayment,
+        ClientCreatedAt = DateTime.UtcNow,
+        Payload = Json(new { farmerId, amount, paymentMethod, paidAt = paidAt ?? DateTime.UtcNow })
+    };
+
+    private async Task<Guid> CreateFarmerAsync(string code)
+    {
+        var farmer = new Farmer(Guid.NewGuid(), null, code, "Nông dân " + code, "09" + Random.Shared.Next(10000000, 99999999));
+        await WithUnitOfWorkAsync(() => _farmerRepository.InsertAsync(farmer));
+        return farmer.Id;
+    }
+
+    [Fact]
+    public async Task Push_FarmerPayment_Twice_Should_Create_One_Record()
+    {
+        var farmerId = await CreateFarmerAsync("F-SYNC-PAY1");
+        var item = PaymentItem(NewRid(), farmerId, 700_000);
+        var input = new SyncPushInput { Items = new List<SyncPushItemDto> { item } };
+
+        var first = await _sync.PushAsync(input);
+        var second = await _sync.PushAsync(input);
+
+        first.Results[0].Status.ShouldBe(SyncPushStatus.Created, first.Results[0].ErrorCode);
+        second.Results[0].Status.ShouldBe(SyncPushStatus.Duplicate);
+        second.Results[0].ServerId.ShouldBe(first.Results[0].ServerId);
+
+        var count = await WithUnitOfWorkAsync(async () =>
+            (await _paymentRepository.GetQueryableAsync()).Count(x => x.ClientRequestId == item.ClientRequestId));
+        count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Push_FarmerPayment_Cash_Over_Threshold_Should_Flag()
+    {
+        var farmerId = await CreateFarmerAsync("F-SYNC-PAY2");
+        var result = await _sync.PushAsync(new SyncPushInput
+        {
+            Items = new List<SyncPushItemDto> { PaymentItem(NewRid(), farmerId, 5_000_000, "Cash") }
+        });
+        result.Results[0].Status.ShouldBe(SyncPushStatus.Created, result.Results[0].ErrorCode);
+        result.Results[0].CashOverNonCashThreshold.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Push_FarmerPayment_Without_Permission_Should_Be_Rejected()
+    {
+        var farmerId = await CreateFarmerAsync("F-SYNC-PAY3");
+        var item = PaymentItem(NewRid(), farmerId, 100_000);
+        DenyPermissionAuthorizationService.DenyPolicy = ArilyPermissions.FarmerPayments.Create;
+        try
+        {
+            var result = await _sync.PushAsync(new SyncPushInput { Items = new List<SyncPushItemDto> { item } });
+            result.Results[0].Status.ShouldBe(SyncPushStatus.Rejected);
+            result.Results[0].ErrorCode.ShouldBe(ArilyDomainErrorCodes.SyncNotAllowed);
+        }
+        finally
+        {
+            DenyPermissionAuthorizationService.DenyPolicy = null;
+        }
+
+        var count = await WithUnitOfWorkAsync(async () =>
+            (await _paymentRepository.GetQueryableAsync()).Count(x => x.ClientRequestId == item.ClientRequestId));
+        count.ShouldBe(0);
     }
 
     [Fact]

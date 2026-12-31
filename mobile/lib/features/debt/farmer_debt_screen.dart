@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../api/api_contract.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
 import '../common/common.dart';
 import 'payment_form_screen.dart';
 
@@ -25,9 +29,12 @@ String paymentMethodName(Object? m) => switch (m) {
     };
 
 class _DebtDetail {
-  _DebtDetail(this.ledger, this.payments);
+  _DebtDetail(this.ledger, this.payments, {this.cachedAt});
   final List<Map<String, dynamic>> ledger;
   final List<Map<String, dynamic>> payments;
+
+  /// Khác null = đang xem bản lưu trên máy (mất mạng); lần trả chỉ có các khoản chưa gửi.
+  final DateTime? cachedAt;
   // Dòng sổ mới nhất đứng đầu.
   num get balance => ledger.isEmpty ? 0 : (asNum(ledger.first['runningBalance']) ?? 0);
 }
@@ -49,13 +56,41 @@ class _FarmerDebtScreenState extends State<FarmerDebtScreen> {
 
   Future<_DebtDetail> _load() async {
     final c = api(context);
+    final cache = context.read<AppState>().debtCache;
     final q = {'FarmerId': widget.farmerId};
-    final r = await Future.wait([
-      c.getPaged('api/app/farmer-debt-ledgers', query: q, take: 100),
-      c.getPaged('api/app/farmer-payments', query: q, take: 50),
-    ]);
-    return _DebtDetail(r[0].items, r[1].items);
+    try {
+      final r = await Future.wait([
+        c.getPaged(ApiContract.debtLedgerPath, query: q, take: 100),
+        c.getPaged('api/app/farmer-payments', query: q, take: 50),
+      ]);
+      await cache.saveLedger(widget.farmerId, r[0].items);
+      return _DebtDetail(r[0].items, r[1].items);
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      final snap = await cache.loadLedger(widget.farmerId);
+      if (snap == null) rethrow; // chưa từng tải: hiện "Cần mạng"
+      return _DebtDetail(snap.rows, const [], cachedAt: snap.updatedAt);
+    }
   }
+
+  /// Khoản trả đã ghi trên máy nhưng chưa lên server (hoặc bị từ chối).
+  List<Widget> _pendingPayments(AppState s) => [
+        for (final p in s.unsyncedPaymentsOf(widget.farmerId))
+          Card(
+            color: Colors.amber.shade50,
+            child: ListTile(
+              title: Text(formatVnd(FarmerPaymentData.fromPayload(p.payload).amount),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+              subtitle: Text(
+                '${formatDateTime(FarmerPaymentData.fromPayload(p.payload).paidAt.toIso8601String())} · '
+                '${paymentMethodLabel(FarmerPaymentData.fromPayload(p.payload).paymentMethod)}\n'
+                '${p.status == OutboxStatus.rejected ? 'Bị từ chối: ${p.error ?? ''}' : 'Chưa gửi, sẽ gửi khi có mạng'}',
+                style: const TextStyle(fontSize: 18),
+              ),
+              isThreeLine: true,
+            ),
+          ),
+      ];
 
   Future<void> _pay() async {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -97,6 +132,7 @@ class _FarmerDebtScreenState extends State<FarmerDebtScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
             children: [
+              if (d.cachedAt != null) OfflineStamp(updatedAt: d.cachedAt!),
               StatTile(
                 label: 'Còn nợ nông dân',
                 value: formatVnd(d.balance),
@@ -106,7 +142,8 @@ class _FarmerDebtScreenState extends State<FarmerDebtScreen> {
                 padding: EdgeInsets.fromLTRB(8, 16, 8, 8),
                 child: Text('Các lần trả tiền', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
               ),
-              if (d.payments.isEmpty)
+              ..._pendingPayments(context.watch<AppState>()),
+              if (d.payments.isEmpty && context.watch<AppState>().unsyncedPaymentsOf(widget.farmerId).isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(12),
                   child: Text('Chưa trả lần nào', style: TextStyle(fontSize: 20)),

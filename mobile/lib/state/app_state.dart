@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../api/api_contract.dart';
 import '../auth/auth_service.dart';
+import '../data/debt_cache.dart';
 import '../data/local_store.dart';
 import '../data/models.dart';
 import '../receipt/escpos_encoder.dart';
@@ -28,6 +29,9 @@ class AppState extends ChangeNotifier {
   final ReceiptPrinter printer;
   final Connectivity _connectivity;
 
+  /// Bản sao công nợ để xem khi mất mạng.
+  late final DebtCache debtCache = DebtCache(store);
+
   bool online = true;
   bool syncing = false;
   String? lastSyncMessage;
@@ -36,6 +40,7 @@ class AppState extends ChangeNotifier {
 
   List<OutboxItem> tickets = [];
   List<OutboxItem> advances = [];
+  List<OutboxItem> payments = [];
 
   /// Ngưỡng cảnh báo tiền mặt (VND) lấy từ lần pull gần nhất; ≤ 0 = tắt.
   int nonCashThresholdVnd = ApiContract.defaultNonCashThresholdVnd;
@@ -48,7 +53,7 @@ class AppState extends ChangeNotifier {
       shouldWarnCashAdvance(
         paymentMethod: paymentMethod,
         amount: amount,
-        sameDayCashBefore: cashAdvanceTotalSameVnDay(advances, farmerId, DateTime.now().toUtc()),
+        sameDayCashBefore: cashAdvanceTotalSameVnDay([...advances, ...payments], farmerId, DateTime.now().toUtc()),
         threshold: nonCashThresholdVnd,
       );
 
@@ -89,10 +94,11 @@ class AppState extends ChangeNotifier {
     final all = await store.listOutbox();
     tickets = all.where((i) => i.type == ApiContract.typeWeighingTicket).toList();
     advances = all.where((i) => i.type == ApiContract.typePurchaseAdvance).toList();
+    payments = all.where((i) => i.type == ApiContract.typeFarmerPayment).toList();
     nonCashThresholdVnd = int.tryParse(await store.getState(ApiContract.stateNonCashThreshold) ?? '') ??
         ApiContract.defaultNonCashThresholdVnd;
     cashWarnedIds = {
-      for (final a in advances)
+      for (final a in [...advances, ...payments])
         if (a.status == OutboxStatus.synced &&
             await store.getState('${ApiContract.stateCashWarnPrefix}${a.clientRequestId}') == '1')
           a.clientRequestId,
@@ -186,6 +192,35 @@ class AppState extends ChangeNotifier {
     if (online && loggedIn) unawaited(syncNow());
     return item;
   }
+
+  /// Trả tiền nông dân: ghi vào outbox cục bộ (idempotent theo clientRequestId), không cần mạng.
+  /// Ném [ArgumentError] nếu số tiền sai.
+  Future<OutboxItem> createFarmerPayment({
+    required String farmerId,
+    required int amount,
+    String paymentMethod = 'Cash',
+    String? note,
+  }) async {
+    if (amount <= 0) throw ArgumentError('Số tiền phải lớn hơn 0');
+    final trimmed = note?.trim();
+    final item = buildPaymentOutboxItem(FarmerPaymentData(
+      farmerId: farmerId,
+      amount: amount,
+      paymentMethod: paymentMethod,
+      paidAt: DateTime.now().toUtc(),
+      note: (trimmed == null || trimmed.isEmpty) ? null : trimmed,
+    ));
+    await store.insertOutbox(item);
+    await reload();
+    if (online && loggedIn) unawaited(syncNow());
+    return item;
+  }
+
+  /// Khoản trả đang chờ gửi / bị từ chối của một nông dân (hiển thị trên màn công nợ).
+  List<OutboxItem> unsyncedPaymentsOf(String farmerId) => [
+        for (final p in payments)
+          if (p.status != OutboxStatus.synced && FarmerPaymentData.fromPayload(p.payload).farmerId == farmerId) p
+      ];
 
   String _encode(Map<String, dynamic> m) => jsonEncode(m);
 

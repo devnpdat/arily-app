@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../data/models.dart' show parseVndAmount;
-import '../common/common.dart';
+import '../../state/app_state.dart';
+import '../../ui/advance_screens.dart' show showCashWarningDialog;
 
-/// Form ghi trả tiền cho nông dân (POST api/app/farmer-payments). Thành công: pop(true).
+/// Form ghi trả tiền cho nông dân. Lưu vào hàng đợi offline (type FarmerPayment), không cần mạng.
+/// Xong: pop(true).
 class PaymentFormScreen extends StatefulWidget {
   const PaymentFormScreen({super.key, required this.farmerId, this.farmerName = ''});
   final String farmerId;
@@ -19,8 +22,6 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
   final _note = TextEditingController();
   int _method = 1; // PaymentMethod.Cash
   bool _saving = false;
-  // Mã chống gửi trùng khi bấm lại / mạng chập chờn.
-  final _requestId = 'app-${DateTime.now().microsecondsSinceEpoch}';
 
   @override
   void dispose() {
@@ -31,30 +32,26 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
-    final amount = parseVndAmount(_amount.text).value!;
-    final body = <String, Object?>{
-      'farmerId': widget.farmerId,
-      'amount': amount,
-      'paymentMethod': _method,
-      'paidAt': DateTime.now().toUtc().toIso8601String(),
-      'note': _note.text.trim().isEmpty ? null : _note.text.trim(),
-      'clientRequestId': _requestId,
-    };
+    final s = context.read<AppState>();
+    final amount = parseVndAmount(_amount.text, emptyMessage: 'Nhập số tiền trả').value!;
+    final method = _method == 2 ? 'BankTransfer' : 'Cash';
+    if (s.shouldWarnCash(farmerId: widget.farmerId, paymentMethod: method, amount: amount)) {
+      final keep = await showCashWarningDialog(context, s.nonCashThresholdVnd);
+      if (!keep || !mounted) return;
+    }
     setState(() => _saving = true);
-    final client = api(context);
-    final ok = await runAction(
-      context,
-      () async {
-        await client.post('api/app/farmer-payments', body);
-      },
-      success: 'Đã ghi trả tiền',
+    // Ghi vào hàng đợi offline; có mạng thì tự gửi ngay.
+    await s.createFarmerPayment(
+      farmerId: widget.farmerId,
+      amount: amount,
+      paymentMethod: method,
+      note: _note.text,
     );
     if (!mounted) return;
-    if (ok) {
-      Navigator.of(context).pop(true);
-    } else {
-      setState(() => _saving = false);
-    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(s.online ? 'Đã ghi trả tiền' : 'Đã lưu trên máy, sẽ gửi khi có mạng'),
+    ));
+    Navigator.of(context).pop(true);
   }
 
   @override

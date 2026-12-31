@@ -237,23 +237,75 @@ OutboxItem buildAdvanceOutboxItem(PurchaseAdvanceData data, {String? clientReque
       createdAt: (now ?? DateTime.now()).toUtc(),
     );
 
+/// Payload FarmerPayment (trả tiền nông dân) theo hợp đồng sync.
+class FarmerPaymentData {
+  const FarmerPaymentData({
+    required this.farmerId,
+    required this.amount,
+    required this.paymentMethod,
+    required this.paidAt,
+    this.note,
+  });
+
+  final String farmerId;
+  final int amount; // VND, số nguyên
+  final String paymentMethod; // 'Cash' | 'BankTransfer'
+  final DateTime paidAt;
+  final String? note;
+
+  Map<String, dynamic> toPayload() => {
+        ApiContract.fpFarmerId: farmerId,
+        ApiContract.fpAmount: amount,
+        ApiContract.fpPaymentMethod: paymentMethod,
+        ApiContract.fpPaidAt: paidAt.toUtc().toIso8601String(),
+        ApiContract.fpNote: note,
+      };
+
+  factory FarmerPaymentData.fromPayload(Map<String, dynamic> p) => FarmerPaymentData(
+        farmerId: '${p[ApiContract.fpFarmerId]}',
+        amount: (p[ApiContract.fpAmount] as num).toInt(),
+        paymentMethod: '${p[ApiContract.fpPaymentMethod]}',
+        paidAt: DateTime.parse(p[ApiContract.fpPaidAt] as String).toUtc(),
+        note: p[ApiContract.fpNote] as String?,
+      );
+}
+
+/// Dựng bản ghi outbox cho khoản trả nông dân; clientRequestId sinh một lần ở đây.
+OutboxItem buildPaymentOutboxItem(FarmerPaymentData data, {String? clientRequestId, DateTime? now}) =>
+    OutboxItem(
+      clientRequestId: clientRequestId ?? newClientRequestId(),
+      type: ApiContract.typeFarmerPayment,
+      payloadJson: jsonEncode(data.toPayload()),
+      createdAt: (now ?? DateTime.now()).toUtc(),
+    );
+
 /// Ngày giờ VN (UTC+7) của một thời điểm, chỉ lấy phần ngày: dùng để gộp tạm ứng cùng ngày.
 DateTime vnDay(DateTime utc) {
   final t = utc.toUtc().add(const Duration(hours: 7));
   return DateTime.utc(t.year, t.month, t.day);
 }
 
-/// Tổng tạm ứng tiền mặt của một nông dân trong ngày VN chứa [at], đang có ở máy.
+/// Tổng tiền mặt (tạm ứng + trả nông dân) của một nông dân trong ngày VN chứa [at], đang có ở máy.
 /// Không tính bản bị từ chối (server không ghi nhận).
-int cashAdvanceTotalSameVnDay(List<OutboxItem> advances, String farmerId, DateTime at) {
+int cashAdvanceTotalSameVnDay(List<OutboxItem> items, String farmerId, DateTime at) {
   final day = vnDay(at);
   var total = 0;
-  for (final i in advances) {
-    if (i.type != ApiContract.typePurchaseAdvance || i.status == OutboxStatus.rejected) continue;
-    final d = PurchaseAdvanceData.fromPayload(i.payload);
-    if (d.farmerId != farmerId || d.paymentMethod != 'Cash') continue;
-    if (vnDay(d.advancedAt) != day) continue;
-    total += d.amount;
+  for (final i in items) {
+    if (i.status == OutboxStatus.rejected) continue;
+    final String fid, method;
+    final int amount;
+    final DateTime at0;
+    if (i.type == ApiContract.typePurchaseAdvance) {
+      final d = PurchaseAdvanceData.fromPayload(i.payload);
+      (fid, method, amount, at0) = (d.farmerId, d.paymentMethod, d.amount, d.advancedAt);
+    } else if (i.type == ApiContract.typeFarmerPayment) {
+      final d = FarmerPaymentData.fromPayload(i.payload);
+      (fid, method, amount, at0) = (d.farmerId, d.paymentMethod, d.amount, d.paidAt);
+    } else {
+      continue;
+    }
+    if (fid != farmerId || method != 'Cash' || vnDay(at0) != day) continue;
+    total += amount;
   }
   return total;
 }

@@ -40,6 +40,22 @@ class ApiContract {
   // ---- Push ----
   static const String typeWeighingTicket = 'WeighingTicket';
   static const String typePurchaseAdvance = 'PurchaseAdvance';
+  static const String typeFarmerPayment = 'FarmerPayment';
+
+  /// Payload FarmerPayment (CreateFarmerPaymentDto): tiền là số nguyên đồng.
+  static const String fpFarmerId = 'farmerId';
+  static const String fpAmount = 'amount';
+  static const String fpPaymentMethod = 'paymentMethod';
+  static const String fpPaidAt = 'paidAt';
+  static const String fpNote = 'note';
+
+  /// Công nợ cache cục bộ (lưu trong sync_state, không đổi schema SQLite).
+  static const String debtBalancesPath = 'api/app/farmer-debt-ledgers/balances';
+  static const String debtLedgerPath = 'api/app/farmer-debt-ledgers';
+  static const int debtLedgerKeep = 50;
+  static const int debtBalancesTake = 200;
+  static const String stateDebtBalances = 'debt:balances';
+  static String stateDebtLedger(String farmerId) => 'debt:ledger:$farmerId';
 
   static const String pushItemsKey = 'items';
   static const String itemClientRequestIdKey = 'clientRequestId';

@@ -11,6 +11,7 @@ using Arily.Collection.WeighingTickets;
 using Arily.Crm;
 using Arily.Enums;
 using Arily.Finance;
+using Arily.Finance.FarmerPayments;
 using Arily.Permissions;
 using Arily.PriceBoard;
 using Arily.Privacy;
@@ -43,6 +44,8 @@ public class SyncAppService : ArilyAppService, ISyncAppService
 
     private readonly IWeighingTicketAppService _weighingTicketAppService;
     private readonly IPurchaseAdvanceAppService _purchaseAdvanceAppService;
+    private readonly IFarmerPaymentAppService _farmerPaymentAppService;
+    private readonly IRepository<FarmerPayment, Guid> _farmerPaymentRepository;
     private readonly IRepository<WeighingTicket, Guid> _weighingTicketRepository;
     private readonly IRepository<PurchaseAdvance, Guid> _purchaseAdvanceRepository;
     private readonly IRepository<Farmer, Guid> _farmerRepository;
@@ -60,6 +63,8 @@ public class SyncAppService : ArilyAppService, ISyncAppService
     public SyncAppService(
         IWeighingTicketAppService weighingTicketAppService,
         IPurchaseAdvanceAppService purchaseAdvanceAppService,
+        IFarmerPaymentAppService farmerPaymentAppService,
+        IRepository<FarmerPayment, Guid> farmerPaymentRepository,
         IRepository<WeighingTicket, Guid> weighingTicketRepository,
         IRepository<PurchaseAdvance, Guid> purchaseAdvanceRepository,
         IRepository<Farmer, Guid> farmerRepository,
@@ -76,6 +81,8 @@ public class SyncAppService : ArilyAppService, ISyncAppService
         _configuration = configuration;
         _weighingTicketAppService = weighingTicketAppService;
         _purchaseAdvanceAppService = purchaseAdvanceAppService;
+        _farmerPaymentAppService = farmerPaymentAppService;
+        _farmerPaymentRepository = farmerPaymentRepository;
         _weighingTicketRepository = weighingTicketRepository;
         _purchaseAdvanceRepository = purchaseAdvanceRepository;
         _farmerRepository = farmerRepository;
@@ -146,12 +153,15 @@ public class SyncAppService : ArilyAppService, ISyncAppService
             || item.ClientRequestId.Length > SyncLimits.MaxClientRequestIdLength)
             throw new BusinessException(ArilyDomainErrorCodes.SyncClientRequestIdRequired);
 
-        if (item.Type != SyncItemTypes.WeighingTicket && item.Type != SyncItemTypes.PurchaseAdvance)
+        if (!IsKnownType(item.Type))
             throw new BusinessException(ArilyDomainErrorCodes.SyncItemTypeInvalid);
 
-        var permission = item.Type == SyncItemTypes.WeighingTicket
-            ? ArilyPermissions.WeighingTickets.Create
-            : ArilyPermissions.PurchaseAdvances.Create;
+        var permission = item.Type switch
+        {
+            SyncItemTypes.WeighingTicket => ArilyPermissions.WeighingTickets.Create,
+            SyncItemTypes.FarmerPayment => ArilyPermissions.FarmerPayments.Create,
+            _ => ArilyPermissions.PurchaseAdvances.Create
+        };
         if (!await AuthorizationService.IsGrantedAsync(permission))
             throw new BusinessException(ArilyDomainErrorCodes.SyncNotAllowed);
 
@@ -169,6 +179,14 @@ public class SyncAppService : ArilyAppService, ISyncAppService
             dto.ClientRequestId = item.ClientRequestId;
             var created = await _weighingTicketAppService.CreateAsync(dto);
             MarkCreated(result, created.Id);
+        }
+        else if (item.Type == SyncItemTypes.FarmerPayment)
+        {
+            var dto = ReadPayload<CreateFarmerPaymentDto>(item);
+            dto.ClientRequestId = item.ClientRequestId;
+            var created = await _farmerPaymentAppService.CreateAsync(dto);
+            MarkCreated(result, created.Id);
+            result.CashOverNonCashThreshold = created.CashOverNonCashThreshold;
         }
         else
         {
@@ -200,7 +218,12 @@ public class SyncAppService : ArilyAppService, ISyncAppService
         item != null
         && !string.IsNullOrWhiteSpace(item.ClientRequestId)
         && item.ClientRequestId.Length <= SyncLimits.MaxClientRequestIdLength
-        && (item.Type == SyncItemTypes.WeighingTicket || item.Type == SyncItemTypes.PurchaseAdvance);
+        && IsKnownType(item.Type);
+
+    private static bool IsKnownType(string? type) =>
+        type == SyncItemTypes.WeighingTicket
+        || type == SyncItemTypes.PurchaseAdvance
+        || type == SyncItemTypes.FarmerPayment;
 
     private async Task<Guid?> TryFindExistingIdAsync(SyncPushItemDto item)
     {
@@ -213,7 +236,15 @@ public class SyncAppService : ArilyAppService, ISyncAppService
             return await AsyncExecuter.FirstOrDefaultAsync(query);
         }
 
-        var advanceQuery = (await _purchaseAdvanceRepository.GetQueryableAsync())
+        if (item.Type == SyncItemTypes.FarmerPayment)
+        {
+            var paymentQuery = (await _farmerPaymentRepository.GetQueryableAsync())
+                .Where(x => x.ClientRequestId == requestId)
+                .Select(x => (Guid?)x.Id);
+            return await AsyncExecuter.FirstOrDefaultAsync(paymentQuery);
+        }
+
+        var advanceQuery =(await _purchaseAdvanceRepository.GetQueryableAsync())
             .Where(x => x.ClientRequestId == requestId)
             .Select(x => (Guid?)x.Id);
         return await AsyncExecuter.FirstOrDefaultAsync(advanceQuery);

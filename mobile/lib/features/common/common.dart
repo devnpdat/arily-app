@@ -84,7 +84,9 @@ class AsyncLoaderState<T> extends State<AsyncLoader<T>> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snap.hasError) {
-          return ErrorRetry(message: '${snap.error}', onRetry: reload);
+          final e = snap.error;
+          if (e is ApiException && e.isNetwork) return NeedNetwork(onRetry: reload);
+          return ErrorRetry(message: '$e', onRetry: reload);
         }
         final data = snap.data as T;
         if (widget.isEmpty?.call(data) ?? false) {
@@ -100,6 +102,53 @@ class AsyncLoaderState<T> extends State<AsyncLoader<T>> {
       },
     );
   }
+}
+
+/// Dòng "Cập nhật lúc …" khi đang xem bản lưu trên máy (mất mạng).
+class OfflineStamp extends StatelessWidget {
+  const OfflineStamp({super.key, required this.updatedAt});
+  final DateTime updatedAt;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: Colors.amber.shade100, borderRadius: BorderRadius.circular(8)),
+        child: Row(children: [
+          const Icon(Icons.cloud_off, size: 24),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('Đang xem dữ liệu trên máy. Cập nhật lúc ${formatDateTime(updatedAt.toIso8601String())}',
+                style: const TextStyle(fontSize: 18)),
+          ),
+        ]),
+      );
+}
+
+/// Thông báo "Cần mạng" cho màn chỉ dùng được khi online (kho, bán hàng, báo cáo...).
+class NeedNetwork extends StatelessWidget {
+  const NeedNetwork({super.key, this.onRetry});
+  final VoidCallback? onRetry;
+
+  static const message = 'Cần mạng để xem mục này. Kiểm tra mạng rồi thử lại.';
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.wifi_off, size: 48),
+            const SizedBox(height: 12),
+            const Text('Cần mạng', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            const Text(message, textAlign: TextAlign.center, style: TextStyle(fontSize: 18)),
+            if (onRetry != null) ...[
+              const SizedBox(height: 16),
+              OutlinedButton(onPressed: onRetry, child: const Text('Thử lại')),
+            ],
+          ]),
+        ),
+      );
 }
 
 class ErrorRetry extends StatelessWidget {

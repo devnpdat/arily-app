@@ -20,6 +20,7 @@ public static class SyncItemTypes
 {
     public const string WeighingTicket = "WeighingTicket";
     public const string PurchaseAdvance = "PurchaseAdvance";
+    public const string FarmerPayment = "FarmerPayment";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -44,10 +45,10 @@ public class SyncPushItemDto
     /// </summary>
     public string? ClientRequestId { get; set; }
 
-    /// <summary><see cref="SyncItemTypes.WeighingTicket"/> hoặc <see cref="SyncItemTypes.PurchaseAdvance"/>.</summary>
+    /// <summary><see cref="SyncItemTypes.WeighingTicket"/>, <see cref="SyncItemTypes.PurchaseAdvance"/> hoặc <see cref="SyncItemTypes.FarmerPayment"/>.</summary>
     public string? Type { get; set; }
 
-    /// <summary>DTO tạo sẵn có: CreateWeighingTicketDto hoặc CreatePurchaseAdvanceDto.</summary>
+    /// <summary>DTO tạo sẵn có: CreateWeighingTicketDto, CreatePurchaseAdvanceDto hoặc CreateFarmerPaymentDto.</summary>
     [DisableValidation]
     public JsonElement Payload { get; set; }
 
@@ -71,7 +72,7 @@ public class SyncPushItemResultDto
     public Guid? ServerId { get; set; }
 
     /// <summary>
-    /// Chỉ có nghĩa với tạm ứng vừa được tạo (Created): khoản tiền mặt từ ngưỡng không dùng tiền mặt
+    /// Chỉ có nghĩa với tạm ứng hoặc khoản trả nông dân vừa được tạo (Created): khoản tiền mặt từ ngưỡng không dùng tiền mặt
     /// (theo lần hoặc cộng dồn cùng nông dân cùng ngày VN). Bản push lặp (Duplicate) luôn là false.
     /// </summary>
     public bool CashOverNonCashThreshold { get; set; }

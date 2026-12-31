@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../api/api_contract.dart';
+import '../../state/app_state.dart';
 import '../common/common.dart';
 import 'farmer_debt_screen.dart';
 
@@ -12,10 +15,18 @@ class _DebtRow {
 }
 
 class _DebtData {
-  _DebtData(this.rows, this.total);
+  _DebtData(this.rows, this.total, {this.cachedAt});
   final List<_DebtRow> rows;
   final num total;
+
+  /// Khác null = đang xem bản lưu trên máy (mất mạng), giá trị là lúc cập nhật từ server.
+  final DateTime? cachedAt;
 }
+
+List<_DebtRow> _rowsOf(List<Map<String, dynamic>> items) => [
+      for (final b in items)
+        _DebtRow('${b['farmerId']}', '${b['farmerName'] ?? ''}', '${b['phoneNumber'] ?? ''}', asNum(b['balance']) ?? 0),
+    ];
 
 /// Tab công nợ: tổng còn nợ + danh sách nông dân còn nợ, tìm theo tên.
 class DebtTab extends StatefulWidget {
@@ -42,19 +53,34 @@ class _DebtTabState extends State<DebtTab> {
   /// Server đã tính số dư mỗi nông dân và tổng còn nợ (của mọi dòng khớp bộ lọc, không chỉ trang này).
   Future<_DebtData> _load() async {
     final c = api(context);
-    final j = await c.getMap('api/app/farmer-debt-ledgers/balances', {
-      'Filter': _query.isEmpty ? null : _query,
-      'OnlyOutstanding': 'true',
-      'SkipCount': 0,
-      'MaxResultCount': _pageSize,
-      'Sorting': 'Balance desc',
-    });
-    final items = (j['items'] is List ? j['items'] as List : const []).whereType<Map<String, dynamic>>();
-    final rows = [
-      for (final b in items)
-        _DebtRow('${b['farmerId']}', '${b['farmerName'] ?? ''}', '${b['phoneNumber'] ?? ''}', asNum(b['balance']) ?? 0),
-    ];
-    return _DebtData(rows, asNum(j['totalOutstanding']) ?? 0);
+    final cache = context.read<AppState>().debtCache;
+    final query = _query;
+    try {
+      final j = await c.getMap(ApiContract.debtBalancesPath, {
+        'Filter': query.isEmpty ? null : query,
+        'OnlyOutstanding': 'true',
+        'SkipCount': 0,
+        'MaxResultCount': _pageSize,
+        'Sorting': 'Balance desc',
+      });
+      final items =
+          (j['items'] is List ? j['items'] as List : const []).whereType<Map<String, dynamic>>().toList();
+      final total = asNum(j['totalOutstanding']) ?? 0;
+      // Chỉ lưu bản không lọc để bản lưu luôn là danh sách đầy đủ.
+      if (query.isEmpty) await cache.saveBalances(items, total);
+      return _DebtData(_rowsOf(items), total);
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      final snap = await cache.loadBalances();
+      if (snap == null) rethrow; // chưa từng tải: hiện "Cần mạng"
+      var rows = _rowsOf(snap.items);
+      if (query.isNotEmpty) {
+        // Chỉ lọc hiển thị theo tên, số dư giữ nguyên như server đã trả.
+        final q = query.toLowerCase();
+        rows = rows.where((r) => r.name.toLowerCase().contains(q)).toList();
+      }
+      return _DebtData(rows, snap.total, cachedAt: snap.updatedAt);
+    }
   }
 
   void _applySearch(String v) {
@@ -104,6 +130,7 @@ class _DebtTabState extends State<DebtTab> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.only(bottom: 24),
                 children: [
+                  if (data.cachedAt != null) OfflineStamp(updatedAt: data.cachedAt!),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: StatTile(
