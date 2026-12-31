@@ -1584,6 +1584,10 @@ namespace Arily.Migrations
                     b.Property<DateTime?>("AnonymizedAt")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<string>("ClientRequestId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -1687,6 +1691,11 @@ namespace Arily.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Farmers_ClientRequestId")
+                        .HasFilter("\"ClientRequestId\" IS NOT NULL AND \"IsDeleted\" = false");
 
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();

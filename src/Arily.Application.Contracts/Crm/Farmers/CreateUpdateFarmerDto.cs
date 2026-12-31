@@ -39,4 +39,8 @@ public class CreateUpdateFarmerDto
     public string? Note { get; set; }
 
     public FarmerStatus Status { get; set; } = FarmerStatus.Active;
+
+    /// <summary>Khoá idempotency (mobile offline gửi lại request). Chỉ dùng khi tạo mới, bỏ qua khi cập nhật.</summary>
+    [StringLength(64)]
+    public string? ClientRequestId { get; set; }
 }

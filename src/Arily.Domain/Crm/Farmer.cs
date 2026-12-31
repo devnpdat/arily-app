@@ -40,6 +40,9 @@ public class Farmer : FullAuditedAggregateRoot<Guid>, IMultiTenant
     public string? Note { get; set; }
     public FarmerStatus Status { get; set; }
 
+    /// <summary>Khoá idempotency khi app tạo nông dân lúc offline (W-11). Null với nông dân tạo trực tiếp.</summary>
+    public string? ClientRequestId { get; set; }
+
     protected Farmer() { }
 
     public Farmer(Guid id, Guid? tenantId, string code, string fullName, string phoneNumber) : base(id)

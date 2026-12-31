@@ -345,6 +345,11 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.Longitude).HasMaxLength(PiiColumns.MaxLength)
                 .HasConversion(new PiiDoubleValueConverter());
             b.Property(x => x.Note).HasMaxLength(1000);
+            b.Property(x => x.ClientRequestId).HasMaxLength(64);
+            b.HasIndex(x => new { x.TenantId, x.ClientRequestId })
+                .IsUnique()
+                .HasFilter("\"ClientRequestId\" IS NOT NULL AND \"IsDeleted\" = false")
+                .HasDatabaseName("UX_Farmers_ClientRequestId");
             b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
             b.HasIndex(x => new { x.TenantId, x.PhoneHash });
             b.HasIndex(x => new { x.TenantId, x.Status });

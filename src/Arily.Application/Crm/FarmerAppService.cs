@@ -135,7 +135,8 @@ public class FarmerAppService : ArilyAppService, IFarmerAppService
             Latitude = input.Latitude,
             Longitude = input.Longitude,
             Note = input.Note,
-            Status = input.Status
+            Status = input.Status,
+            ClientRequestId = input.ClientRequestId
         };
         await _repository.InsertAsync(entity);
         var dto = ObjectMapper.Map<Farmer, FarmerDto>(entity);

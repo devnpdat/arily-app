@@ -1,5 +1,6 @@
 import 'package:arily_mobile/features/farmers/farmer_detail_screen.dart';
 import 'package:arily_mobile/features/farmers/farmers_screen.dart';
+import 'package:arily_mobile/state/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -8,12 +9,15 @@ import '../helpers.dart';
 Map<String, Object?> farmer(String id, String name) =>
     {'id': id, 'fullName': name, 'phoneNumber': '0900000001', 'address': 'Xã A', 'status': 1, 'code': 'ND$id'};
 
+Future<Widget> wrapFarmers(FakeApi api, {AppState? state}) async =>
+    wrapWithState(api, state ?? await makeAppState(), const FarmersScreen());
+
 void main() {
   testWidgets('hiện danh sách nông dân', (t) async {
     final api = FakeApi({
       'GET /api/app/farmers': (_) => (200, paged([farmer('1', 'Nguyễn Văn An'), farmer('2', 'Trần Thị Bình')])),
     });
-    await t.pumpWidget(wrap(api, const FarmersScreen()));
+    await t.pumpWidget(await wrapFarmers(api));
     await t.pumpAndSettle();
     expect(find.text('Nguyễn Văn An'), findsOneWidget);
     expect(find.text('Trần Thị Bình'), findsOneWidget);
@@ -21,7 +25,7 @@ void main() {
 
   testWidgets('tìm kiếm gửi Filter', (t) async {
     final api = FakeApi({'GET /api/app/farmers': (_) => (200, paged([]))});
-    await t.pumpWidget(wrap(api, const FarmersScreen()));
+    await t.pumpWidget(await wrapFarmers(api));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), 'An');
     await t.testTextInput.receiveAction(TextInputAction.search);
@@ -36,9 +40,9 @@ void main() {
     addTearDown(t.view.reset);
     final api = FakeApi({
       'GET /api/app/farmers': (_) => (200, paged([])),
-      'POST /api/app/farmers': (_) => (200, farmer('9', 'Lê Văn Cường')),
     });
-    await t.pumpWidget(wrap(api, const FarmersScreen()));
+    final state = await makeAppState();
+    await t.pumpWidget(await wrapFarmers(api, state: state));
     await t.pumpAndSettle();
     await t.tap(find.text('Thêm nông dân'));
     await t.pumpAndSettle();
@@ -55,23 +59,41 @@ void main() {
     await t.tap(find.text('Lưu'));
     await t.pumpAndSettle();
 
-    final body = api.lastBody('POST', '/api/app/farmers');
-    expect(body['fullName'], 'Lê Văn Cường');
-    expect(body['phoneNumber'], '0912345678');
-    expect(body['address'], 'Xã B');
-    expect(body['status'], 1);
+    // Tạo mới không gọi REST: ghi vào outbox.
+    expect(api.requests.where((r) => r.method == 'POST'), isEmpty);
+    expect(state.farmerOutbox, hasLength(1));
+    final item = state.farmerOutbox.single;
+    expect(item.type, 'Farmer');
+    expect(item.payload['fullName'], 'Lê Văn Cường');
+    expect(item.payload['phoneNumber'], '0912345678');
+    expect(item.payload['address'], 'Xã B');
+    expect(item.payload['status'], 1);
     // Để trống mã: gửi '' để server tự sinh.
-    expect(body['code'], '');
-    // Đã pop về danh sách.
+    expect(item.payload['code'], '');
+    // Đã pop về danh sách, hiện dòng "Chờ đồng bộ".
     expect(find.text('Thêm nông dân'), findsOneWidget);
-    expect(api.requests.where((r) => r.method == 'GET' && r.url.path == '/api/app/farmers').length, 2);
+    expect(find.text('Lê Văn Cường'), findsOneWidget);
+    expect(find.text('Chờ đồng bộ'), findsOneWidget);
+  });
+
+  test('nông dân chưa đồng bộ: chặn tạo tạm ứng và khoản trả', () async {
+    final state = await makeAppState();
+    final item = await state.createFarmer(fullName: 'Lê Văn Cường', phoneNumber: '0912345678');
+    expect(state.isFarmerUnsynced(item.clientRequestId), isTrue);
+    expect(state.pendingFarmers.single.id, item.clientRequestId);
+    await expectLater(
+      state.createFarmerPayment(farmerId: item.clientRequestId, amount: 1000),
+      throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'Nông dân chưa đồng bộ — cần mạng')),
+    );
+    expect(state.payments, isEmpty);
+    expect(state.isFarmerUnsynced('khac'), isFalse);
   });
 
   testWidgets('lỗi API hiện message', (t) async {
     final api = FakeApi({
       'GET /api/app/farmers': (_) => (500, {'error': {'message': 'Máy chủ đang bận'}}),
     });
-    await t.pumpWidget(wrap(api, const FarmersScreen()));
+    await t.pumpWidget(await wrapFarmers(api));
     await t.pumpAndSettle();
     expect(find.text('Máy chủ đang bận'), findsOneWidget);
     expect(find.text('Thử lại'), findsOneWidget);

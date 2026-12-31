@@ -21,6 +21,7 @@ public static class SyncItemTypes
     public const string WeighingTicket = "WeighingTicket";
     public const string PurchaseAdvance = "PurchaseAdvance";
     public const string FarmerPayment = "FarmerPayment";
+    public const string Farmer = "Farmer";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]

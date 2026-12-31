@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../state/app_state.dart';
 import '../common/common.dart';
 
 /// Form thêm / sửa nông dân. Truyền [farmer] (FarmerDto dạng map) để sửa.
@@ -55,16 +57,25 @@ class _FarmerFormScreenState extends State<FarmerFormScreen> {
     };
     setState(() => _saving = true);
     final client = api(context);
+    final state = context.read<AppState>();
     final ok = await runAction(
       context,
       () async {
         if (_editing) {
           await client.put('api/app/farmers/${widget.farmer!['id']}', body);
         } else {
-          await client.post('api/app/farmers', body);
+          // Tạo mới: ghi outbox (offline-first), tự đẩy lên khi có mạng.
+          await state.createFarmer(
+            fullName: _name.text,
+            phoneNumber: _phone.text,
+            address: _address.text,
+            note: _note.text,
+            nickName: _nick.text,
+            code: _code.text,
+          );
         }
       },
-      success: _editing ? 'Đã lưu thông tin' : 'Đã thêm nông dân',
+      success: _editing ? 'Đã lưu thông tin' : 'Đã lưu nông dân, sẽ gửi lên khi có mạng',
     );
     if (!mounted) return;
     if (ok) {

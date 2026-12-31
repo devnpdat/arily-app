@@ -12,9 +12,12 @@ using Arily.Crm;
 using Arily.Finance;
 using Arily.Permissions;
 using Arily.Sync;
+using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Volo.Abp;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.EntityFrameworkCore;
+using Volo.Abp.Linq;
 using Xunit;
 
 namespace Arily.EntityFrameworkCore.Applications;
@@ -30,9 +33,13 @@ public class SyncAppServiceTests : ArilyEntityFrameworkCoreTestBase
     private readonly IRepository<Farmer, Guid> _farmerRepository;
     private readonly IRepository<Product, Guid> _productRepository;
     private readonly IRepository<UnitOfMeasure, Guid> _unitRepository;
+    private readonly IAsyncQueryableExecuter AsyncExecuter;
+    private readonly IDbContextProvider<ArilyDbContext> _dbProvider;
 
     public SyncAppServiceTests()
     {
+        AsyncExecuter = GetRequiredService<IAsyncQueryableExecuter>();
+        _dbProvider = GetRequiredService<IDbContextProvider<ArilyDbContext>>();
         _sync = GetRequiredService<ISyncAppService>();
         _orderAppService = GetRequiredService<IPurchaseOrderAppService>();
         _sessionRepository = GetRequiredService<IRepository<CollectionSession, Guid>>();
@@ -550,6 +557,115 @@ public class SyncAppServiceTests : ArilyEntityFrameworkCoreTestBase
         var count = await WithUnitOfWorkAsync(async () =>
             (await _paymentRepository.GetQueryableAsync()).Count(x => x.ClientRequestId == item.ClientRequestId));
         count.ShouldBe(0);
+    }
+
+    // ------------------------------------------------------------------ Farmer (W-11 phase B)
+
+    private static SyncPushItemDto FarmerItem(string rid, string fullName, string phone) => new()
+    {
+        ClientRequestId = rid,
+        Type = SyncItemTypes.Farmer,
+        ClientCreatedAt = DateTime.UtcNow,
+        Payload = Json(new { code = "", fullName, phoneNumber = phone, address = "Xã B", status = 1 })
+    };
+
+    [Fact]
+    public async Task Push_Farmer_Twice_Should_Create_One_Record()
+    {
+        var item = FarmerItem(NewRid(), "Nông dân offline", "0912345601");
+        var input = new SyncPushInput { Items = new List<SyncPushItemDto> { item } };
+
+        var first = await _sync.PushAsync(input);
+        var second = await _sync.PushAsync(input);
+
+        first.Results[0].Status.ShouldBe(SyncPushStatus.Created, first.Results[0].ErrorCode);
+        first.Results[0].ServerId.ShouldNotBeNull();
+        second.Results[0].Status.ShouldBe(SyncPushStatus.Duplicate);
+        second.Results[0].ServerId.ShouldBe(first.Results[0].ServerId);
+
+        var count = await WithUnitOfWorkAsync(async () =>
+            await AsyncExecuter.CountAsync((await _farmerRepository.GetQueryableAsync()).Where(x => x.ClientRequestId == item.ClientRequestId)));
+        count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Push_Farmer_Without_Permission_Should_Be_Rejected()
+    {
+        var item = FarmerItem(NewRid(), "Nông dân bị chặn", "0912345602");
+        DenyPermissionAuthorizationService.DenyPolicy = ArilyPermissions.Farmers.Create;
+        try
+        {
+            var result = await _sync.PushAsync(new SyncPushInput { Items = new List<SyncPushItemDto> { item } });
+            result.Results[0].Status.ShouldBe(SyncPushStatus.Rejected);
+            result.Results[0].ErrorCode.ShouldBe(ArilyDomainErrorCodes.SyncNotAllowed);
+        }
+        finally
+        {
+            DenyPermissionAuthorizationService.DenyPolicy = null;
+        }
+
+        var count = await WithUnitOfWorkAsync(async () =>
+            await AsyncExecuter.CountAsync((await _farmerRepository.GetQueryableAsync()).Where(x => x.ClientRequestId == item.ClientRequestId)));
+        count.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Push_Batch_Should_Process_Farmer_Items_First_And_Keep_Result_Order()
+    {
+        var existingFarmerId = await CreateFarmerAsync("F-SYNC-ORD");
+        var payment = PaymentItem(NewRid(), existingFarmerId, 100_000);
+        var farmerItem = FarmerItem(NewRid(), "Nông dân đến sau", "0912345603");
+
+        var result = await _sync.PushAsync(new SyncPushInput
+        {
+            Items = new List<SyncPushItemDto> { payment, farmerItem }
+        });
+
+        // Kết quả giữ đúng thứ tự gửi.
+        result.Results[0].Type.ShouldBe(SyncItemTypes.FarmerPayment);
+        result.Results[1].Type.ShouldBe(SyncItemTypes.Farmer);
+        result.Results[0].Status.ShouldBe(SyncPushStatus.Created, result.Results[0].ErrorCode);
+        result.Results[1].Status.ShouldBe(SyncPushStatus.Created, result.Results[1].ErrorCode);
+
+        // Nông dân được tạo trước (hoặc cùng thời điểm) khoản trả dù đứng sau trong batch.
+        var (farmerTime, paymentTime) = await WithUnitOfWorkAsync(async () =>
+        {
+            var f = await _farmerRepository.GetAsync(result.Results[1].ServerId!.Value);
+            var p = await _paymentRepository.GetAsync(result.Results[0].ServerId!.Value);
+            return (f.CreationTime, p.CreationTime);
+        });
+        farmerTime.ShouldBeLessThanOrEqualTo(paymentTime);
+    }
+
+    [Fact]
+    public async Task Push_Farmer_Should_Encrypt_Phone_Like_Normal_Create()
+    {
+        const string phone = "0912345604";
+        var result = await _sync.PushAsync(new SyncPushInput
+        {
+            Items = new List<SyncPushItemDto> { FarmerItem(NewRid(), "Nông dân PII", phone) }
+        });
+        result.Results[0].Status.ShouldBe(SyncPushStatus.Created, result.Results[0].ErrorCode);
+        var id = result.Results[0].ServerId!.Value;
+
+        string? rawPhone = null, rawHash = null;
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var db = await _dbProvider.GetDbContextAsync();
+            rawPhone = (await db.Database
+                .SqlQueryRaw<string>("SELECT \"PhoneNumber\" AS \"Value\" FROM \"AppFarmers\" WHERE \"Id\" = {0}", id)
+                .ToListAsync()).SingleOrDefault();
+            rawHash = (await db.Database
+                .SqlQueryRaw<string>("SELECT \"PhoneHash\" AS \"Value\" FROM \"AppFarmers\" WHERE \"Id\" = {0}", id)
+                .ToListAsync()).SingleOrDefault();
+        });
+        rawPhone.ShouldNotBeNull();
+        rawPhone.ShouldStartWith("enc:v1:");
+        rawPhone.ShouldNotContain(phone);
+        rawHash.ShouldNotBeNull();
+
+        var loaded = await WithUnitOfWorkAsync(() => _farmerRepository.GetAsync(id));
+        loaded.PhoneNumber.ShouldBe(phone);
     }
 
     [Fact]

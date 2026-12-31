@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../api/api_contract.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
 import '../common/common.dart';
 import 'farmer_detail_screen.dart';
 import 'farmer_form_screen.dart';
@@ -51,7 +55,32 @@ class _FarmersScreenState extends State<FarmersScreen> {
     if (ok == true && mounted) _reload();
   }
 
+  /// Nông dân tạo offline chưa được server ghi nhận, lọc theo ô tìm kiếm (tên hoặc SĐT nhập tay).
+  List<Map<String, dynamic>> _pending(AppState s) {
+    final q = _query.toLowerCase();
+    return [
+      for (final i in s.farmerOutbox)
+        if (i.status != OutboxStatus.synced)
+          if (q.isEmpty ||
+              FarmerData.fromPayload(i.payload).fullName.toLowerCase().contains(q) ||
+              FarmerData.fromPayload(i.payload).phoneNumber.contains(q))
+            {
+              'id': i.clientRequestId,
+              'fullName': FarmerData.fromPayload(i.payload).fullName,
+              'phoneNumber': FarmerData.fromPayload(i.payload).phoneNumber,
+              'address': FarmerData.fromPayload(i.payload).address ?? '',
+              'pending': true,
+              'rejected': i.status == OutboxStatus.rejected,
+            }
+    ];
+  }
+
   Future<void> _open(Map<String, dynamic> f) async {
+    if (f['pending'] == true) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text(ApiContract.farmerNotSyncedMessage)));
+      return;
+    }
     await Navigator.of(context).push<bool>(MaterialPageRoute(
         builder: (_) => FarmerDetailScreen(farmerId: '${f['id']}', name: (f['fullName'] ?? '') as String)));
     if (mounted) _reload();
@@ -59,6 +88,7 @@ class _FarmersScreenState extends State<FarmersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final pending = _pending(context.watch<AppState>());
     return Scaffold(
       appBar: AppBar(title: const Text('Nông dân')),
       floatingActionButton: FloatingActionButton.extended(
@@ -92,17 +122,19 @@ class _FarmersScreenState extends State<FarmersScreen> {
           child: AsyncLoader<PagedResult>(
             key: ValueKey(_gen),
             load: _load,
-            isEmpty: (r) => r.items.isEmpty,
+            isEmpty: (r) => r.items.isEmpty && pending.isEmpty,
             emptyText: 'Chưa có nông dân nào',
-            builder: (context, data, reload) => RefreshIndicator(
+            builder: (context, data, reload) {
+              final items = [...pending, ...data.items];
+              return RefreshIndicator(
               onRefresh: () async => _reload(),
               child: ListView.separated(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.only(bottom: 96),
-                itemCount: data.items.length,
+                itemCount: items.length,
                 separatorBuilder: (_, _) => const Divider(height: 1),
                 itemBuilder: (context, i) {
-                  final f = data.items[i];
+                  final f = items[i];
                   final addr = (f['address'] ?? '') as String;
                   return ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -113,12 +145,20 @@ class _FarmersScreenState extends State<FarmersScreen> {
                       if (addr.isNotEmpty) addr,
                     ].join('\n'), style: const TextStyle(fontSize: 18)),
                     isThreeLine: addr.isNotEmpty,
-                    trailing: farmerStatusChip(f['status']),
+                    trailing: f['pending'] == true
+                        ? Chip(
+                            label: Text(f['rejected'] == true ? 'Bị từ chối' : ApiContract.pendingFarmerLabel,
+                                style: const TextStyle(fontSize: 16)),
+                            backgroundColor: Colors.orange.shade100,
+                            visualDensity: VisualDensity.compact,
+                          )
+                        : farmerStatusChip(f['status']),
                     onTap: () => _open(f),
                   );
                 },
               ),
-            ),
+            );
+            },
           ),
         ),
       ]),

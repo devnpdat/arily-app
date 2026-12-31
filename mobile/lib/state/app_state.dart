@@ -42,6 +42,24 @@ class AppState extends ChangeNotifier {
   List<OutboxItem> advances = [];
   List<OutboxItem> payments = [];
 
+  /// Nông dân tạo offline (outbox type Farmer), mọi trạng thái.
+  List<OutboxItem> farmerOutbox = [];
+
+  /// Nông dân đã tạo trên máy nhưng chưa được server ghi nhận (id tạm = clientRequestId).
+  List<Farmer> get pendingFarmers => [
+        for (final i in farmerOutbox)
+          if (i.status != OutboxStatus.synced)
+            Farmer(
+              id: i.clientRequestId,
+              fullName: FarmerData.fromPayload(i.payload).fullName,
+              isActive: true,
+            )
+      ];
+
+  /// [farmerId] là id tạm của nông dân chưa đồng bộ: chưa thể tạo tạm ứng / phiếu / khoản trả cho họ.
+  bool isFarmerUnsynced(String farmerId) =>
+      farmerOutbox.any((i) => i.clientRequestId == farmerId && i.status != OutboxStatus.synced);
+
   /// Ngưỡng cảnh báo tiền mặt (VND) lấy từ lần pull gần nhất; ≤ 0 = tắt.
   int nonCashThresholdVnd = ApiContract.defaultNonCashThresholdVnd;
 
@@ -95,6 +113,7 @@ class AppState extends ChangeNotifier {
     tickets = all.where((i) => i.type == ApiContract.typeWeighingTicket).toList();
     advances = all.where((i) => i.type == ApiContract.typePurchaseAdvance).toList();
     payments = all.where((i) => i.type == ApiContract.typeFarmerPayment).toList();
+    farmerOutbox = all.where((i) => i.type == ApiContract.typeFarmer).toList();
     nonCashThresholdVnd = int.tryParse(await store.getState(ApiContract.stateNonCashThreshold) ?? '') ??
         ApiContract.defaultNonCashThresholdVnd;
     cashWarnedIds = {
@@ -177,6 +196,7 @@ class AppState extends ChangeNotifier {
   }) async {
     final order = orderById(purchaseOrderId);
     if (order == null) throw ArgumentError('Không tìm thấy đơn mua');
+    if (isFarmerUnsynced(order.farmerId)) throw ArgumentError(ApiContract.farmerNotSyncedMessage);
     if (amount <= 0) throw ArgumentError('Số tiền phải lớn hơn 0');
     final trimmed = note?.trim();
     final item = buildAdvanceOutboxItem(PurchaseAdvanceData(
@@ -201,6 +221,7 @@ class AppState extends ChangeNotifier {
     String paymentMethod = 'Cash',
     String? note,
   }) async {
+    if (isFarmerUnsynced(farmerId)) throw ArgumentError(ApiContract.farmerNotSyncedMessage);
     if (amount <= 0) throw ArgumentError('Số tiền phải lớn hơn 0');
     final trimmed = note?.trim();
     final item = buildPaymentOutboxItem(FarmerPaymentData(
@@ -210,6 +231,34 @@ class AppState extends ChangeNotifier {
       paidAt: DateTime.now().toUtc(),
       note: (trimmed == null || trimmed.isEmpty) ? null : trimmed,
     ));
+    await store.insertOutbox(item);
+    await reload();
+    if (online && loggedIn) unawaited(syncNow());
+    return item;
+  }
+
+  /// Tạo nông dân khi offline: ghi vào outbox (idempotent theo clientRequestId), không cần mạng.
+  Future<OutboxItem> createFarmer({
+    required String fullName,
+    required String phoneNumber,
+    String? address,
+    String? note,
+    String? nickName,
+    String code = '',
+  }) async {
+    final name = fullName.trim();
+    final phone = phoneNumber.trim();
+    if (name.isEmpty) throw ArgumentError('Nhập họ và tên');
+    if (phone.isEmpty) throw ArgumentError('Nhập số điện thoại');
+    String? clean(String? s) => (s == null || s.trim().isEmpty) ? null : s.trim();
+    final item = buildFarmerOutboxItem(
+        FarmerData(
+            fullName: name,
+            phoneNumber: phone,
+            address: clean(address),
+            note: clean(note),
+            nickName: clean(nickName),
+            code: code.trim()));
     await store.insertOutbox(item);
     await reload();
     if (online && loggedIn) unawaited(syncNow());

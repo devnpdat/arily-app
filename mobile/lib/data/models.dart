@@ -279,6 +279,51 @@ OutboxItem buildPaymentOutboxItem(FarmerPaymentData data, {String? clientRequest
       createdAt: (now ?? DateTime.now()).toUtc(),
     );
 
+/// Payload Farmer (tạo nông dân khi offline) theo CreateUpdateFarmerDto.
+class FarmerData {
+  const FarmerData({
+    required this.fullName,
+    required this.phoneNumber,
+    this.address,
+    this.note,
+    this.nickName,
+    this.code = '',
+  });
+
+  final String fullName;
+  final String phoneNumber;
+  final String? address;
+  final String? note;
+  final String? nickName;
+  final String code; // '' = server tự sinh
+
+  Map<String, dynamic> toPayload() => {
+        ApiContract.fmCode: code,
+        ApiContract.fmNickName: nickName,
+        ApiContract.fmFullName: fullName,
+        ApiContract.fmPhoneNumber: phoneNumber,
+        ApiContract.fmAddress: address,
+        ApiContract.fmNote: note,
+        ApiContract.fmStatus: 1,
+      };
+
+  factory FarmerData.fromPayload(Map<String, dynamic> p) => FarmerData(
+        fullName: '${p[ApiContract.fmFullName]}',
+        phoneNumber: '${p[ApiContract.fmPhoneNumber]}',
+        address: p[ApiContract.fmAddress] as String?,
+        note: p[ApiContract.fmNote] as String?,
+        nickName: p[ApiContract.fmNickName] as String?,
+        code: (p[ApiContract.fmCode] ?? '') as String,
+      );
+}
+
+OutboxItem buildFarmerOutboxItem(FarmerData data, {String? clientRequestId, DateTime? now}) => OutboxItem(
+      clientRequestId: clientRequestId ?? newClientRequestId(),
+      type: ApiContract.typeFarmer,
+      payloadJson: jsonEncode(data.toPayload()),
+      createdAt: (now ?? DateTime.now()).toUtc(),
+    );
+
 /// Ngày giờ VN (UTC+7) của một thời điểm, chỉ lấy phần ngày: dùng để gộp tạm ứng cùng ngày.
 DateTime vnDay(DateTime utc) {
   final t = utc.toUtc().add(const Duration(hours: 7));

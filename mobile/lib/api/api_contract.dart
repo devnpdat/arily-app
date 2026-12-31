@@ -41,6 +41,20 @@ class ApiContract {
   static const String typeWeighingTicket = 'WeighingTicket';
   static const String typePurchaseAdvance = 'PurchaseAdvance';
   static const String typeFarmerPayment = 'FarmerPayment';
+  static const String typeFarmer = 'Farmer';
+
+  /// Payload Farmer (CreateUpdateFarmerDto). Code để trống: server tự sinh.
+  static const String fmFullName = 'fullName';
+  static const String fmPhoneNumber = 'phoneNumber';
+  static const String fmAddress = 'address';
+  static const String fmNote = 'note';
+  static const String fmStatus = 'status';
+  static const String fmCode = 'code';
+  static const String fmNickName = 'nickName';
+
+  /// Thông báo khi thao tác với nông dân tạo offline mà chưa đẩy lên server.
+  static const String farmerNotSyncedMessage = 'Nông dân chưa đồng bộ — cần mạng';
+  static const String pendingFarmerLabel = 'Chờ đồng bộ';
 
   /// Payload FarmerPayment (CreateFarmerPaymentDto): tiền là số nguyên đồng.
   static const String fpFarmerId = 'farmerId';
