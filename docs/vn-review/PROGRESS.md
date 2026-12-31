@@ -67,7 +67,7 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | W-03 | Gọn hạ tầng: Kafka/ES/Kibana/APM tắt mặc định | TB | ☐ Chưa | Kiro | | |
 | W-04 | Dockerfile API + compose prod + migration trên DB sạch | Cao | ☐ Chưa | Kiro | | |
 | W-05 | Bỏ mật khẩu mặc định, CORS/SelfUrl qua biến môi trường | Cao | ☐ Chưa | Kiro | | |
-| W-06 | Quy trình cất giữ/xoay vòng khoá PII (docs/ops) | Cao | ◐ Đang làm | Minh Khánh + Kiro | 31/12 · 5cd61d1 | Runbook `docs/ops/pii-keys.md` xong. Code xoay khoá (`ARILY_PII_ENC_KEYS_RETIRED`) Kiro đang làm. Chưa có job mã hoá lại và lệnh tính lại blind index; chưa diễn tập khôi phục |
+| W-06 | Quy trình cất giữ/xoay vòng khoá PII (docs/ops) | Cao | ☑ Xong | Minh Khánh + Kiro | 31/12 · 5cd61d1 + 258afb7 | Runbook `docs/ops/pii-keys.md`; `ARILY_PII_ENC_KEYS_RETIRED` cho phép xoay khoá mã hoá (khoá cũ chỉ giải mã, lỗi không lộ khoá). Còn mở: job mã hoá lại dữ liệu cũ, lệnh tính lại blind index, diễn tập khôi phục chưa làm |
 | W-07 | Zalo ZNS: OAuth OA + tự làm mới token | Cao | ☑ Xong | Kiro | 31/12 · 967b9b5 | OAuth v4 + PKCE, state 1 lần, token mã hoá, refresh xoay vòng + worker 30 phút, lỗi refresh → NeedsReconnect (rơi về PrintOnly). **Chưa chạy với Zalo thật**: header `secret_key`, mã lỗi -124/-216, hạn refresh 30 ngày là phỏng đoán, cần đối chiếu tài liệu Zalo khi có OA. Cần env `App:ZaloOa:SecretKey`, AppId, RedirectUri |
 | W-08 | SMS brandname: adapter, tắt mặc định | TB | ☑ Xong | Kiro | 31/12 · c2d2d73 | Adapter eSMS sau `App:Sms:Provider=esms`, mặc định tắt; ApiKey/SecretKey qua biến môi trường. Chưa gọi thật. Câu chữ SMS do Kiro soạn, phải đăng ký mẫu với eSMS trước khi bật (lỗi 146) |
 | W-09 | HĐĐT: adapter 1 nhà cung cấp, sau cờ | TB | ☐ Chưa | Kiro | | Hoãn: không đọc được tài liệu API công khai (MISA 451, Viettel trang rỗng); cần anh lấy tài liệu/tài khoản sandbox |
@@ -131,3 +131,4 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | 31/12/2026 | W-08 c2d2d73: em tự chạy dotnet test Domain 312/312 + EF 593/593 (1 vòng Kiro). |
 | 31/12/2026 | W-07 967b9b5: em tự chạy dotnet test Domain 312/312 + EF 606/606 (1 vòng Kiro). |
 | 31/12/2026 | W-11 phase A a0f3364: em tự chạy dotnet test Domain 312/312 + EF 609/609, flutter analyze sạch, flutter test 149/149 (1 vòng Kiro, chạy lại sau ENOSPC). |
+| 31/12/2026 | W-06 258afb7: em tự chạy dotnet test Domain 322/322 + EF 609/609 (1 vòng Kiro). |
