@@ -137,3 +137,4 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | 01/01/2027 | W-18 ký Android 99c1353: release thiếu key.properties thì build báo lỗi (bỏ qua bằng ARILY_ALLOW_DEBUG_SIGNING=1). Em tự chạy flutter analyze sạch; CI xanh. Ký bằng khoá thật: chưa chạy (chưa có .jks) (1 vòng Kiro Opus). |
 | 01/01/2027 | W-18 review: mobile 33d23cc (CHANGES_REQUIRED, 1 HIGH + 3 MEDIUM), backend fc52b94 (PASS có điều kiện, 9 LOW; vai reviewer không ghi được file nên em chép báo cáo) (2 vòng Kiro Opus). |
 | 01/01/2027 | W-18 sửa mobile 20d8d2e (finding 1, 2, 4 tối thiểu, 6, 7, 8 phần backup, 9): em tự chạy flutter analyze sạch, flutter test 162/162 (1 vòng Kiro Opus). |
+| 01/01/2027 | W-06 mã hoá lại PII 7358b13 (`DbMigrator --reencrypt-pii [--dry-run]`, theo lô, idempotent): em tự chạy dotnet test Domain 322/322 + EF 619/619 (1 vòng Kiro Opus). Chạy trên Postgres thật: chưa chạy. |
