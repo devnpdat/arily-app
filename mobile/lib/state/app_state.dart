@@ -12,6 +12,7 @@ import '../data/models.dart';
 import '../receipt/escpos_encoder.dart';
 import '../receipt/receipt_builder.dart';
 import '../receipt/receipt_printer.dart';
+import '../sync/account_switch.dart';
 import '../sync/sync_runner.dart';
 
 class AppState extends ChangeNotifier {
@@ -135,7 +136,15 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> login(String baseUrl, String user, String password) async {
+    // Đổi tài khoản / máy chủ: chặn nếu còn phiếu chưa gửi, không thì xoá cache cũ (W-18 #1).
+    final guard = AccountSwitchGuard(store, auth);
+    final switched = await guard.check(user, baseUrl);
     await auth.login(baseUrl: baseUrl, userName: user, password: password);
+    if (switched) {
+      await guard.clearCache();
+      await reload();
+    }
+    await auth.setOutboxOwner(user, baseUrl);
     notifyListeners();
     unawaited(syncNow());
   }

@@ -10,7 +10,7 @@ Hiện trạng (31/12/2026):
 | Android applicationId | `vn.arily.arily_mobile` | `mobile/android/app/build.gradle.kts` |
 | iOS bundle id | `vn.arily.arilyMobile` | `mobile/ios/Runner.xcodeproj/project.pbxproj` |
 | iOS team | đã đặt `DEVELOPMENT_TEAM` | như trên |
-| URL API | `--dart-define=ARILY_API_BASE_URL=...`; `api.arily.vn` mới là placeholder | `mobile/lib/auth/server_config.dart` |
+| URL API | **Bắt buộc** `--dart-define=ARILY_API_BASE_URL=https://...` khi build release. Thiếu thì app không có địa chỉ mặc định (không rơi về localhost), màn đăng nhập bắt người dùng tự nhập. Release chỉ nhận `https`. `api.arily.vn` mới là placeholder | `mobile/lib/auth/server_config.dart` |
 | Ký Android | đọc `mobile/android/key.properties` (đã gitignore, mẫu `key.properties.example`). Thiếu file, thiếu khoá hoặc `storeFile` không tồn tại thì build release **báo lỗi**; chỉ ký debug khi đặt `ARILY_ALLOW_DEBUG_SIGNING=1` (build thử, không nộp store) | `build.gradle.kts` |
 
 ## 0. Việc anh phải làm trước (tốn tiền / cần tài khoản)
@@ -90,4 +90,6 @@ flutter build ipa --release --dart-define=ARILY_API_BASE_URL=https://<domain API
 
 ## 5. Việc còn mở
 
+- TODO iOS (W-18 #7): `mobile/ios/Runner/Info.plist` vẫn bật `NSAllowsLocalNetworking` cho mọi cấu hình, kể cả Release. App đã chặn http ở bản release, nên rủi ro còn lại thấp. Để tách hẳn thì dùng Info-Debug.plist riêng (`INFOPLIST_FILE` theo cấu hình Debug trong `project.pbxproj`), hoặc thêm bước Run Script xoá khoá này khi `CONFIGURATION=Release`. Chưa làm vì phải sửa `project.pbxproj`.
+- Android đã tắt backup (`allowBackup=false`, `dataExtractionRules`). Outbox SQLite vẫn chưa mã hoá (sqlcipher), chờ trưởng nhóm quyết (W-18 #8).
 - Script tự động (fastlane hoặc CI) chưa làm. Nên đợi nộp tay thành công một lần rồi mới tự động hoá.

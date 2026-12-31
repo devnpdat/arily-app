@@ -9,7 +9,12 @@
     <application
         android:label="Arily"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
+        <!-- Không backup/chuyển máy outbox SQLite (chứa PII nông dân chưa đồng bộ) và token. W-18 #8.
+             allowBackup/fullBackupContent cho Android ≤ 11; dataExtractionRules cho Android 12+ (cả chuyển máy D2D). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

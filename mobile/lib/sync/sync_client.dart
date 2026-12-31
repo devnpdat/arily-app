@@ -199,6 +199,7 @@ class SyncClient {
   Future<PullOutcome> pull() async {
     final out = PullOutcome();
     var since = await store.getLastPullServerTime();
+    if (since != null && since.isEmpty) since = null; // đã reset khi đổi tài khoản
     const maxPages = 1000;
 
     while (out.pages < maxPages) {

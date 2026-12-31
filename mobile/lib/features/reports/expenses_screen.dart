@@ -30,7 +30,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
   void _reload() => setState(() => _gen++);
 
-  Future<PagedResult> _load() => api(context).getPaged('/api/app/business-expenses', take: 100);
+  Future<PagedResult> _load() => api(context).getPaged('api/app/business-expenses', take: 100);
 
   Future<void> _edit([Map<String, dynamic>? item]) async {
     final saved = await showModalBottomSheet<bool>(
@@ -44,7 +44,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   Future<void> _delete(Map<String, dynamic> item) async {
     if (!await confirm(context, 'Xoá khoản chi này?', confirmText: 'Xoá')) return;
     if (!mounted) return;
-    final ok = await runAction(context, () => api(context).delete('/api/app/business-expenses/${item['id']}'),
+    final ok = await runAction(context, () => api(context).delete('api/app/business-expenses/${item['id']}'),
         success: 'Đã xoá');
     if (ok && mounted) _reload();
   }
@@ -146,7 +146,7 @@ class _ExpenseFormState extends State<_ExpenseForm> {
     final id = widget.item?['id'];
     final ok = await runAction(
       context,
-      () => id == null ? client.post('/api/app/business-expenses', body) : client.put('/api/app/business-expenses/$id', body),
+      () => id == null ? client.post('api/app/business-expenses', body) : client.put('api/app/business-expenses/$id', body),
       success: 'Đã lưu',
     );
     if (!mounted) return;

@@ -49,10 +49,16 @@ Widget _app(AppState s) => ChangeNotifierProvider<AppState>.value(
     );
 
 void main() {
-  test('ServerConfig.resolveDefault: rỗng thì dùng dev local', () {
-    expect(ServerConfig.resolveDefault(''), ServerConfig.devDefault);
-    expect(ServerConfig.resolveDefault('  '), ServerConfig.devDefault);
-    expect(ServerConfig.resolveDefault('https://x.test/'), 'https://x.test/');
+  test('ServerConfig.resolveDefault: debug rỗng thì dùng dev local', () {
+    expect(ServerConfig.resolveDefault('', isRelease: false), ServerConfig.devDefault);
+    expect(ServerConfig.resolveDefault('  ', isRelease: false), ServerConfig.devDefault);
+    expect(ServerConfig.resolveDefault('https://x.test/', isRelease: false), 'https://x.test/');
+  });
+
+  test('ServerConfig.resolveDefault: release thiếu dart-define thì null, không rơi về localhost', () {
+    expect(ServerConfig.resolveDefault('', isRelease: true), isNull);
+    expect(ServerConfig.resolveDefault('  ', isRelease: true), isNull);
+    expect(ServerConfig.resolveDefault('https://x.test/', isRelease: true), 'https://x.test/');
   });
 
   testWidgets('mặc định không thấy ô URL; mở Nâng cao thì thấy', (tester) async {

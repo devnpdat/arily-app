@@ -46,7 +46,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<void> _resend(Map<String, dynamic> n) async {
     if (!await confirm(context, 'Gửi lại thông báo này?', confirmText: 'Gửi lại')) return;
     if (!mounted) return;
-    final ok = await runAction(context, () => api(context).post('/api/app/notifications/${n['id']}/resend'),
+    final ok = await runAction(context, () => api(context).post('api/app/notifications/${n['id']}/resend'),
         success: 'Đã xếp gửi lại');
     if (ok && mounted) _reload();
   }
@@ -57,7 +57,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       appBar: AppBar(title: const Text('Thông báo')),
       body: AsyncLoader<PagedResult>(
         key: ValueKey(_gen),
-        load: () => api(context).getPaged('/api/app/notifications', take: 100),
+        load: () => api(context).getPaged('api/app/notifications', take: 100),
         isEmpty: (d) => d.items.isEmpty,
         emptyText: 'Chưa có thông báo nào',
         builder: (context, data, reload) => RefreshIndicator(

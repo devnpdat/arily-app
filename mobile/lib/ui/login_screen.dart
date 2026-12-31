@@ -16,11 +16,13 @@ class _LoginScreenState extends State<LoginScreen> {
   final _pass = TextEditingController();
   bool _busy = false;
   String? _error;
+  late final bool _needUrl;
 
   @override
   void initState() {
     super.initState();
     _url.text = context.read<AppState>().auth.baseUrl;
+    _needUrl = _url.text.isEmpty;
     _user.text = context.read<AppState>().auth.userName ?? '';
   }
 
@@ -35,7 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _useDefault() async {
     final auth = context.read<AppState>().auth;
     await auth.resetBaseUrl();
-    if (mounted) setState(() => _url.text = auth.defaultBaseUrl);
+    if (mounted) setState(() => _url.text = auth.defaultBaseUrl ?? '');
   }
 
   Future<void> _submit() async {
@@ -69,13 +71,19 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 8),
           ExpansionTile(
             title: const Text('Nâng cao'),
+            // Bản build không có địa chỉ mặc định: mở sẵn để người dùng nhập.
+            initiallyExpanded: _needUrl,
             tilePadding: EdgeInsets.zero,
             childrenPadding: const EdgeInsets.only(bottom: 8),
             children: [
               TextField(
                 controller: _url,
                 keyboardType: TextInputType.url,
-                decoration: const InputDecoration(labelText: 'Địa chỉ máy chủ'),
+                decoration: InputDecoration(
+                  labelText: 'Địa chỉ máy chủ',
+                  hintText: 'https://...',
+                  helperText: _needUrl ? 'Cần nhập địa chỉ máy chủ (https) để đăng nhập' : null,
+                ),
               ),
               const SizedBox(height: 8),
               Align(

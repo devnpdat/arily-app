@@ -46,6 +46,9 @@ class RestClient {
   final Future<bool> Function()? _refresh;
   final Duration timeout;
 
+  static const writeTimeoutMessage =
+      'Máy chủ phản hồi chậm — có thể đã lưu. Tải lại danh sách để kiểm tra trước khi lưu lại.';
+
   Future<Map<String, String>> _headers() async {
     final t = await _token();
     return {
@@ -87,6 +90,8 @@ class RestClient {
         res = await once();
       }
     } on TimeoutException catch (_) {
+      // POST/PUT có thể đã ghi xong phía server: không xui người dùng bấm lưu lại ngay (W-18 #4).
+      if (method == 'POST' || method == 'PUT') throw ApiException(writeTimeoutMessage);
       throw ApiException('Máy chủ phản hồi chậm, thử lại sau');
     } on Exception catch (_) {
       throw ApiException('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại');

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,11 +20,18 @@ class AuthException implements Exception {
 /// (không nhạy cảm) lưu ở shared_preferences. Gọi [init] một lần trước khi dùng.
 /// Không bao giờ log token / mật khẩu.
 class AuthService {
-  AuthService(this._prefs, this._tokens, this._http, {String? defaultBaseUrl})
-      : defaultBaseUrl = defaultBaseUrl ?? ServerConfig.defaultBaseUrl;
+  /// [isRelease] mặc định = kReleaseMode; test truyền vào để giả lập bản release.
+  AuthService(this._prefs, this._tokens, this._http, {String? defaultBaseUrl, bool? isRelease})
+      : defaultBaseUrl = defaultBaseUrl ??
+            ServerConfig.resolveDefault(ServerConfig.defineValue, isRelease: isRelease ?? kReleaseMode),
+        requireHttps = isRelease ?? kReleaseMode;
 
-  /// Địa chỉ mặc định của bản build (dart-define ARILY_API_BASE_URL hoặc local).
-  final String defaultBaseUrl;
+  /// Địa chỉ mặc định của bản build (dart-define ARILY_API_BASE_URL; debug thì local).
+  /// null = bản release build thiếu dart-define, người dùng phải tự nhập.
+  final String? defaultBaseUrl;
+
+  /// true (mặc định ở release) = chỉ nhận địa chỉ https.
+  final bool requireHttps;
   final SharedPreferences _prefs;
   final TokenStore _tokens;
   final http.Client _http;
@@ -32,9 +40,12 @@ class AuthService {
   static const _kToken = 'accessToken';
   static const _kRefresh = 'refreshToken';
   static const _kUser = 'userName';
+  static const _kOwnerUser = 'outboxOwnerUser';
+  static const _kOwnerBaseUrl = 'outboxOwnerBaseUrl';
 
   String? _accessToken;
   String? _refreshToken;
+  Future<bool>? _refreshing;
 
   /// Đọc token từ secure storage vào bộ nhớ. Nếu shared_preferences còn token bản cũ
   /// (chưa mã hoá) thì chuyển sang secure storage rồi xoá khỏi prefs (chạy một lần).
@@ -62,8 +73,26 @@ class AuthService {
     return (v == null || v.trim().isEmpty) ? null : v;
   }
 
-  /// URL đang dùng: đã lưu > mặc định của bản build.
-  String get baseUrl => savedBaseUrl ?? defaultBaseUrl;
+  /// URL đang dùng: đã lưu > mặc định của bản build; rỗng nếu chưa có cả hai.
+  String get baseUrl => savedBaseUrl ?? defaultBaseUrl ?? '';
+
+  /// Tài khoản + máy chủ sở hữu outbox / cache trên máy (đăng nhập thành công gần nhất).
+  /// Máy cài bản cũ chưa có khoá riêng thì lấy tên đăng nhập + URL đang lưu.
+  ({String user, String baseUrl})? get outboxOwner {
+    final u = _prefs.getString(_kOwnerUser) ?? _prefs.getString(_kUser);
+    if (u == null || u.isEmpty) return null;
+    return (user: u, baseUrl: _prefs.getString(_kOwnerBaseUrl) ?? baseUrl);
+  }
+
+  Future<void> setOutboxOwner(String user, String baseUrl) async {
+    await _prefs.setString(_kOwnerUser, user);
+    await _prefs.setString(_kOwnerBaseUrl, baseUrl.trim());
+  }
+
+  /// Cùng tài khoản và cùng máy chủ (bỏ hoa/thường, khoảng trắng, '/' cuối).
+  static bool sameAccount(String userA, String urlA, String userB, String urlB) =>
+      userA.trim().toLowerCase() == userB.trim().toLowerCase() &&
+      _normUrl(urlA).toLowerCase() == _normUrl(urlB).toLowerCase();
 
   /// Xoá URL tuỳ chỉnh, quay về mặc định.
   Future<void> resetBaseUrl() async {
@@ -102,6 +131,9 @@ class AuthService {
     if (parsed == null || !(parsed.isScheme('http') || parsed.isScheme('https')) || parsed.host.isEmpty) {
       throw AuthException('Địa chỉ máy chủ chưa đúng, ví dụ: https://arily.vn');
     }
+    if (requireHttps && !parsed.isScheme('https')) {
+      throw AuthException('Địa chỉ máy chủ phải dùng https');
+    }
     http.Response res;
     try {
       res = await _postToken(baseUrl, {
@@ -125,7 +157,8 @@ class AuthService {
       throw AuthException('Máy chủ không trả token');
     }
     // Trùng mặc định thì không lưu, để bản build sau đổi mặc định vẫn có hiệu lực.
-    if (_sameUrl(baseUrl, defaultBaseUrl)) {
+    final def = defaultBaseUrl;
+    if (def != null && _sameUrl(baseUrl, def)) {
       await _prefs.remove(_kBaseUrl);
     } else {
       await _prefs.setString(_kBaseUrl, baseUrl.trim());
@@ -141,8 +174,15 @@ class AuthService {
   }
 
   /// Đổi refresh_token lấy access token mới. Trả true nếu thành công.
-  /// Refresh bị từ chối (400/401) thì xoá token, buộc đăng nhập lại; lỗi mạng giữ nguyên.
-  Future<bool> refresh() async {
+  /// Single-flight: các lượt gọi trùng lúc (SyncRunner + RestClient) dùng chung một request,
+  /// tránh gửi cùng một refresh_token hai lần khi server xoay vòng token.
+  Future<bool> refresh() {
+    return _refreshing ??= _refreshOnce().whenComplete(() => _refreshing = null);
+  }
+
+  /// Refresh bị từ chối (400/401) thì xoá token, buộc đăng nhập lại — trừ khi refresh token
+  /// đang lưu đã khác token vừa gửi (đã đăng nhập lại / lượt khác đã đổi). Lỗi mạng giữ nguyên.
+  Future<bool> _refreshOnce() async {
     final base = baseUrl;
     final rt = refreshToken;
     if (base.isEmpty || rt == null || rt.isEmpty) return false;
@@ -157,7 +197,7 @@ class AuthService {
       return false;
     }
     if (res.statusCode == 400 || res.statusCode == 401) {
-      await logout();
+      if (_refreshToken == rt) await logout();
       return false;
     }
     if (res.statusCode != 200) return false;
@@ -180,8 +220,9 @@ class AuthService {
     await _tokens.delete(_kRefresh);
   }
 
-  static bool _sameUrl(String a, String b) =>
-      a.trim().replaceAll(RegExp(r'/+$'), '') == b.trim().replaceAll(RegExp(r'/+$'), '');
+  static String _normUrl(String s) => s.trim().replaceAll(RegExp(r'/+$'), '');
+
+  static bool _sameUrl(String a, String b) => _normUrl(a) == _normUrl(b);
 
   Future<void> _setAccess(String v) async {
     await _tokens.write(_kToken, v);
