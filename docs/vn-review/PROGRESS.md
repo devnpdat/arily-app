@@ -67,7 +67,7 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | W-03 | Gọn hạ tầng: Kafka/ES/Kibana/APM tắt mặc định | TB | ☐ Chưa | Kiro | | |
 | W-04 | Dockerfile API + compose prod + migration trên DB sạch | Cao | ☐ Chưa | Kiro | | |
 | W-05 | Bỏ mật khẩu mặc định, CORS/SelfUrl qua biến môi trường | Cao | ☐ Chưa | Kiro | | |
-| W-06 | Quy trình cất giữ/xoay vòng khoá PII (docs/ops) | Cao | ☐ Chưa | Kiro | | |
+| W-06 | Quy trình cất giữ/xoay vòng khoá PII (docs/ops) | Cao | ◐ Đang làm | Minh Khánh + Kiro | 31/12 · 5cd61d1 | Runbook `docs/ops/pii-keys.md` xong. Code xoay khoá (`ARILY_PII_ENC_KEYS_RETIRED`) Kiro đang làm. Chưa có job mã hoá lại và lệnh tính lại blind index; chưa diễn tập khôi phục |
 | W-07 | Zalo ZNS: OAuth OA + tự làm mới token | Cao | ☑ Xong | Kiro | 31/12 · 967b9b5 | OAuth v4 + PKCE, state 1 lần, token mã hoá, refresh xoay vòng + worker 30 phút, lỗi refresh → NeedsReconnect (rơi về PrintOnly). **Chưa chạy với Zalo thật**: header `secret_key`, mã lỗi -124/-216, hạn refresh 30 ngày là phỏng đoán, cần đối chiếu tài liệu Zalo khi có OA. Cần env `App:ZaloOa:SecretKey`, AppId, RedirectUri |
 | W-08 | SMS brandname: adapter, tắt mặc định | TB | ☑ Xong | Kiro | 31/12 · c2d2d73 | Adapter eSMS sau `App:Sms:Provider=esms`, mặc định tắt; ApiKey/SecretKey qua biến môi trường. Chưa gọi thật. Câu chữ SMS do Kiro soạn, phải đăng ký mẫu với eSMS trước khi bật (lỗi 146) |
 | W-09 | HĐĐT: adapter 1 nhà cung cấp, sau cờ | TB | ☐ Chưa | Kiro | | Hoãn: không đọc được tài liệu API công khai (MISA 451, Viettel trang rỗng); cần anh lấy tài liệu/tài khoản sandbox |
@@ -75,7 +75,7 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | W-11 | Mobile offline: thanh toán, công nợ, tạo nông dân | Cao | ◐ Đang làm (phase A xong) | Kiro | 31/12 · a0f3364 | Phase A: trả tiền nông dân offline qua outbox sync (loại FarmerPayment, idempotent theo ClientRequestId), sổ nợ cache để xem khi mất mạng (chỉ nông dân đã mở khi online, giữ 100 dòng), banner "Cần mạng", cảnh báo tiền mặt cộng cả khoản trả. Chưa có unit test DebtCache, chưa kiểm hết màn online-only, chưa chạy trên thiết bị. Phase B (tạo nông dân offline, cần migration) chưa làm |
 | W-12 | Mobile: URL server theo flavor, ẩn ô URL | Cao | ☑ Xong | Kiro | 31/12 · ba58366 | URL mặc định qua `--dart-define=ARILY_API_BASE_URL`, ô URL nằm trong "Nâng cao". Domain prod `api.arily.vn` chỉ là placeholder. Chưa chạy integration test trên thiết bị |
 | W-13 | Integration test iPhone sau thay đổi | TB | ☐ Chưa | Anh | | Cần mở khoá máy |
-| W-14 | Phát hành TestFlight/Play: hướng dẫn + script | TB | ☐ Chưa | Kiro | | Cần tài khoản dev của anh |
+| W-14 | Phát hành TestFlight/Play: hướng dẫn + script | TB | ◐ Hướng dẫn xong | Minh Khánh | 31/12 | `docs/ops/release-mobile.md`. Chưa chạy lần nào; cần tài khoản Apple/Google của anh. Phát hiện: thiếu `key.properties` thì bản release âm thầm ký khoá debug. Chưa có script |
 | W-15 | Tự đăng ký tenant + khung gói cước | TB | ☐ Chưa | Kiro | | Chưa nối cổng thanh toán |
 | W-16 | Chống trùng mã tự sinh khi tạo đồng thời | Thấp | ☑ Xong | Kiro | 2557708 | Khoá phân tán theo (tenant, tiền tố, ngày), giữ tới khi UoW xong. Khoá mặc định của ABP chỉ có tác dụng trong 1 process; chạy nhiều instance cần lock Redis |
 | W-17 | Index API số dư công nợ | Thấp | ☑ Xong | Kiro | 2557708 | Migration AddDebtBalanceIndex `(TenantId, FarmerId, CreationTime desc, Id desc)`. Chưa EXPLAIN trên Postgres |
