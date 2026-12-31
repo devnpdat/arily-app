@@ -20,6 +20,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;
 using Volo.Abp;
 using Volo.Abp.Content;
+using Volo.Abp.Data;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 
@@ -64,6 +65,7 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
     private readonly IRepository<FarmerLinkAccessLog, Guid> _linkLogs;
     private readonly IRepository<NotificationOutbox, Guid> _outbox;
     private readonly IRepository<DataSubjectRequest, Guid> _requests;
+    private readonly IRepository<PurchaseStatementLine, Guid> _statementLines;
     private readonly IFarmerMediaStore _mediaStore;
     private readonly IConsentCache _consentCache;
     private readonly IRedisService _redis;
@@ -90,6 +92,7 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
         IRepository<FarmerLinkAccessLog, Guid> linkLogs,
         IRepository<NotificationOutbox, Guid> outbox,
         IRepository<DataSubjectRequest, Guid> requests,
+        IRepository<PurchaseStatementLine, Guid> statementLines,
         IFarmerMediaStore mediaStore,
         IConsentCache consentCache,
         IRedisService redis)
@@ -115,6 +118,7 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
         _linkLogs = linkLogs;
         _outbox = outbox;
         _requests = requests;
+        _statementLines = statementLines;
         _mediaStore = mediaStore;
         _consentCache = consentCache;
         _redis = redis;
@@ -281,6 +285,9 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
         if (string.IsNullOrWhiteSpace(input.Reason))
             throw new BusinessException(ArilyDomainErrorCodes.DataSubjectReasonRequired);
 
+        // W-18 #4b: tắt lọc xoá mềm cho cả lần ẩn danh, để farmer/vườn/đơn/... đã xoá mềm cũng được xử lý.
+        using var includeDeleted = DataFilter.Disable<ISoftDelete>();
+
         var farmer = await GetFarmerAsync(farmerId);
         if (farmer.IsAnonymized)
             throw new BusinessException(ArilyDomainErrorCodes.DataSubjectAlreadyAnonymized);
@@ -426,6 +433,16 @@ public class DataSubjectAppService : ArilyAppService, IDataSubjectAppService
             f.Scrub();
         if (forecasts.Count > 0)
             await _forecasts.UpdateManyAsync(forecasts);
+
+        // Bảng kê mua hàng: dòng chụp tên/địa chỉ người bán lúc tạo, tra theo đơn của farmer (kể cả đơn đã xoá mềm).
+        // Giữ số lượng, giá, tiền để đối soát thuế.
+        var farmerOrderIds = (await _orders.GetQueryableAsync()).Where(x => x.FarmerId == farmerId).Select(x => x.Id);
+        var statementLines = await AsyncExecuter.ToListAsync(
+            (await _statementLines.GetQueryableAsync()).Where(x => farmerOrderIds.Contains(x.PurchaseOrderId)));
+        foreach (var line in statementLines)
+            line.AnonymizeSeller(Farmer.AnonymizedFullName);
+        if (statementLines.Count > 0)
+            await _statementLines.UpdateManyAsync(statementLines);
 
         // Bản sao sổ giao dịch: giữ bản ghi (bằng chứng đã phát hành), chỉ thu hồi các bản còn hiệu lực.
         var issues = await AsyncExecuter.ToListAsync(

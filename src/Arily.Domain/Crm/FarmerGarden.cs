@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Arily.Enums;
 using Volo.Abp;
+using Volo.Abp.Auditing;
 using Volo.Abp.Domain.Entities.Auditing;
 using Volo.Abp.MultiTenancy;
 
@@ -22,13 +23,17 @@ public class FarmerGarden : FullAuditedAggregateRoot<Guid>, IMultiTenant
     /// <summary>Sản lượng ước tính (kg)</summary>
     public decimal? EstimatedYieldKg { get; set; }
 
+    // [DisableAuditing] trên các cột PII mã hoá: entity history ghi bản rõ (trước ValueConverter), xem W-18 #4c.
+    [DisableAuditing]
     public double? Latitude { get; set; }
+    [DisableAuditing]
     public double? Longitude { get; set; }
     public string? Address { get; set; }
     public string? Note { get; set; }
     public CommonStatus Status { get; set; }
 
     /// <summary>Ranh giới vườn: GeoJSON Polygon (chỉ geometry), tối đa 64 KB. Chỉ đặt qua <see cref="SetBoundary"/>.</summary>
+    [DisableAuditing]
     public string? BoundaryGeoJson { get; private set; }
 
     /// <summary>Diện tích ranh giới (ha), server tính từ polygon.</summary>

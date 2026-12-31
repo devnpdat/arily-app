@@ -14,6 +14,8 @@ Code: `src/Arily.Domain/Privacy/PiiKeyRingFactory.cs`, `PiiKeyRing.cs`, `PiiProt
 
 Ngoài Development/Test, thiếu khoá thì API **không khởi động** (cố ý). Development tự sinh khoá tạm, dữ liệu mất khi khởi động lại.
 
+Ngoài ra còn `Arily:Pii:HmacKey` (biến môi trường `Arily__Pii__HmacKey`, base64 hoặc chuỗi ngẫu nhiên ≥ 32 byte): khoá HMAC băm SĐT trong hàng đợi thông báo (`PiiHasher`). Từ W-18, ngoài Development/Test thiếu khoá này thì mọi lần xếp tin vào hàng đợi thông báo (`NotificationOutboxEnqueuer`, vd ZNS) sẽ **báo lỗi** (không còn rơi về khoá dev nằm trong mã nguồn). Tạo bằng `openssl rand -base64 32`, cất cùng chỗ với các khoá trên, khác với khoá ENC và INDEX.
+
 ## 2. Tạo khoá
 
 ```bash

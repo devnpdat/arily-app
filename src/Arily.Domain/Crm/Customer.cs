@@ -1,5 +1,6 @@
 using System;
 using Arily.Enums;
+using Volo.Abp.Auditing;
 using Volo.Abp.Domain.Entities.Auditing;
 using Volo.Abp.MultiTenancy;
 
@@ -13,6 +14,8 @@ public class Customer : FullAuditedAggregateRoot<Guid>, IMultiTenant
     private string? _phoneNumber;
 
     /// <summary>SĐT (mã hoá khi lưu DB). Gán giá trị sẽ tự cập nhật <see cref="PhoneHash"/>.</summary>
+    // [DisableAuditing]: entity history ghi bản rõ (trước ValueConverter), xem W-18 #4c.
+    [DisableAuditing]
     public string? PhoneNumber
     {
         get => _phoneNumber;
@@ -33,6 +36,7 @@ public class Customer : FullAuditedAggregateRoot<Guid>, IMultiTenant
 
     public string? ProvinceCode { get; set; }
     public string? DistrictCode { get; set; }
+    [DisableAuditing]
     public string? Address { get; set; }
     public string? Note { get; set; }
     public CommonStatus Status { get; set; }

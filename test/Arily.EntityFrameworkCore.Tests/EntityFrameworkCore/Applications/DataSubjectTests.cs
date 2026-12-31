@@ -16,6 +16,8 @@ using Arily.Finance;
 using Arily.PriceBoard;
 using Shouldly;
 using Volo.Abp;
+using Volo.Abp.Auditing;
+using Volo.Abp.Data;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Linq;
@@ -592,5 +594,101 @@ public class DataSubjectTests : ArilyEntityFrameworkCoreTestBase
                 s.FarmerId, new CreateUpdateFarmerDto { Code = s.Code, FullName = "Ten moi", PhoneNumber = "0911222333" })));
             ex.Code.ShouldBe(ArilyDomainErrorCodes.FarmerAnonymizedCannotUpdate);
         }
+    }
+
+    [Fact]
+    public async Task Anonymize_Scrubs_Seller_On_Purchase_Statement_Lines_Keeps_Amounts()
+    {
+        var s = await SetupAsync("G");
+        var statements = GetRequiredService<IRepository<PurchaseStatement, Guid>>();
+        var lines = GetRequiredService<IRepository<PurchaseStatementLine, Guid>>();
+        using (_currentTenant.Change(s.TenantId))
+        {
+            var lineId = Guid.NewGuid();
+            await WithUnitOfWorkAsync(async () =>
+            {
+                var orderId = await _executer.FirstAsync(
+                    (await _orderRepository.GetQueryableAsync()).Where(x => x.FarmerId == s.FarmerId).Select(x => x.Id));
+                var statement = new PurchaseStatement(Guid.NewGuid(), s.TenantId, "BK-DS-G",
+                    new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31), null, null, null);
+                await statements.InsertAsync(statement);
+                await lines.InsertAsync(new PurchaseStatementLine(lineId, s.TenantId, statement.Id, 1, orderId,
+                    new DateOnly(2026, 12, 15), "Nong dan G", "12 Duong Lang, Dak Lak", "Ca phe", 100m, 50_000m, 5_000_000m));
+            });
+
+            await WithUnitOfWorkAsync(() => _app.AnonymizeAsync(s.FarmerId, new AnonymizeFarmerInput
+            {
+                ConfirmFarmerCode = s.Code,
+                Reason = "Nong dan yeu cau xoa du lieu"
+            }));
+
+            var line = await WithUnitOfWorkAsync(() => lines.GetAsync(lineId));
+            line.SellerName.ShouldBe(Farmer.AnonymizedFullName);
+            line.SellerAddress.ShouldBeNull();
+            line.ItemName.ShouldBe("Ca phe");
+            line.QuantityKg.ShouldBe(100m);
+            line.Amount.ShouldBe(5_000_000m);
+        }
+    }
+
+    [Fact]
+    public async Task Anonymize_Soft_Deleted_Farmer_And_Garden()
+    {
+        var s = await SetupAsync("H");
+        var dataFilter = GetRequiredService<IDataFilter>();
+        using (_currentTenant.Change(s.TenantId))
+        {
+            await WithUnitOfWorkAsync(async () =>
+            {
+                var gardens = await _executer.ToListAsync(
+                    (await _gardenRepository.GetQueryableAsync()).Where(x => x.FarmerId == s.FarmerId));
+                await _gardenRepository.DeleteManyAsync(gardens);
+                await _farmerRepository.DeleteAsync(s.FarmerId);
+            });
+
+            await WithUnitOfWorkAsync(() => _app.AnonymizeAsync(s.FarmerId, new AnonymizeFarmerInput
+            {
+                ConfirmFarmerCode = s.Code,
+                Reason = "Nong dan yeu cau xoa du lieu"
+            }));
+
+            using (dataFilter.Disable<ISoftDelete>())
+            {
+                var farmer = await WithUnitOfWorkAsync(() => _farmerRepository.GetAsync(s.FarmerId));
+                farmer.IsDeleted.ShouldBeTrue();
+                farmer.IsAnonymized.ShouldBeTrue();
+                farmer.FullName.ShouldBe(Farmer.AnonymizedFullName);
+                farmer.Address.ShouldBeNull();
+
+                var gardens = await WithUnitOfWorkAsync(async () =>
+                    await _executer.ToListAsync((await _gardenRepository.GetQueryableAsync()).Where(x => x.FarmerId == s.FarmerId)));
+                gardens.Count.ShouldBe(1);
+                gardens[0].IsDeleted.ShouldBeTrue();
+                gardens[0].GardenName.ShouldBe("Vườn 1");
+                gardens[0].Latitude.ShouldBeNull();
+                gardens[0].Address.ShouldBeNull();
+            }
+
+            var consents = await WithUnitOfWorkAsync(async () =>
+                await _executer.ToListAsync((await _consentRepository.GetQueryableAsync()).Where(x => x.FarmerId == s.FarmerId)));
+            consents.ShouldNotBeEmpty();
+            consents.ShouldAllBe(c => c.WithdrawnAt != null);
+        }
+    }
+
+    [Theory]
+    [InlineData(typeof(Farmer), nameof(Farmer.PhoneNumber))]
+    [InlineData(typeof(Farmer), nameof(Farmer.Address))]
+    [InlineData(typeof(Farmer), nameof(Farmer.Latitude))]
+    [InlineData(typeof(Farmer), nameof(Farmer.Longitude))]
+    [InlineData(typeof(Customer), nameof(Customer.PhoneNumber))]
+    [InlineData(typeof(Customer), nameof(Customer.Address))]
+    [InlineData(typeof(FarmerGarden), nameof(FarmerGarden.Latitude))]
+    [InlineData(typeof(FarmerGarden), nameof(FarmerGarden.Longitude))]
+    [InlineData(typeof(FarmerGarden), nameof(FarmerGarden.BoundaryGeoJson))]
+    public void Encrypted_Pii_Properties_Are_Excluded_From_Entity_History(Type entity, string property)
+    {
+        var prop = entity.GetProperty(property)!;
+        prop.IsDefined(typeof(DisableAuditingAttribute), inherit: true).ShouldBeTrue();
     }
 }

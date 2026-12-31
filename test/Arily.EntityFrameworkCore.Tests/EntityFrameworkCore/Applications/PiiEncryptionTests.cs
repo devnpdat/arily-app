@@ -85,6 +85,65 @@ public class PiiEncryptionTests : ArilyEntityFrameworkCoreTestBase
         });
     }
 
+    // W-18 #2: 500 ký tự tiếng Việt có dấu (tối đa của DTO) cho bản mã ≈ 2700 ký tự.
+    private static readonly string LongVietnameseAddress =
+        string.Concat(Enumerable.Repeat("Ấp Đường Ổi, xã Phước Hữu ", 20))[..500];
+
+    [Fact]
+    public async Task Farmer_with_500_char_vietnamese_address_round_trips()
+    {
+        LongVietnameseAddress.Length.ShouldBe(500);
+        System.Text.Encoding.UTF8.GetByteCount(LongVietnameseAddress).ShouldBeGreaterThan(PiiColumns.MaxLength);
+
+        var created = await _farmerAppService.CreateAsync(new CreateUpdateFarmerDto
+        {
+            Code = "PIIL-" + Guid.NewGuid().ToString("N")[..8],
+            FullName = "Nguyễn Văn Dài",
+            PhoneNumber = "0912000500",
+            Address = LongVietnameseAddress,
+        });
+
+        var raw = await RawAsync("AppFarmers", "Address", created.Id);
+        raw!.ShouldStartWith("enc:v1:");
+        raw.Length.ShouldBeGreaterThan(PiiColumns.MaxLength);
+
+        (await _farmerAppService.GetAsync(created.Id)).Address.ShouldBe(LongVietnameseAddress);
+    }
+
+    [Fact]
+    public async Task Customer_with_500_char_vietnamese_address_round_trips()
+    {
+        var id = Guid.NewGuid();
+        await WithUnitOfWorkAsync(async () =>
+        {
+            await _customers.InsertAsync(new Customer(id, null, "PIIL-" + id.ToString("N")[..8], "Khách Dài")
+            {
+                Address = LongVietnameseAddress
+            });
+        });
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            (await _customers.GetAsync(id)).Address.ShouldBe(LongVietnameseAddress);
+        });
+    }
+
+    [Theory]
+    [InlineData(typeof(Farmer), nameof(Farmer.Address))]
+    [InlineData(typeof(Customer), nameof(Customer.Address))]
+    [InlineData(typeof(FarmerGarden), nameof(FarmerGarden.BoundaryGeoJson))]
+    public async Task Long_encrypted_columns_are_text_without_max_length(Type entity, string property)
+    {
+        // SQLite không giới hạn độ dài, nên kiểm metadata model (cái sinh migration cho PostgreSQL).
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var db = await _dbProvider.GetDbContextAsync();
+            var p = db.Model.FindEntityType(entity)!.FindProperty(property)!;
+            p.GetMaxLength().ShouldBeNull();
+            p.GetColumnType().ShouldBe("text");
+        });
+    }
+
     [Fact]
     public async Task Customer_phone_and_address_are_encrypted_in_db_and_have_hash()
     {

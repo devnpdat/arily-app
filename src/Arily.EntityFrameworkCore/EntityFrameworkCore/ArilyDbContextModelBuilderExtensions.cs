@@ -337,7 +337,8 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.ProvinceCode).HasMaxLength(20);
             b.Property(x => x.DistrictCode).HasMaxLength(20);
             b.Property(x => x.WardCode).HasMaxLength(20);
-            b.Property(x => x.Address).HasMaxLength(PiiColumns.MaxLength)
+            // W-18 #2: DTO cho 500 ký tự (tới ~2000 byte UTF-8), bản mã vượt 512 nên dùng text.
+            b.Property(x => x.Address).HasColumnType(PiiColumns.LongTextColumnType)
                 .HasConversion(new PiiValueConverter());
             // P1-11c: toạ độ nông dân mã hoá ở mức cột (double precision -> varchar).
             b.Property(x => x.Latitude).HasMaxLength(PiiColumns.MaxLength)
@@ -466,7 +467,7 @@ public static class ArilyDbContextModelBuilderExtensions
             b.Property(x => x.CustomerType).HasMaxLength(50);
             b.Property(x => x.ProvinceCode).HasMaxLength(20);
             b.Property(x => x.DistrictCode).HasMaxLength(20);
-            b.Property(x => x.Address).HasMaxLength(PiiColumns.MaxLength)
+            b.Property(x => x.Address).HasColumnType(PiiColumns.LongTextColumnType)
                 .HasConversion(new PiiValueConverter());
             b.Property(x => x.Note).HasMaxLength(1000);
             b.Property(x => x.TaxCode).HasMaxLength(Customer.TaxCodeMaxLength);

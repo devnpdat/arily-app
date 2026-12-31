@@ -56,6 +56,13 @@ public class PurchaseStatementLine : Entity<Guid>, IMultiTenant
 
     public void MarkLocked() => LockedPurchaseOrderId = PurchaseOrderId;
 
+    /// <summary>Ẩn danh người bán theo yêu cầu NĐ 13 (kể cả bảng kê đã khoá). Số lượng, giá, tiền giữ nguyên để đối soát.</summary>
+    public void AnonymizeSeller(string anonymizedName)
+    {
+        SellerName = Cut(anonymizedName, SellerNameMaxLength) ?? string.Empty;
+        SellerAddress = null;
+    }
+
     private static string? Cut(string? v, int max)
     {
         if (string.IsNullOrWhiteSpace(v))

@@ -49,17 +49,13 @@ public class PiiProtector : IPiiProtector, ISingletonDependency
         string keyId;
         string encoded;
         var sep = rest.IndexOf(':');
-        if (sep < 0)
-        {
-            // Dạng không có key id: coi như khoá hiện tại.
-            keyId = _ring.CurrentKeyId;
-            encoded = rest;
-        }
-        else
-        {
-            keyId = rest.Substring(0, sep);
-            encoded = rest.Substring(sep + 1);
-        }
+        // Protect luôn ghi kid từ bản đầu tiên (commit 846b3df), nên dạng "enc:v1:<base64>" chưa từng được phát hành.
+        // Không đoán khoá: sau khi xoay khoá, đoán bằng khoá hiện tại sẽ giải mã sai mà không ai biết.
+        if (sep <= 0)
+            throw new CryptographicException("Dữ liệu PII đã mã hoá thiếu key id (định dạng enc:v1:<kid>:<base64>).");
+
+        keyId = rest.Substring(0, sep);
+        encoded = rest.Substring(sep + 1);
 
         if (!_ring.TryGetEncryptionKey(keyId, out var key))
             throw new CryptographicException("Không tìm thấy khoá giải mã PII cho key id này.");

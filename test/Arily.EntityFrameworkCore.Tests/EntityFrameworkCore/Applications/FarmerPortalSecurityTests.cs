@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Arily.FarmerLinks;
+using Arily.Notifications;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
@@ -60,5 +61,31 @@ public class FarmerPortalSecurityTests
         var hasher = new IpHasher(Config("a-real-key"), NullLogger<IpHasher>.Instance, new FakeEnv { EnvironmentName = "Production" });
         hasher.Hash("203.0.113.7").ShouldNotBeNull();
         hasher.Hash(" ").ShouldBeNull();
+    }
+
+    // W-18 #3: PiiHasher (hash SĐT trong outbox) fail-fast giống IpHasher và PiiKeyRingFactory.
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    public void PiiHasher_Without_Key_Throws_Outside_Dev_And_Test(string environment)
+    {
+        Should.Throw<InvalidOperationException>(() =>
+            new PiiHasher(Config(null), NullLogger<PiiHasher>.Instance, new FakeEnv { EnvironmentName = environment }));
+    }
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Test")]
+    public void PiiHasher_Without_Key_Uses_Dev_Key_In_Dev_And_Test(string environment)
+    {
+        var hasher = new PiiHasher(Config(null), NullLogger<PiiHasher>.Instance, new FakeEnv { EnvironmentName = environment });
+        hasher.Hash("0901234567").Length.ShouldBe(64);
+    }
+
+    [Fact]
+    public void PiiHasher_With_Key_Works_In_Production()
+    {
+        var hasher = new PiiHasher(Config("a-real-key"), NullLogger<PiiHasher>.Instance, new FakeEnv { EnvironmentName = "Production" });
+        hasher.Hash("0901234567").ShouldNotContain("0901234567");
     }
 }

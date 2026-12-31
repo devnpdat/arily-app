@@ -161,6 +161,20 @@ public interface IFarmerAnonymizer { Task AnonymizeAsync(Guid farmerId, Guid req
 - Ẩn danh hoá (`Erase`): trong 1 UoW: (1) kiểm điều kiện (không có đơn mở/công nợ còn nợ chưa xử lý, nếu có cảnh báo, cho phép hoặc từ chối theo quy tắc tenant); (2) rút mọi consent; (3) thu hồi link, huỷ outbox; (4) ghi đè `Name/Phone*/Address/IdNumber*/Note` bằng giá trị chuẩn ("Đã ẩn danh #xxxx"); (5) xoá ảnh bằng chứng consent & ảnh cân nếu không còn nghĩa vụ lưu (cần kiểm chứng); (6) đặt `IsAnonymized`; (7) ghi `DataSubjectRequest` kết quả. Không xoá `FarmerDebtLedger`, `WeighingTicket`, `PurchaseOrder`: giữ cho kế toán (khoảng 10 năm, 04 §4.4, cần kiểm chứng).
 - Backup: dữ liệu đã ẩn danh vẫn còn trong backup đến khi backup luân chuyển; ghi rõ trong chính sách, có quy trình xoá lại khi khôi phục từ backup.
 
+### 6.1 Ngoại lệ anonymize
+
+`DataSubjectAppService.AnonymizeAsync` ghi đè Farmer, FarmerGarden (kể cả bản đã xoá mềm), EvidenceNote của consent, tài khoản ngân hàng, snapshot tài khoản trên payment intent, link, outbox, nhật ký canh tác và tên/địa chỉ người bán trên `PurchaseStatementLine` (kể cả bảng kê đã khoá). Số lượng, giá và tiền được giữ nguyên.
+
+Các cột văn bản tự do sau **không** được tự động xoá vì ghi chú nghiệp vụ cần cho đối soát (W-18 #4d). Vận hành phải rà tay sau mỗi lần ẩn danh và sửa nội dung nếu có tên, SĐT, địa chỉ hoặc số CCCD của người được ẩn danh:
+
+- `PurchaseOrder.Note`, `PurchaseOrderDetail.Note`, `WeighingTicket.Note`, `PurchaseAdvance.Note`
+- `FarmerPayment.Note`, `FarmerPayment.BankReference`, `FarmerDebtLedger.Note`
+- `Lot.Note`, `LossAdjustmentOrder.Note`
+- `PriceCommitment.Note`, `HarvestForecast.Note`
+- Ghi chú khiếu nại (`Dispute.FarmerNote`, `Dispute.ResolutionNote`, `DisputeEvent.Note`)
+
+Lịch sử entity (AbpEntityPropertyChanges) ghi trước ngày áp `[DisableAuditing]` cho cột PII mã hoá vẫn có thể chứa bản rõ; cần dọn riêng.
+
 ## 7. Case biên
 
 1. Nông dân không có SĐT: không cần consent kênh số; chỉ `PrintOnly`.

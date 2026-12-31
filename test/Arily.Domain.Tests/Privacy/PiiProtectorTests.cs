@@ -93,6 +93,19 @@ public class PiiProtectorTests
     }
 
     [Fact]
+    public void Ciphertext_without_key_id_is_rejected()
+    {
+        // W-18 #7: dạng enc:v1:<base64> chưa từng được ghi ra; không đoán bằng khoá hiện tại.
+        var p = NewProtector();
+        var cipher = p.Protect("0901234567")!;
+        var withoutKid = PiiProtector.Prefix + cipher[(cipher.LastIndexOf(':') + 1)..];
+
+        var ex = Should.Throw<CryptographicException>(() => p.Unprotect(withoutKid));
+        ex.Message.ShouldContain("key id");
+        Should.Throw<CryptographicException>(() => p.Unprotect(PiiProtector.Prefix + ":" + cipher[(cipher.LastIndexOf(':') + 1)..]));
+    }
+
+    [Fact]
     public void Old_key_in_ring_still_decrypts_after_rotation()
     {
         var oldKey = RandomNumberGenerator.GetBytes(32);
