@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
+using Microsoft.Extensions.Configuration;
 using Shouldly;
 using Xunit;
 
@@ -174,6 +176,148 @@ public class PiiProtectorTests
         var a = new PiiProtector(PiiKeyRingFactory.Create(config, new TestEnv("Production"), logger, Env));
         var b = new PiiProtector(PiiKeyRingFactory.Create(config, new TestEnv("Production"), logger, Env));
         b.Unprotect(a.Protect("0901234567")).ShouldBe("0901234567");
+    }
+
+    private static string NewKeyB64() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+    private static PiiKeyRing CreateRing(
+        Dictionary<string, string?> env,
+        Microsoft.Extensions.Configuration.IConfiguration? config = null) =>
+        PiiKeyRingFactory.Create(
+            config ?? new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(),
+            new TestEnv("Production"),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
+            n => env.TryGetValue(n, out var v) ? v : null);
+
+    [Fact]
+    public void KeyRingFactory_retired_key_still_decrypts_and_new_encryption_uses_current_kid()
+    {
+        var k1 = NewKeyB64();
+        var k2 = NewKeyB64();
+        var idx = NewKeyB64();
+
+        var before = new PiiProtector(CreateRing(new()
+        {
+            [PiiKeyRingFactory.EncKeyVar] = k1,
+            [PiiKeyRingFactory.KeyIdVar] = "k1",
+            [PiiKeyRingFactory.IndexKeyVar] = idx,
+        }));
+        var oldCipher = before.Protect("0901234567")!;
+
+        var after = new PiiProtector(CreateRing(new()
+        {
+            [PiiKeyRingFactory.EncKeyVar] = k2,
+            [PiiKeyRingFactory.KeyIdVar] = "k2",
+            [PiiKeyRingFactory.IndexKeyVar] = idx,
+            [PiiKeyRingFactory.RetiredKeysVar] = $" k1 : {k1} ",
+        }));
+
+        after.Unprotect(oldCipher).ShouldBe("0901234567");
+        after.Protect("0901234567")!.ShouldStartWith("enc:v1:k2:");
+        after.BlindIndex("0901234567").ShouldBe(before.BlindIndex("0901234567"));
+    }
+
+    [Fact]
+    public void KeyRingFactory_accepts_several_retired_keys()
+    {
+        var k1 = NewKeyB64();
+        var k2 = NewKeyB64();
+        var k3 = NewKeyB64();
+        var idx = NewKeyB64();
+        string Make(string kid, string key) => new PiiProtector(CreateRing(new()
+        {
+            [PiiKeyRingFactory.EncKeyVar] = key,
+            [PiiKeyRingFactory.KeyIdVar] = kid,
+            [PiiKeyRingFactory.IndexKeyVar] = idx,
+        })).Protect("abc")!;
+
+        var c1 = Make("k1", k1);
+        var c2 = Make("k2", k2);
+        var current = new PiiProtector(CreateRing(new()
+        {
+            [PiiKeyRingFactory.EncKeyVar] = k3,
+            [PiiKeyRingFactory.KeyIdVar] = "k3",
+            [PiiKeyRingFactory.IndexKeyVar] = idx,
+            [PiiKeyRingFactory.RetiredKeysVar] = $"k1:{k1}, k2:{k2}",
+        }));
+
+        current.Unprotect(c1).ShouldBe("abc");
+        current.Unprotect(c2).ShouldBe("abc");
+    }
+
+    public static IEnumerable<object[]> InvalidRetiredCases()
+    {
+        var good = NewKeyB64();
+        var dup = NewKeyB64();
+        var shortKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
+        const string badBase64 = "!!!not-base64-value!!!";
+
+        yield return new object[] { "same kid as current", $"k2:{good}", new[] { good } };
+        yield return new object[] { "bad kid pattern", $"bad kid!:{good}", new[] { good } };
+        yield return new object[] { "kid too long", $"{new string('a', 17)}:{good}", new[] { good } };
+        yield return new object[] { "duplicate kid", $"k1:{dup},k1:{good}", new[] { dup, good } };
+        yield return new object[] { "invalid base64", $"k1:{badBase64}", new[] { badBase64 } };
+        yield return new object[] { "key not 32 bytes", $"k1:{shortKey}", new[] { shortKey } };
+        yield return new object[] { "missing colon", $"k1{good}", new[] { good } };
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidRetiredCases))]
+    public void KeyRingFactory_rejects_invalid_retired_keys_without_leaking_key_values(
+        string caseName, string retired, string[] secrets)
+    {
+        _ = caseName;
+        var enc = NewKeyB64();
+        var idx = NewKeyB64();
+
+        var ex = Should.Throw<InvalidOperationException>(() => CreateRing(new()
+        {
+            [PiiKeyRingFactory.EncKeyVar] = enc,
+            [PiiKeyRingFactory.KeyIdVar] = "k2",
+            [PiiKeyRingFactory.IndexKeyVar] = idx,
+            [PiiKeyRingFactory.RetiredKeysVar] = retired,
+        }));
+
+        ex.Message.ShouldContain(PiiKeyRingFactory.RetiredKeysVar);
+        foreach (var secret in secrets.Append(enc).Append(idx))
+            ex.Message.ShouldNotContain(secret);
+    }
+
+    [Fact]
+    public void KeyRingFactory_reads_retired_keys_from_key_file()
+    {
+        var k1 = NewKeyB64();
+        var k2 = NewKeyB64();
+        var idx = NewKeyB64();
+        var oldCipher = new PiiProtector(CreateRing(new()
+        {
+            [PiiKeyRingFactory.EncKeyVar] = k1,
+            [PiiKeyRingFactory.KeyIdVar] = "k1",
+            [PiiKeyRingFactory.IndexKeyVar] = idx,
+        })).Protect("0901234567")!;
+
+        var path = System.IO.Path.GetTempFileName();
+        try
+        {
+            System.IO.File.WriteAllText(path,
+                "# khoá thử\n" +
+                $"{PiiKeyRingFactory.EncKeyVar}={k2}\n" +
+                $"{PiiKeyRingFactory.KeyIdVar}=k2\n" +
+                $"{PiiKeyRingFactory.IndexKeyVar}={idx}\n" +
+                $"{PiiKeyRingFactory.RetiredKeysVar}=\"k1:{k1}\"\n");
+            var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { [PiiKeyRingFactory.KeyFileConfig] = path })
+                .Build();
+
+            var protector = new PiiProtector(CreateRing(new(), config));
+
+            protector.Unprotect(oldCipher).ShouldBe("0901234567");
+            protector.Protect("x")!.ShouldStartWith("enc:v1:k2:");
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
     }
 
     private sealed class TestEnv : Volo.Abp.IAbpHostEnvironment

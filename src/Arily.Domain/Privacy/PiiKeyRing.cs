@@ -44,6 +44,8 @@ public sealed class PiiKeyRing
         _indexKey = (byte[])indexKey.Clone();
     }
 
+    internal static bool IsValidKeyId(string? keyId) => keyId != null && KeyIdPattern.IsMatch(keyId);
+
     internal byte[] CurrentEncryptionKey => _encryptionKeys[CurrentKeyId];
 
     internal byte[] IndexKey => _indexKey;
