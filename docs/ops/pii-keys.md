@@ -40,9 +40,14 @@ openssl rand -base64 32   # chạy 2 lần: một cho ENC, một cho INDEX
 
 Khi nào xoay: nghi lộ khoá, người giữ khoá nghỉ việc, hoặc định kỳ 12 tháng.
 
-1. Tạo khoá mới (mục 2), chọn kid mới, ví dụ `k2`.
+Ví dụ dưới đây xoay từ `k1` sang `k2`. Chỉ xoay **khoá mã hoá**; `ARILY_PII_INDEX_KEY` giữ nguyên (mục 5).
+
+**Bước 1: thêm khoá mới.**
+1. Tạo khoá mới (mục 2), chọn kid mới chưa từng dùng, ví dụ `k2` (chữ, số, `_`, `-`, tối đa 16 ký tự).
 2. Cất bản chính + dự phòng khoá mới **trước** khi đổi server.
-3. Sửa file khoá:
+
+**Bước 2: chuyển khoá cũ sang RETIRED.**
+3. Sửa file khoá (của API **và** của DbMigrator, cùng một nội dung):
    ```
    ARILY_PII_ENC_KEY_ID=k2
    ARILY_PII_ENC_KEY=<khoá mới>
@@ -50,12 +55,44 @@ Khi nào xoay: nghi lộ khoá, người giữ khoá nghỉ việc, hoặc đị
    ARILY_PII_INDEX_KEY=<giữ nguyên>
    ```
 4. Khởi động lại API. Kiểm: mở một nông dân cũ (đọc được SĐT), tạo một nông dân mới.
-5. Bản ghi mới mã hoá bằng `k2`; bản ghi cũ vẫn mang `k1` và giải mã bằng khoá cũ.
-6. **Chưa có job mã hoá lại dữ liệu cũ.** Vì vậy hiện tại phải giữ `k1` trong RETIRED vô thời hạn. Nếu xoay vì lộ khoá, dữ liệu cũ vẫn chỉ được bảo vệ bằng khoá đã lộ cho tới khi có job mã hoá lại (việc còn mở).
+   Từ đây bản ghi mới/được sửa mang `k2`; bản ghi cũ vẫn mang `k1` và giải mã bằng khoá trong RETIRED.
+
+**Bước 3: dry-run.**
+5. Backup DB (giữ cho tới khi xong bước 6).
+6. Chạy DbMigrator ở chế độ chỉ đếm:
+   ```bash
+   dotnet Arily.DbMigrator.dll --reencrypt-pii --dry-run
+   ```
+   Log in số bản ghi cần mã hoá lại theo bảng (`Farmers`, `Customers`, `FarmerGardens`) và tổng. Không ghi gì vào DB.
+   Với `--reencrypt-pii`, DbMigrator **không** chạy migration/seed.
+
+**Bước 4: chạy job.**
+7. Chạy thật (nên vào giờ thấp điểm; mỗi lô một transaction, dừng giữa chừng thì chạy lại là tiếp tục được):
+   ```bash
+   dotnet Arily.DbMigrator.dll --reencrypt-pii [--batch-size 500]
+   ```
+   - Duyệt theo Id tăng dần, mặc định 500 bản ghi/lô (1 đến 10000), **mọi tenant**, kể cả bản ghi đã xoá mềm.
+   - Bản ghi được chọn khi có ít nhất một cột PII là bản mã `enc:v1:` mà kid khác kid hiện tại. Cột được mã hoá lại:
+     `AppFarmers` (PhoneNumber, Address, Latitude, Longitude), `AppCustomers` (PhoneNumber, Address),
+     `AppFarmerGardens` (Latitude, Longitude, BoundaryGeoJson).
+   - `PhoneHash` (blind index) **không đổi**. Bản rõ chưa mã hoá không thuộc job này (seed `PiiDataSeedContributor` lo).
+   - Log chỉ có tên bảng, kid hiện tại và số lượng; không có giá trị PII hay khoá.
+   - Lỗi "Không tìm thấy khoá giải mã PII cho key id này" → còn kid nào đó chưa có trong RETIRED; thêm vào rồi chạy lại.
+
+**Bước 5: kiểm.**
+8. Chạy lại dry-run (bước 3): tổng phải là **0**. Chạy thật lần nữa cũng phải ra 0 (job idempotent).
+9. Mở vài nông dân/khách hàng cũ trên app (đọc được SĐT, địa chỉ, vị trí vườn), thử tìm theo SĐT.
+   Có thể kiểm thêm bằng SQL chỉ đếm, ví dụ
+   `SELECT COUNT(*) FROM "AppFarmers" WHERE "PhoneNumber" LIKE 'enc:v1:k1:%';` phải ra 0 (tương tự cho các cột/bảng khác).
+
+**Bước 6: gỡ khoá cũ.**
+10. Chỉ khi bước 5 đạt: xoá `k1` khỏi `ARILY_PII_ENC_KEYS_RETIRED` (API + DbMigrator), khởi động lại API, kiểm lại như bước 9.
+11. Giữ bản dự phòng ngoại tuyến của khoá `k1` cho tới khi các backup DB cũ hơn thời điểm bước 7 hết hạn lưu giữ
+    (backup cũ vẫn chứa bản mã `k1`). Nếu xoay vì **lộ khoá**, cân nhắc rút ngắn thời hạn giữ các backup đó.
 
 ## 5. Khoá blind index
 
-- **Hiện chưa hỗ trợ xoay.** Đổi `ARILY_PII_INDEX_KEY` làm mọi index cũ sai, nên tìm theo SĐT và chống trùng SĐT hỏng.
+- **Hiện chưa hỗ trợ xoay.** Job `--reencrypt-pii` ở mục 4 chỉ xoay khoá mã hoá, không tính lại blind index. Đổi `ARILY_PII_INDEX_KEY` làm mọi index cũ sai, nên tìm theo SĐT và chống trùng SĐT hỏng.
 - Nếu buộc phải đổi (lộ khoá): cần một lệnh tính lại index cho toàn bộ bảng (giải mã SĐT → HMAC bằng khoá mới) chạy trong giờ bảo trì. Lệnh này chưa có.
 - Rủi ro khi lộ khoá index: kẻ có DB + khoá index dò được SĐT nào có trong hệ thống (thử từng số), nhưng không đọc được địa chỉ.
 
@@ -71,6 +108,5 @@ Khi nào xoay: nghi lộ khoá, người giữ khoá nghỉ việc, hoặc đị
 
 ## 7. Việc còn mở
 
-- Job mã hoá lại dữ liệu cũ sang khoá hiện tại (để bỏ được khoá RETIRED).
 - Lệnh tính lại blind index khi đổi khoá index.
 - Diễn tập khôi phục: dựng DB sạch từ backup + khoá, chưa làm lần nào.

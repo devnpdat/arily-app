@@ -28,16 +28,22 @@ class Program
             .WriteTo.Async(c => c.Console())
             .CreateLogger();
 
-        await CreateHostBuilder(args).RunConsoleAsync();
+        var command = DbMigratorCommand.Parse(args);
+        await CreateHostBuilder(args, command).RunConsoleAsync();
     }
 
-    public static IHostBuilder CreateHostBuilder(string[] args) =>
-        Host.CreateDefaultBuilder(args)
+    public static IHostBuilder CreateHostBuilder(string[] args) => CreateHostBuilder(args, DbMigratorCommand.Parse(args));
+
+    private static IHostBuilder CreateHostBuilder(string[] args, DbMigratorCommand command) =>
+        // Cờ riêng của DbMigrator (vd --reencrypt-pii) bị bỏ khỏi IConfiguration: provider dòng lệnh không hiểu cờ không có giá trị.
+        // Các tham số cấu hình khác (vd --ConnectionStrings:Default=...) vẫn giữ nguyên.
+        Host.CreateDefaultBuilder(DbMigratorCommand.StripOwnArgs(args))
             .UseContentRoot(AppContext.BaseDirectory)
             .AddAppSettingsSecretsJson()
             .ConfigureLogging((context, logging) => logging.ClearProviders())
             .ConfigureServices((hostContext, services) =>
             {
+                services.AddSingleton(command);
                 services.AddHostedService<DbMigratorHostedService>();
             });
 }

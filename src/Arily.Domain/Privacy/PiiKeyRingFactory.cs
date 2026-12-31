@@ -17,7 +17,8 @@ namespace Arily.Privacy;
 /// <para>
 /// Xoay khoá mã hoá: đặt khoá mới vào <see cref="EncKeyVar"/> với <see cref="KeyIdVar"/> mới, và đưa khoá cũ vào
 /// <see cref="RetiredKeysVar"/> dạng <c>kid1:base64,kid2:base64</c>. Khoá cũ chỉ dùng để GIẢI MÃ; mã hoá luôn dùng khoá hiện tại.
-/// Dữ liệu cũ vẫn mang kid cũ cho tới khi được mã hoá lại (chưa có job làm việc này).
+/// Dữ liệu cũ vẫn mang kid cũ cho tới khi được mã hoá lại bằng <see cref="PiiReEncryptionService"/>
+/// (DbMigrator <c>--reencrypt-pii</c>, xem docs/ops/pii-keys.md).
 /// </para>
 /// <para>
 /// CHƯA hỗ trợ xoay khoá blind index (<see cref="IndexKeyVar"/>): đổi khoá này làm mọi blind index đã lưu sai,
