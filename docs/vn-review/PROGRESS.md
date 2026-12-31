@@ -63,7 +63,7 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | ID | Hạng mục | Mức | Trạng thái | Người làm | Bằng chứng/MR | Ghi chú |
 |---|---|---|---|---|---|---|
 | W-01 | Push nhánh, commit docs/planning | Cao | ☑ Xong | Minh Khánh | 31/12 | Nhánh đã có trên origin |
-| W-02 | CI GitHub Actions (.NET build/test + flutter analyze/test) | Cao | ◐ Đang chờ CI | Kiro | f01c1fb | Workflow `.github/workflows/ci.yml` (.NET 9.0.x, Flutter 3.44.1). Lượt chạy đầu trên GitHub chưa có kết quả |
+| W-02 | CI GitHub Actions (.NET build/test + flutter analyze/test) | Cao | ☑ Xong | Kiro | f01c1fb | Workflow `.github/workflows/ci.yml` (.NET 9.0.x, Flutter 3.44.1). Run 52810437053 trên bd329fb: success (job phải xếp hàng ~4h chờ runner GitHub) |
 | W-03 | Gọn hạ tầng: Kafka/ES/Kibana/APM tắt mặc định | TB | ☐ Chưa | Kiro | | |
 | W-04 | Dockerfile API + compose prod + migration trên DB sạch | Cao | ☐ Chưa | Kiro | | |
 | W-05 | Bỏ mật khẩu mặc định, CORS/SelfUrl qua biến môi trường | Cao | ☐ Chưa | Kiro | | |
@@ -124,6 +124,7 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | 30/12/2026 | Làm nốt các mục còn mở: tổng phiên thu mua phía server + danh mục lý do hao hụt có kiểm (1ff0d4b), API số dư công nợ theo nông dân tính trong DB, app bỏ tự cộng 2.000 dòng (9962c24), server tự sinh mã ND/KH/PM/BH/HH theo ngày VN khi để trống (3965f4f), P2-01d cờ tiền mặt khi push lặp + tên iOS "Arily" (a9bf2da), ký APK release (6a8868f). Em tự chạy test 312/312 + 572/572, flutter analyze sạch, flutter 136/136. Đủ 38/38 hạng mục. |
 | 31/12/2026 | Đánh giá điểm yếu (08-weaknesses.md, W-01…W-21). Anh giao Minh Khánh điều phối Kiro sửa tới 08:00 02/01/2027; đóng băng tính năng giai đoạn 3. |
 | 31/12/2026 | W-02 f01c1fb: CI workflow (1 vòng Kiro; CI GitHub đang chạy). |
+| 31/12/2026 | W-02: CI GitHub xanh (run 52810437053, commit bd329fb). Đêm 31/12 đĩa đầy (ENOSPC) làm chết W-03/04/05, W-11, W-15; đã giao lại sáng 31/12 trên cùng worktree. |
 | 31/12/2026 | W-10 5226aa6: em tự chạy flutter analyze sạch, flutter test 141/141 (1 vòng Kiro). |
 | 31/12/2026 | W-16/17 2557708: em tự chạy dotnet test Domain 312/312 + EF 575/575 (1 vòng Kiro). |
 | 31/12/2026 | W-12 ba58366: em tự chạy flutter analyze sạch, flutter test 146/146 (2 vòng Kiro). |
