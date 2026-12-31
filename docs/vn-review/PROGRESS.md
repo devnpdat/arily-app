@@ -79,7 +79,7 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | W-15 | Tự đăng ký tenant + khung gói cước | TB | ☐ Chưa | Kiro | | Chưa nối cổng thanh toán |
 | W-16 | Chống trùng mã tự sinh khi tạo đồng thời | Thấp | ☑ Xong | Kiro | 2557708 | Khoá phân tán theo (tenant, tiền tố, ngày), giữ tới khi UoW xong. Khoá mặc định của ABP chỉ có tác dụng trong 1 process; chạy nhiều instance cần lock Redis |
 | W-17 | Index API số dư công nợ | Thấp | ☑ Xong | Kiro | 2557708 | Migration AddDebtBalanceIndex `(TenantId, FarmerId, CreationTime desc, Id desc)`. Chưa EXPLAIN trên Postgres |
-| W-18 | Review độc lập trước khi merge main | TB | ◐ Đang làm | Kiro Opus (reviewer + coder) | Review mobile 33d23cc, backend fc52b94; sửa mobile 20d8d2e, ký Android 99c1353 | Đang: sửa LOW backend, review backend phần 2, mobile finding 3/5. Merge main: anh quyết |
+| W-18 | Review độc lập trước khi merge main | TB | ◐ Đang làm | Kiro Opus (reviewer + coder) | Review mobile 33d23cc, backend fc52b94 + phần 2 38b266a; sửa mobile 20d8d2e, ký Android 99c1353, sửa LOW backend 38b266a | Đang: sửa 2 HIGH + MEDIUM của review backend phần 2, mobile finding 3/5. Merge main: anh quyết |
 | W-19 | Bộ câu hỏi phỏng vấn thương lái | Cao | ☐ Chưa | Minh Khánh | | Đã soạn `09-field-interview-kit.md`; chưa phỏng vấn |
 | W-20 | Đóng băng tính năng giai đoạn 3 | TB | ☑ Xong | Minh Khánh | quyết định 31/12 | Chỉ sửa lỗi |
 | W-21 | Danh sách câu hỏi cho luật sư | TB | ☐ Chưa | Minh Khánh | | Đã soạn `10-lawyer-questions.md`; chưa gửi luật sư |
@@ -139,3 +139,4 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | 01/01/2027 | W-18 sửa mobile 20d8d2e (finding 1, 2, 4 tối thiểu, 6, 7, 8 phần backup, 9): em tự chạy flutter analyze sạch, flutter test 162/162 (1 vòng Kiro Opus). |
 | 01/01/2027 | W-06 mã hoá lại PII 7358b13 (`DbMigrator --reencrypt-pii [--dry-run]`, theo lô, idempotent): em tự chạy dotnet test Domain 322/322 + EF 619/619 (1 vòng Kiro Opus). Chạy trên Postgres thật: chưa chạy. |
 | 01/01/2027 | W-11 follow-ups 4906151 (form trả tiền báo lỗi thay vì crash, danh sách nông dân tải lại sau đồng bộ, test debt_cache + thứ tự sync): em tự chạy flutter analyze sạch, flutter test 170/170, dotnet test EF 619/619 (1 vòng Kiro Opus). |
+| 01/01/2027 | W-18 sửa LOW backend 38b266a (#1 ToListAsync, #2 bỏ FullName khỏi log, #4 khoá + rate limit Zalo OAuth state, #6 số bảng kê qua 9999, #7 try/catch nhả khoá, #8 hậu tố ngẫu nhiên 65536 giá trị; #5 bỏ qua vì 3 entity không có ISoftDelete; #3 cần DevOps, #9 chưa làm) + review backend phần 2 (2 HIGH, 3 MEDIUM, 6 LOW): em tự chạy dotnet test Domain 323/323 + EF 622/622 (1 vòng Kiro Opus sửa + 1 vòng scout). |
