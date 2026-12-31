@@ -79,7 +79,7 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | W-15 | Tự đăng ký tenant + khung gói cước | TB | ☐ Chưa | Kiro | | Chưa nối cổng thanh toán |
 | W-16 | Chống trùng mã tự sinh khi tạo đồng thời | Thấp | ☑ Xong | Kiro | 2557708 | Khoá phân tán theo (tenant, tiền tố, ngày), giữ tới khi UoW xong. Khoá mặc định của ABP chỉ có tác dụng trong 1 process; chạy nhiều instance cần lock Redis |
 | W-17 | Index API số dư công nợ | Thấp | ☑ Xong | Kiro | 2557708 | Migration AddDebtBalanceIndex `(TenantId, FarmerId, CreationTime desc, Id desc)`. Chưa EXPLAIN trên Postgres |
-| W-18 | Review độc lập trước khi merge main | TB | ☐ Chưa | Kiro (reviewer) | | Merge main: anh quyết |
+| W-18 | Review độc lập trước khi merge main | TB | ◐ Đang làm | Kiro Opus (reviewer + coder) | Review mobile 33d23cc, backend fc52b94; sửa mobile 20d8d2e, ký Android 99c1353 | Đang: sửa LOW backend, review backend phần 2, mobile finding 3/5. Merge main: anh quyết |
 | W-19 | Bộ câu hỏi phỏng vấn thương lái | Cao | ☐ Chưa | Minh Khánh | | Đã soạn `09-field-interview-kit.md`; chưa phỏng vấn |
 | W-20 | Đóng băng tính năng giai đoạn 3 | TB | ☑ Xong | Minh Khánh | quyết định 31/12 | Chỉ sửa lỗi |
 | W-21 | Danh sách câu hỏi cho luật sư | TB | ☐ Chưa | Minh Khánh | | Đã soạn `10-lawyer-questions.md`; chưa gửi luật sư |
@@ -134,3 +134,6 @@ Nguồn: `08-weaknesses.md`. Minh Khánh điều phối, review, gộp; code do 
 | 31/12/2026 | W-06 258afb7: em tự chạy dotnet test Domain 322/322 + EF 609/609 (1 vòng Kiro). |
 | 31/12/2026 | CI 95f4a9a xanh. W-13 thử iPhone 1 lần: build/cài OK, VM Service không lên sau 60s, 0 test chạy (chưa chạy, không tính là xong). |
 | 01/01/2027 | W-11 phase B 63646e3: em tự chạy dotnet test Domain 322/322 + EF 613/613, flutter analyze sạch, flutter test 150/150 (1 vòng Kiro). Từ 04:45 nhân viên Kiro chuyển sang kr/claude-opus-5.5 theo yêu cầu anh. |
+| 01/01/2027 | W-18 ký Android 99c1353: release thiếu key.properties thì build báo lỗi (bỏ qua bằng ARILY_ALLOW_DEBUG_SIGNING=1). Em tự chạy flutter analyze sạch; CI xanh. Ký bằng khoá thật: chưa chạy (chưa có .jks) (1 vòng Kiro Opus). |
+| 01/01/2027 | W-18 review: mobile 33d23cc (CHANGES_REQUIRED, 1 HIGH + 3 MEDIUM), backend fc52b94 (PASS có điều kiện, 9 LOW; vai reviewer không ghi được file nên em chép báo cáo) (2 vòng Kiro Opus). |
+| 01/01/2027 | W-18 sửa mobile 20d8d2e (finding 1, 2, 4 tối thiểu, 6, 7, 8 phần backup, 9): em tự chạy flutter analyze sạch, flutter test 162/162 (1 vòng Kiro Opus). |
