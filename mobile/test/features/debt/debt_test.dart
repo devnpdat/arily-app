@@ -2,6 +2,7 @@ import 'package:arily_mobile/api/api_contract.dart';
 import 'package:arily_mobile/data/models.dart';
 import 'package:arily_mobile/features/debt/debt_tab.dart';
 import 'package:arily_mobile/features/debt/farmer_debt_screen.dart';
+import 'package:arily_mobile/features/debt/payment_form_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -171,5 +172,22 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Xoá'));
     await t.pumpAndSettle();
     expect(api.requests.where((r) => r.method == 'DELETE').length, 1);
+  });
+
+  testWidgets('ghi trả tiền cho nông dân chưa đồng bộ: báo SnackBar, ở lại form', (t) async {
+    final state = await makeAppState();
+    final item = await state.createFarmer(fullName: 'Lê Văn Cường', phoneNumber: '0912345678');
+    await t.pumpWidget(wrapWithState(
+        FakeApi({}), state, PaymentFormScreen(farmerId: item.clientRequestId, farmerName: 'Lê Văn Cường')));
+    await t.pumpAndSettle();
+
+    await t.enterText(find.widgetWithText(TextFormField, 'Số tiền trả (đ) *'), '100000');
+    await t.tap(find.widgetWithText(FilledButton, 'Ghi trả tiền'));
+    await t.pumpAndSettle();
+
+    expect(find.text(ApiContract.farmerNotSyncedMessage), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Ghi trả tiền'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    expect(state.payments, isEmpty);
   });
 }

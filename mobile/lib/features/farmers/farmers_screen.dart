@@ -33,6 +33,20 @@ class _FarmersScreenState extends State<FarmersScreen> {
   final _search = TextEditingController();
   String _query = '';
 
+  /// Số nông dân chờ đồng bộ ở lần build trước. Giảm = vừa được server ghi nhận → tải lại danh sách server.
+  int? _lastPendingCount;
+
+  void _reloadIfPendingDropped(AppState s) {
+    final count = s.pendingFarmers.length;
+    final last = _lastPendingCount;
+    _lastPendingCount = count;
+    if (last != null && count < last) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reload();
+      });
+    }
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -88,7 +102,9 @@ class _FarmersScreenState extends State<FarmersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pending = _pending(context.watch<AppState>());
+    final state = context.watch<AppState>();
+    _reloadIfPendingDropped(state);
+    final pending = _pending(state);
     return Scaffold(
       appBar: AppBar(title: const Text('Nông dân')),
       floatingActionButton: FloatingActionButton.extended(

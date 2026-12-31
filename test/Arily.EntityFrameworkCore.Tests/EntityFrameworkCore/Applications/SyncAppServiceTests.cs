@@ -15,8 +15,10 @@ using Arily.Sync;
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Volo.Abp;
+using Volo.Abp.Domain.Entities.Events;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.EntityFrameworkCore;
+using Volo.Abp.EventBus.Local;
 using Volo.Abp.Linq;
 using Xunit;
 
@@ -613,28 +615,56 @@ public class SyncAppServiceTests : ArilyEntityFrameworkCoreTestBase
     public async Task Push_Batch_Should_Process_Farmer_Items_First_And_Keep_Result_Order()
     {
         var existingFarmerId = await CreateFarmerAsync("F-SYNC-ORD");
+        var order = await CreateOrderAsync("PO-SYNC-ORD");
+        // Item phụ thuộc nông dân đứng TRƯỚC item Farmer trong mảng.
         var payment = PaymentItem(NewRid(), existingFarmerId, 100_000);
+        var advance = AdvanceItem(NewRid(), order.Id, order.FarmerId, 200_000, paymentMethod: "BankTransfer");
         var farmerItem = FarmerItem(NewRid(), "Nông dân đến sau", "0912345603");
 
-        var result = await _sync.PushAsync(new SyncPushInput
+        // Ghi lại thứ tự bản ghi thực sự được lưu (mỗi item một unit of work riêng → sự kiện theo đúng thứ tự xử lý).
+        var saved = new List<(string Type, Guid Id)>();
+        var bus = GetRequiredService<ILocalEventBus>();
+        SyncPushResultDto result;
+        using (bus.Subscribe<EntityCreatedEventData<Farmer>>(e =>
+               {
+                   saved.Add((SyncItemTypes.Farmer, e.Entity.Id));
+                   return Task.CompletedTask;
+               }))
+        using (bus.Subscribe<EntityCreatedEventData<FarmerPayment>>(e =>
+               {
+                   saved.Add((SyncItemTypes.FarmerPayment, e.Entity.Id));
+                   return Task.CompletedTask;
+               }))
+        using (bus.Subscribe<EntityCreatedEventData<PurchaseAdvance>>(e =>
+               {
+                   saved.Add((SyncItemTypes.PurchaseAdvance, e.Entity.Id));
+                   return Task.CompletedTask;
+               }))
         {
-            Items = new List<SyncPushItemDto> { payment, farmerItem }
-        });
+            result = await _sync.PushAsync(new SyncPushInput
+            {
+                Items = new List<SyncPushItemDto> { payment, advance, farmerItem }
+            });
+        }
 
         // Kết quả giữ đúng thứ tự gửi.
-        result.Results[0].Type.ShouldBe(SyncItemTypes.FarmerPayment);
-        result.Results[1].Type.ShouldBe(SyncItemTypes.Farmer);
-        result.Results[0].Status.ShouldBe(SyncPushStatus.Created, result.Results[0].ErrorCode);
-        result.Results[1].Status.ShouldBe(SyncPushStatus.Created, result.Results[1].ErrorCode);
+        result.Results.Select(x => x.ClientRequestId)
+            .ShouldBe(new[] { payment.ClientRequestId, advance.ClientRequestId, farmerItem.ClientRequestId });
+        result.Results.Select(x => x.Type)
+            .ShouldBe(new[] { SyncItemTypes.FarmerPayment, SyncItemTypes.PurchaseAdvance, SyncItemTypes.Farmer });
+        foreach (var r in result.Results)
+            r.Status.ShouldBe(SyncPushStatus.Created, r.ErrorCode);
 
-        // Nông dân được tạo trước (hoặc cùng thời điểm) khoản trả dù đứng sau trong batch.
-        var (farmerTime, paymentTime) = await WithUnitOfWorkAsync(async () =>
-        {
-            var f = await _farmerRepository.GetAsync(result.Results[1].ServerId!.Value);
-            var p = await _paymentRepository.GetAsync(result.Results[0].ServerId!.Value);
-            return (f.CreationTime, p.CreationTime);
-        });
-        farmerTime.ShouldBeLessThanOrEqualTo(paymentTime);
+        // Farmer được tạo thật.
+        var farmerId = result.Results[2].ServerId!.Value;
+        var farmer = await WithUnitOfWorkAsync(() => _farmerRepository.GetAsync(farmerId));
+        farmer.FullName.ShouldBe("Nông dân đến sau");
+        farmer.ClientRequestId.ShouldBe(farmerItem.ClientRequestId);
+
+        // Thứ tự xử lý: Farmer trước, các item còn lại giữ thứ tự gửi.
+        var ids = new HashSet<Guid> { farmerId, result.Results[0].ServerId!.Value, result.Results[1].ServerId!.Value };
+        saved.Where(x => ids.Contains(x.Id)).Select(x => x.Type)
+            .ShouldBe(new[] { SyncItemTypes.Farmer, SyncItemTypes.FarmerPayment, SyncItemTypes.PurchaseAdvance });
     }
 
     [Fact]

@@ -41,12 +41,20 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
     }
     setState(() => _saving = true);
     // Ghi vào hàng đợi offline; có mạng thì tự gửi ngay.
-    await s.createFarmerPayment(
-      farmerId: widget.farmerId,
-      amount: amount,
-      paymentMethod: method,
-      note: _note.text,
-    );
+    try {
+      await s.createFarmerPayment(
+        farmerId: widget.farmerId,
+        amount: amount,
+        paymentMethod: method,
+        note: _note.text,
+      );
+    } on ArgumentError catch (e) {
+      // Vd nông dân chưa đồng bộ: báo lỗi, ở lại form.
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${e.message}')));
+      return;
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(s.online ? 'Đã ghi trả tiền' : 'Đã lưu trên máy, sẽ gửi khi có mạng'),

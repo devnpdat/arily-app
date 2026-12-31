@@ -1,3 +1,5 @@
+import 'package:arily_mobile/api/api_contract.dart';
+import 'package:arily_mobile/data/in_memory_store.dart';
 import 'package:arily_mobile/features/farmers/farmer_detail_screen.dart';
 import 'package:arily_mobile/features/farmers/farmers_screen.dart';
 import 'package:arily_mobile/state/app_state.dart';
@@ -87,6 +89,49 @@ void main() {
     );
     expect(state.payments, isEmpty);
     expect(state.isFarmerUnsynced('khac'), isFalse);
+  });
+
+  test('nông dân chưa đồng bộ: chặn tạo tạm ứng theo đơn của họ', () async {
+    final store = InMemoryLocalStore();
+    final state = await makeAppState(store: store);
+    final item = await state.createFarmer(fullName: 'Lê Văn Cường', phoneNumber: '0912345678');
+    await store.upsertReference(ApiContract.tPurchaseOrders, [
+      {'id': 'po1', 'orderNo': 'PO1', 'farmerId': item.clientRequestId, 'productId': 'p1', 'status': 'Confirmed'},
+    ]);
+    await state.reload();
+    await expectLater(
+      state.createAdvance(purchaseOrderId: 'po1', amount: 1000),
+      throwsA(isA<ArgumentError>().having((e) => e.message, 'message', ApiContract.farmerNotSyncedMessage)),
+    );
+    expect(state.advances, isEmpty);
+
+    // Đồng bộ xong thì hết chặn.
+    await store.markSynced(item.clientRequestId, 'srv-1');
+    await state.reload();
+    expect(state.isFarmerUnsynced(item.clientRequestId), isFalse);
+  });
+
+  testWidgets('nông dân vừa đồng bộ: rời danh sách chờ thì tải lại danh sách server', (t) async {
+    final store = InMemoryLocalStore();
+    final state = await makeAppState(store: store);
+    final item = await state.createFarmer(fullName: 'Lê Văn Cường', phoneNumber: '0912345678');
+    var synced = false;
+    final api = FakeApi({
+      'GET /api/app/farmers': (_) => (200, paged(synced ? [farmer('srv-1', 'Lê Văn Cường')] : [])),
+    });
+    await t.pumpWidget(await wrapFarmers(api, state: state));
+    await t.pumpAndSettle();
+    expect(find.text('Chờ đồng bộ'), findsOneWidget);
+    final before = api.requests.where((r) => r.url.path == '/api/app/farmers').length;
+
+    synced = true;
+    await store.markSynced(item.clientRequestId, 'srv-1');
+    await state.reload();
+    await t.pumpAndSettle();
+
+    expect(api.requests.where((r) => r.url.path == '/api/app/farmers').length, before + 1);
+    expect(find.text('Chờ đồng bộ'), findsNothing);
+    expect(find.text('Lê Văn Cường'), findsOneWidget);
   });
 
   testWidgets('lỗi API hiện message', (t) async {

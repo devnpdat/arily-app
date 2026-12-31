@@ -46,10 +46,17 @@ public class SyncPushItemDto
     /// </summary>
     public string? ClientRequestId { get; set; }
 
-    /// <summary><see cref="SyncItemTypes.WeighingTicket"/>, <see cref="SyncItemTypes.PurchaseAdvance"/> hoặc <see cref="SyncItemTypes.FarmerPayment"/>.</summary>
+    /// <summary>
+    /// <see cref="SyncItemTypes.WeighingTicket"/>, <see cref="SyncItemTypes.PurchaseAdvance"/>,
+    /// <see cref="SyncItemTypes.FarmerPayment"/> hoặc <see cref="SyncItemTypes.Farmer"/>.
+    /// Item Farmer được xử lý trước các loại khác trong cùng batch; kết quả vẫn trả theo thứ tự gửi.
+    /// </summary>
     public string? Type { get; set; }
 
-    /// <summary>DTO tạo sẵn có: CreateWeighingTicketDto, CreatePurchaseAdvanceDto hoặc CreateFarmerPaymentDto.</summary>
+    /// <summary>
+    /// DTO tạo sẵn có: CreateWeighingTicketDto, CreatePurchaseAdvanceDto, CreateFarmerPaymentDto
+    /// hoặc CreateUpdateFarmerDto (Farmer).
+    /// </summary>
     [DisableValidation]
     public JsonElement Payload { get; set; }
 
