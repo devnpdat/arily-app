@@ -14,6 +14,12 @@ abstract class LocalStore {
   Future<void> markSynced(String clientRequestId, String? serverId);
   Future<void> markRejected(String clientRequestId, String error);
 
+  /// Bản ghi Rejected → Pending (xoá lỗi) để gửi lại. Trả false nếu không có hoặc không ở Rejected.
+  Future<bool> resendRejected(String clientRequestId);
+
+  /// Xoá bản ghi Rejected khỏi outbox. Trả false nếu không có hoặc không ở Rejected (Pending/Synced không xoá).
+  Future<bool> deleteRejected(String clientRequestId);
+
   // ---- Cache tham chiếu (bảng: farmers, products, units, prices, scales) ----
   Future<void> upsertReference(String table, List<Map<String, dynamic>> rows);
   Future<void> deleteReference(String table, List<String> ids);

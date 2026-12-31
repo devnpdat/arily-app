@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../api/api_contract.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../../ui/rejected_actions.dart';
 import '../common/common.dart';
 import 'farmer_detail_screen.dart';
 import 'farmer_form_screen.dart';
@@ -85,11 +86,16 @@ class _FarmersScreenState extends State<FarmersScreen> {
               'address': FarmerData.fromPayload(i.payload).address ?? '',
               'pending': true,
               'rejected': i.status == OutboxStatus.rejected,
+              'item': i,
             }
     ];
   }
 
   Future<void> _open(Map<String, dynamic> f) async {
+    if (f['rejected'] == true) {
+      await showRejectedActions(context, f['item'] as OutboxItem);
+      return;
+    }
     if (f['pending'] == true) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text(ApiContract.farmerNotSyncedMessage)));
@@ -152,6 +158,7 @@ class _FarmersScreenState extends State<FarmersScreen> {
                 itemBuilder: (context, i) {
                   final f = items[i];
                   final addr = (f['address'] ?? '') as String;
+                  final rejectReason = f['rejected'] == true ? ((f['item'] as OutboxItem).error ?? '') : '';
                   return ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     title: Text('${f['fullName'] ?? ''}',
@@ -159,8 +166,9 @@ class _FarmersScreenState extends State<FarmersScreen> {
                     subtitle: Text([
                       '${f['phoneNumber'] ?? ''}',
                       if (addr.isNotEmpty) addr,
+                      if (f['rejected'] == true && rejectReason.isNotEmpty) 'Lý do: $rejectReason',
                     ].join('\n'), style: const TextStyle(fontSize: 18)),
-                    isThreeLine: addr.isNotEmpty,
+                    isThreeLine: addr.isNotEmpty || (f['rejected'] == true && rejectReason.isNotEmpty),
                     trailing: f['pending'] == true
                         ? Chip(
                             label: Text(f['rejected'] == true ? 'Bị từ chối' : ApiContract.pendingFarmerLabel,

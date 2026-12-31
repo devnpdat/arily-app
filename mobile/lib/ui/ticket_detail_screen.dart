@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../receipt/receipt_builder.dart';
 import '../receipt/receipt_printer.dart';
 import '../state/app_state.dart';
+import 'rejected_actions.dart';
 
 class TicketDetailScreen extends StatelessWidget {
   const TicketDetailScreen({super.key, required this.clientRequestId});
@@ -45,8 +46,27 @@ class TicketDetailScreen extends StatelessWidget {
               width: double.infinity,
               color: Colors.red.shade50,
               padding: const EdgeInsets.all(12),
-              child: Text('Máy chủ từ chối: ${item.error ?? ''}',
-                  style: TextStyle(fontSize: 18, color: Colors.red.shade900)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Máy chủ từ chối: ${item.error ?? ''}',
+                    style: TextStyle(fontSize: 18, color: Colors.red.shade900)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 12, runSpacing: 8, children: [
+                  FilledButton.icon(
+                    icon: const Icon(Icons.send),
+                    label: const Text('Gửi lại'),
+                    onPressed: () => runRejectedAction(context, item, RejectedAction.resent),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Bỏ phiếu này'),
+                    onPressed: () async {
+                      final nav = Navigator.of(context);
+                      final r = await runRejectedAction(context, item, RejectedAction.discarded);
+                      if (r == RejectedAction.discarded) nav.pop();
+                    },
+                  ),
+                ]),
+              ]),
             ),
           Expanded(
             child: SingleChildScrollView(

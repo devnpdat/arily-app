@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../receipt/receipt_builder.dart';
 import '../state/app_state.dart';
+import 'rejected_actions.dart';
 
 /// Danh sách tạm ứng (outbox type PurchaseAdvance) + nút tạo mới.
 class AdvanceListScreen extends StatelessWidget {
@@ -63,6 +64,7 @@ class _AdvanceTile extends StatelessWidget {
           label: Text(item.status.label, style: const TextStyle(color: Colors.white, fontSize: 16)),
           backgroundColor: color,
         ),
+        onTap: item.status == OutboxStatus.rejected ? () => showRejectedActions(context, item) : null,
       ),
     );
   }

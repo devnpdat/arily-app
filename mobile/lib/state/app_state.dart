@@ -274,6 +274,40 @@ class AppState extends ChangeNotifier {
     return item;
   }
 
+  /// Phiếu chưa đồng bộ (tạm ứng, khoản trả) đang dùng id tạm [farmerTempId] của nông dân tạo offline.
+  List<OutboxItem> dependentsOfFarmer(String farmerTempId) => [
+        for (final a in advances)
+          if (a.status != OutboxStatus.synced && PurchaseAdvanceData.fromPayload(a.payload).farmerId == farmerTempId)
+            a,
+        for (final p in payments)
+          if (p.status != OutboxStatus.synced && FarmerPaymentData.fromPayload(p.payload).farmerId == farmerTempId)
+            p,
+      ];
+
+  /// Đưa bản ghi bị từ chối về Pending rồi đồng bộ lại (W-18 #3). Trả false nếu bản ghi không còn ở Rejected.
+  Future<bool> resendRejected(String clientRequestId) async {
+    final ok = await store.resendRejected(clientRequestId);
+    await reload();
+    if (ok && online && loggedIn) unawaited(syncNow());
+    return ok;
+  }
+
+  /// Bỏ bản ghi bị từ chối khỏi outbox (W-18 #3). Nông dân tạo offline còn phiếu khác dùng id tạm của họ
+  /// thì không cho bỏ: ném [ArgumentError] kèm lý do. Trả false nếu bản ghi không còn ở Rejected.
+  Future<bool> discardRejected(String clientRequestId) async {
+    final item = await store.getOutbox(clientRequestId);
+    if (item != null && item.type == ApiContract.typeFarmer) {
+      final deps = dependentsOfFarmer(clientRequestId);
+      if (deps.isNotEmpty) {
+        throw ArgumentError('Còn ${deps.length} phiếu tạm ứng / trả tiền chưa gửi của nông dân này. '
+            'Bỏ các phiếu đó trước rồi mới bỏ nông dân.');
+      }
+    }
+    final ok = await store.deleteRejected(clientRequestId);
+    await reload();
+    return ok;
+  }
+
   /// Khoản trả đang chờ gửi / bị từ chối của một nông dân (hiển thị trên màn công nợ).
   List<OutboxItem> unsyncedPaymentsOf(String farmerId) => [
         for (final p in payments)
@@ -325,28 +359,41 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// syncNow() được gọi khi đang có lượt chạy: chạy thêm 1 lượt sau khi lượt hiện tại xong (W-18 #5).
+  bool _syncAgain = false;
+
   Future<void> syncNow() async {
-    if (syncing || !loggedIn) return;
+    if (!loggedIn) return;
+    if (syncing) {
+      _syncAgain = true;
+      return;
+    }
     syncing = true;
     notifyListeners();
     try {
-      final report = await runner.run();
-      if (report == null) return;
-      if (report.needsLogin) {
-        lastSyncMessage = 'Hết phiên đăng nhập, cần đăng nhập lại';
-      } else if (report.ok) {
-        lastSyncMessage = 'Đã đồng bộ';
-      } else {
-        lastSyncMessage = report.message ?? 'Đồng bộ lỗi, sẽ thử lại';
-      }
-      _retryTimer?.cancel();
-      if (report.shouldRetry) {
-        _retryTimer = Timer(runner.nextDelay, () {
-          if (online) syncNow();
-        });
-      }
-      await reload();
+      do {
+        _syncAgain = false;
+        final report = await runner.run();
+        if (report == null) break;
+        if (report.needsLogin) {
+          lastSyncMessage = 'Hết phiên đăng nhập, cần đăng nhập lại';
+        } else if (report.ok) {
+          lastSyncMessage = 'Đã đồng bộ';
+        } else {
+          lastSyncMessage = report.message ?? 'Đồng bộ lỗi, sẽ thử lại';
+        }
+        _retryTimer?.cancel();
+        if (report.shouldRetry) {
+          _retryTimer = Timer(runner.nextDelay, () {
+            if (online) syncNow();
+          });
+        }
+        await reload();
+        // Lỗi mạng/server đã có hẹn giờ thử lại, hết phiên thì chạy lại cũng vô ích.
+        if (report.shouldRetry || report.needsLogin) break;
+      } while (_syncAgain && loggedIn);
     } finally {
+      _syncAgain = false;
       syncing = false;
       notifyListeners();
     }

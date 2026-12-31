@@ -110,6 +110,25 @@ class SqliteLocalStore implements LocalStore {
         whereArgs: [id],
       );
 
+  @override
+  Future<bool> resendRejected(String id) async =>
+      await _db.update(
+        'outbox',
+        {'status': OutboxStatus.pending.wire, 'error': null},
+        where: 'clientRequestId = ? AND status = ?',
+        whereArgs: [id, OutboxStatus.rejected.wire],
+      ) >
+      0;
+
+  @override
+  Future<bool> deleteRejected(String id) async =>
+      await _db.delete(
+        'outbox',
+        where: 'clientRequestId = ? AND status = ?',
+        whereArgs: [id, OutboxStatus.rejected.wire],
+      ) >
+      0;
+
   // ---- Cache tham chiếu ----
 
   @override

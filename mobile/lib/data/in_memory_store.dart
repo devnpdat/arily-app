@@ -49,6 +49,22 @@ class InMemoryLocalStore implements LocalStore {
   }
 
   @override
+  Future<bool> resendRejected(String id) async {
+    final cur = _outbox[id];
+    if (cur == null || cur.status != OutboxStatus.rejected) return false;
+    _outbox[id] = cur.copyWith(status: OutboxStatus.pending, clearError: true);
+    return true;
+  }
+
+  @override
+  Future<bool> deleteRejected(String id) async {
+    final cur = _outbox[id];
+    if (cur == null || cur.status != OutboxStatus.rejected) return false;
+    _outbox.remove(id);
+    return true;
+  }
+
+  @override
   Future<void> upsertReference(String table, List<Map<String, dynamic>> rows) async {
     final t = _ref.putIfAbsent(table, () => {});
     for (final r in rows) {

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../api/api_contract.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../../ui/rejected_actions.dart';
 import '../common/common.dart';
 import 'payment_form_screen.dart';
 
@@ -88,6 +89,7 @@ class _FarmerDebtScreenState extends State<FarmerDebtScreen> {
                 style: const TextStyle(fontSize: 18),
               ),
               isThreeLine: true,
+              onTap: p.status == OutboxStatus.rejected ? () => showRejectedActions(context, p) : null,
             ),
           ),
       ];
