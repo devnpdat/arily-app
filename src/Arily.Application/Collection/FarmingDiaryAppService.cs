@@ -61,6 +61,7 @@ public class FarmingDiaryAppService : ArilyAppService, IFarmingDiaryAppService
     [Authorize(ArilyPermissions.FarmingDiary.Export)]
     public async Task<IRemoteStreamContent> ExportGrowingAreaRecordCsvAsync(ExportGrowingAreaRecordInput input)
     {
+        await EnsureCanExportAsync();
         EnsureRange(input.From, input.To);
 
         var gardens = (await _gardenRepository.GetQueryableAsync()).Where(x => x.Id == input.GardenId);

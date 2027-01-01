@@ -28,6 +28,7 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
     private readonly IRepository<Arily.Crm.Farmer, Guid> _farmerRepository;
     private readonly IRepository<Arily.Catalog.Product, Guid> _productRepository;
     private readonly Volo.Abp.MultiTenancy.ITenantStore _tenantStore;
+    private readonly Arily.Plans.PlanLimitChecker _planLimitChecker;
 
     public WeighingTicketAppService(
         IRepository<WeighingTicket, Guid> weighingTicketRepository,
@@ -38,8 +39,10 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
         IRepository<Arily.Scales.Scale, Guid> scaleRepository,
         IRepository<Arily.Crm.Farmer, Guid> farmerRepository,
         IRepository<Arily.Catalog.Product, Guid> productRepository,
-        Volo.Abp.MultiTenancy.ITenantStore tenantStore)
+        Volo.Abp.MultiTenancy.ITenantStore tenantStore,
+        Arily.Plans.PlanLimitChecker planLimitChecker)
     {
+        _planLimitChecker = planLimitChecker;
         _farmerRepository = farmerRepository;
         _productRepository = productRepository;
         _tenantStore = tenantStore;
@@ -160,6 +163,9 @@ public class WeighingTicketAppService : ArilyAppService, IWeighingTicketAppServi
         }
 
         PurchaseOrderGuard.EnsureOpenForDocuments(order);
+
+        // Giới hạn gói cước (W-15): sau bước idempotency để request gửi lại của phiếu đã có không bị chặn; host được miễn.
+        await _planLimitChecker.EnsureCanCreateTicketAsync();
 
         // Quy đổi sang kg TRƯỚC khi tạo entity; từ đây trở xuống mọi thứ dùng kg.
         // Gross ≤ 0, Tare < 0, Tare ≥ Gross do WeighingTicket.SetWeights kiểm tra (mã lỗi sẵn có).

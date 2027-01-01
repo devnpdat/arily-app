@@ -197,6 +197,7 @@ public class ArilyHttpApiHostModule : AbpModule
         var tracePermitLimit = int.TryParse(configuration["App:LotTrace:RateLimitPerMinute"], out var traceConfigured) && traceConfigured > 0
             ? traceConfigured
             : 300;
+        var signupPermitLimit = Arily.Controllers.Plans.SignupRateLimit.GetPermitLimit(configuration);
         // Giới hạn POST theo từng link: mặc định 30 lần / 10 phút (App:FarmerPortal:PostLimitPerLink, PostWindowMinutes).
         var postPermitLimit = int.TryParse(configuration["App:FarmerPortal:PostLimitPerLink"], out var postConfigured) && postConfigured > 0
             ? postConfigured
@@ -226,6 +227,9 @@ public class ArilyHttpApiHostModule : AbpModule
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0
                     }));
+            // Đăng ký tenant công khai (W-15): hạn mức theo IP, cấu hình bằng App:Signup:RateLimitPerMinute (mặc định 5).
+            options.AddPolicy(Arily.Controllers.Plans.SignupController.PolicyName, httpContext =>
+                Arily.Controllers.Plans.SignupRateLimit.CreatePartition(httpContext, signupPermitLimit));
             // Giới hạn thứ hai: POST dưới /f/{token} theo từng link (khoá = SHA-256 của token), chống lạm dụng từ nhiều IP.
             // Dùng GlobalLimiter để chạy cùng policy theo IP của controller (policy ở action sẽ ghi đè policy ở class).
             options.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<Microsoft.AspNetCore.Http.HttpContext, string>(httpContext =>

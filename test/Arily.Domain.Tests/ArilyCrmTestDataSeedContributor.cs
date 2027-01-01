@@ -31,6 +31,12 @@ public class ArilyCrmTestDataSeedContributor : IDataSeedContributor, ITransientD
 
     public async Task SeedAsync(DataSeedContext context)
     {
+        // ID cố định: chỉ seed cho host; seed lại cho tenant mới (vd. signup) sẽ trùng khoá chính.
+        if (context.TenantId != null)
+        {
+            return;
+        }
+
         await SeedFarmersAsync(context.TenantId);
         await SeedCustomersAsync(context.TenantId);
     }

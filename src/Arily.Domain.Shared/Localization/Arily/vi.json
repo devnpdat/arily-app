@@ -332,6 +332,17 @@
     "LossReason:MOISTURE": "Giảm độ ẩm",
     "LossReason:SPILL": "Rơi vãi, đổ vỡ",
     "LossReason:DAMAGED": "Hư hỏng, mốc",
-    "LossReason:OTHER": "Lý do khác"
+    "LossReason:OTHER": "Lý do khác",
+    "Arily:Plan:MaxUsersReached": "Gói cước hiện tại cho phép tối đa {Max} người dùng. Nâng cấp gói để thêm người dùng.",
+    "Arily:Plan:MaxTicketsReached": "Gói cước hiện tại cho phép tối đa {Max} phiếu cân mỗi tháng. Nâng cấp gói để tiếp tục.",
+    "Arily:Plan:NotFound": "Không tìm thấy gói cước. Gói hợp lệ: Trial, Basic, Pro.",
+    "Arily:Plan:TenantNotFound": "Không tìm thấy tenant.",
+    "Arily:Plan:HostOnly": "Chỉ quản trị host mới được đổi gói cước.",
+    "Arily:Plan:ExportNotAllowed": "Gói cước hiện tại không cho phép xuất file. Nâng cấp gói để dùng tính năng này.",
+    "Arily:Signup:FieldInvalid": "Thông tin đăng ký thiếu hoặc quá dài.",
+    "Arily:Signup:PhoneInvalid": "Số điện thoại không phải số di động Việt Nam hợp lệ.",
+    "Arily:Signup:EmailInvalid": "Địa chỉ email không hợp lệ.",
+    "Arily:Signup:PasswordInvalid": "Mật khẩu không đạt chính sách mật khẩu.",
+    "Arily:Signup:AlreadyRegistered": "Số điện thoại hoặc email này đã được đăng ký."
   }
 }

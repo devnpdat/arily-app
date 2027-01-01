@@ -31,8 +31,10 @@ public class FeatureController : ArilyController
     }
 
     [HttpPut]
+    [Authorize(Roles = "admin")]
     public async Task UpdateAsync([FromQuery] string providerName, [FromQuery] string? providerKey, [FromBody] UpdateFeaturesDto input)
     {
+        EnsureHostOnly();
         _logger.LogInformation("UpdateFeatures: providerName={ProviderName} providerKey={ProviderKey}", providerName, providerKey);
         await _featureAppService.UpdateAsync(providerName, providerKey, input);
     }
@@ -41,7 +43,18 @@ public class FeatureController : ArilyController
     [Authorize(Roles = "admin")]
     public async Task DeleteAsync([FromQuery] string providerName, [FromQuery] string? providerKey)
     {
+        EnsureHostOnly();
         _logger.LogInformation("DeleteFeatures: providerName={ProviderName} providerKey={ProviderKey}", providerName, providerKey);
         await _featureAppService.DeleteAsync(providerName, providerKey);
+    }
+
+    /// <summary>
+    /// Gói cước nằm trong FeatureValues (W-15), nên tenant không được ghi/xoá feature để tự nâng gói. Chỉ host được ghi.
+    /// Đọc (GET) vẫn mở cho tenant.
+    /// </summary>
+    private void EnsureHostOnly()
+    {
+        if (CurrentTenant.Id != null)
+            throw new Volo.Abp.Authorization.AbpAuthorizationException("Chỉ quản trị host mới được thay đổi tính năng/gói cước.");
     }
 }

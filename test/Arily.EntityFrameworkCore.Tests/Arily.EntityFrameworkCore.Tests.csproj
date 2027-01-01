@@ -11,6 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Arily.EntityFrameworkCore\Arily.EntityFrameworkCore.csproj" />
     <ProjectReference Include="..\Arily.Application.Tests\Arily.Application.Tests.csproj" />
+    <!-- Chỉ để unit test SignupController / SignupRateLimit (W-15); không thêm package. -->
+    <ProjectReference Include="..\..\src\Arily.HttpApi\Arily.HttpApi.csproj" />
     <PackageReference Include="Volo.Abp.EntityFrameworkCore.Sqlite" Version="9.2.0" />
   </ItemGroup>
 

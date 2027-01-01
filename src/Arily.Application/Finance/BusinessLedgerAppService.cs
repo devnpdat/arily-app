@@ -153,6 +153,7 @@ public class BusinessLedgerAppService : ArilyAppService, IBusinessLedgerAppServi
 
     public async Task<IRemoteStreamContent> ExportCsvAsync(DateOnly? from, DateOnly? to)
     {
+        await EnsureCanExportAsync();
         var (fromDate, toDate) = ResolveRange(from, to);
         var (startUtc, endUtc) = ToUtcRange(fromDate, toDate);
 

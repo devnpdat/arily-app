@@ -282,4 +282,17 @@ public static class ArilyDomainErrorCodes
     public const string CreditStatementAlreadyRevoked = "Arily:CreditStatement:AlreadyRevoked";
     public const string CreditStatementRevokeReasonRequired = "Arily:CreditStatement:RevokeReasonRequired";
     public const string CreditStatementSigningKeyMissing = "Arily:CreditStatement:SigningKeyMissing";
+
+    // W-15: gói cước và đăng ký tenant
+    public const string PlanMaxUsersReached = "Arily:Plan:MaxUsersReached";
+    public const string PlanMaxTicketsReached = "Arily:Plan:MaxTicketsReached";
+    public const string PlanNotFound = "Arily:Plan:NotFound";
+    public const string PlanTenantNotFound = "Arily:Plan:TenantNotFound";
+    public const string PlanHostOnly = "Arily:Plan:HostOnly";
+    public const string PlanExportNotAllowed = "Arily:Plan:ExportNotAllowed";
+    public const string SignupFieldInvalid = "Arily:Signup:FieldInvalid";
+    public const string SignupPhoneInvalid = "Arily:Signup:PhoneInvalid";
+    public const string SignupEmailInvalid = "Arily:Signup:EmailInvalid";
+    public const string SignupPasswordInvalid = "Arily:Signup:PasswordInvalid";
+    public const string SignupAlreadyRegistered = "Arily:Signup:AlreadyRegistered";
 }

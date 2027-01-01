@@ -154,6 +154,7 @@ public class PurchaseStatementAppService : ArilyAppService, IPurchaseStatementAp
     [Authorize(ArilyPermissions.PurchaseStatements.Export)]
     public async Task<IRemoteStreamContent> ExportCsvAsync(Guid id)
     {
+        await EnsureCanExportAsync();
         var dto = await GetAsync(id);
         return PurchaseStatementExporter.ToCsv(dto);
     }

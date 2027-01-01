@@ -331,6 +331,17 @@
     "LossReason:MOISTURE": "Moisture loss",
     "LossReason:SPILL": "Spillage",
     "LossReason:DAMAGED": "Damaged",
-    "LossReason:OTHER": "Other"
+    "LossReason:OTHER": "Other",
+    "Arily:Plan:MaxUsersReached": "Your plan allows at most {Max} users. Upgrade the plan to add more.",
+    "Arily:Plan:MaxTicketsReached": "Your plan allows at most {Max} weighing tickets per month. Upgrade the plan to continue.",
+    "Arily:Plan:NotFound": "Plan not found. Valid plans: Trial, Basic, Pro.",
+    "Arily:Plan:TenantNotFound": "Tenant not found.",
+    "Arily:Plan:HostOnly": "Only the host administrator can change a plan.",
+    "Arily:Plan:ExportNotAllowed": "Your plan does not include file export. Upgrade the plan to use this feature.",
+    "Arily:Signup:FieldInvalid": "A required signup field is missing or too long.",
+    "Arily:Signup:PhoneInvalid": "The phone number is not a valid Vietnamese mobile number.",
+    "Arily:Signup:EmailInvalid": "The email address is not valid.",
+    "Arily:Signup:PasswordInvalid": "The password does not meet the password policy.",
+    "Arily:Signup:AlreadyRegistered": "This phone number or email is already registered."
   }
 }

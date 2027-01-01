@@ -183,6 +183,7 @@ public class FarmerGardenAppService : ArilyAppService, IFarmerGardenAppService
 
     public async Task<IRemoteStreamContent> ExportMissingLocationCsvAsync(GetMissingLocationGardensInput input)
     {
+        await EnsureCanExportAsync();
         var query = await BuildMissingLocationQueryAsync(input.ProductCategoryId);
         var rows = await AsyncExecuter.ToListAsync(query.Take(MaxExportRows));
 
