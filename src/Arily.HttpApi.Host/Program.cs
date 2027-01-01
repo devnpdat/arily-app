@@ -24,7 +24,9 @@ public class Program
         var env = (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "production").ToLower();
         var indexFormat = $"arily-logs-{env}-{{0:yyyy.MM.dd}}";
 
-        Log.Logger = new LoggerConfiguration()
+        var esEnabled = configuration.GetValue<bool>("App:Elasticsearch:Enabled");
+
+        var loggerConfiguration = new LoggerConfiguration()
             .MinimumLevel.Information()
             .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
             .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
@@ -33,8 +35,12 @@ public class Program
             .Enrich.WithProperty("Application", "Arily")
             .Enrich.WithProperty("Environment", Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production")
             .WriteTo.Async(c => c.File("Logs/logs.txt"))
-            .WriteTo.Async(c => c.Console())
-            .WriteTo.Async(c => c.Elasticsearch(new ElasticsearchSinkOptions(new Uri(esUrl))
+            .WriteTo.Async(c => c.Console());
+
+        // Sink Elasticsearch chỉ gắn khi App:Elasticsearch:Enabled=true (mặc định tắt).
+        if (esEnabled)
+        {
+            loggerConfiguration.WriteTo.Async(c => c.Elasticsearch(new ElasticsearchSinkOptions(new Uri(esUrl))
             {
                 IndexFormat = indexFormat,
                 AutoRegisterTemplate = true,
@@ -44,8 +50,10 @@ public class Program
                 FailureCallback = (logEvent, ex) =>
                     Console.WriteLine($"[Serilog ES] Failed to write log: {ex?.Message}"),
                 EmitEventFailure = EmitEventFailureHandling.WriteToSelfLog
-            }))
-            .CreateLogger();
+            }));
+        }
+
+        Log.Logger = loggerConfiguration.CreateLogger();
 
         try
         {

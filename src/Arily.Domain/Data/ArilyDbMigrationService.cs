@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Volo.Abp;
 using Volo.Abp.Data;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Identity;
@@ -23,13 +24,16 @@ public class ArilyDbMigrationService : ITransientDependency
     private readonly IEnumerable<IArilyDbSchemaMigrator> _dbSchemaMigrators;
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentTenant _currentTenant;
+    private readonly IAbpHostEnvironment _environment;
 
     public ArilyDbMigrationService(
         IDataSeeder dataSeeder,
         IEnumerable<IArilyDbSchemaMigrator> dbSchemaMigrators,
         ITenantRepository tenantRepository,
-        ICurrentTenant currentTenant)
+        ICurrentTenant currentTenant,
+        IAbpHostEnvironment environment)
     {
+        _environment = environment;
         _dataSeeder = dataSeeder;
         _dbSchemaMigrators = dbSchemaMigrators;
         _tenantRepository = tenantRepository;
@@ -102,8 +106,30 @@ public class ArilyDbMigrationService : ITransientDependency
 
         await _dataSeeder.SeedAsync(new DataSeedContext(tenant?.Id)
             .WithProperty(IdentityDataSeedContributor.AdminEmailPropertyName, IdentityDataSeedContributor.AdminEmailDefaultValue)
-            .WithProperty(IdentityDataSeedContributor.AdminPasswordPropertyName, IdentityDataSeedContributor.AdminPasswordDefaultValue)
+            .WithProperty(IdentityDataSeedContributor.AdminPasswordPropertyName, ResolveAdminPassword())
         );
+    }
+
+    // Development: giữ mật khẩu mặc định ABP (chỉ dùng local).
+    // Ngoài Development: lấy từ ARILY_ADMIN_PASSWORD; thiếu thì dùng mật khẩu ngẫu nhiên
+    // (không bao giờ seed 1q2w3E*), admin phải đặt lại mật khẩu sau.
+    private string ResolveAdminPassword()
+    {
+        if (_environment.IsDevelopment())
+        {
+            return IdentityDataSeedContributor.AdminPasswordDefaultValue;
+        }
+
+        var fromEnv = Environment.GetEnvironmentVariable("ARILY_ADMIN_PASSWORD");
+        if (!string.IsNullOrWhiteSpace(fromEnv))
+        {
+            return fromEnv;
+        }
+
+        Logger.LogWarning(
+            "Thiếu biến môi trường ARILY_ADMIN_PASSWORD: không seed mật khẩu mặc định, admin được tạo với mật khẩu ngẫu nhiên (cần đặt lại).");
+        var bytes = System.Security.Cryptography.RandomNumberGenerator.GetBytes(24);
+        return "Aa1!" + Convert.ToBase64String(bytes);
     }
 
     private bool AddInitialMigrationIfNotExist()

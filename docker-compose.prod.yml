@@ -1,0 +1,102 @@
+# Chạy: docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+# Mọi mật khẩu/khoá lấy từ .env (xem .env.example).
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:-Arily}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?}"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  migrator:
+    build:
+      context: .
+      target: migrator
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB:-Arily};User ID=${POSTGRES_USER:?};Password=${POSTGRES_PASSWORD:?};
+      ARILY_ADMIN_PASSWORD: ${ARILY_ADMIN_PASSWORD:-}
+      ARILY_PII_ENC_KEY: ${ARILY_PII_ENC_KEY:?}
+      ARILY_PII_INDEX_KEY: ${ARILY_PII_INDEX_KEY:?}
+      Arily__Pii__HmacKey: ${ARILY_PII_HMAC_KEY:?}
+      OpenIddict__Applications__Arily_Swagger__RootUrl: ${APP_SELF_URL:?}
+
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+    ports:
+      - "${API_PORT:-8080}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB:-Arily};User ID=${POSTGRES_USER:?};Password=${POSTGRES_PASSWORD:?};
+      Redis__Configuration: redis:6379,password=${REDIS_PASSWORD:?}
+      StringEncryption__DefaultPassPhrase: ${STRING_ENCRYPTION_PASSPHRASE:?}
+      ARILY_PII_ENC_KEY: ${ARILY_PII_ENC_KEY:?}
+      ARILY_PII_INDEX_KEY: ${ARILY_PII_INDEX_KEY:?}
+      Arily__Pii__HmacKey: ${ARILY_PII_HMAC_KEY:?}
+      App__SelfUrl: ${APP_SELF_URL:?}
+      App__CorsOrigins: ${APP_CORS_ORIGINS:?}
+      AuthServer__Authority: ${AUTH_AUTHORITY:?}
+      App__Elasticsearch__Enabled: "false"
+      App__ElasticApm__Enabled: "false"
+    healthcheck:
+      # Image runtime không có curl; kiểm tra cổng TCP bằng bash.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:

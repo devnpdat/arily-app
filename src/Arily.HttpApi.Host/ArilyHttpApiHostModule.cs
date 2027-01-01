@@ -20,6 +20,7 @@ using Volo.Abp.AspNetCore.Mvc.UI.Theme.Basic;
 using Volo.Abp.AspNetCore.Serilog;
 using Arily.Auditing;
 using Arily.Elasticsearch;
+using Serilog;
 using Arily.Interceptor;
 using Elastic.Apm.NetCoreAll;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -76,8 +77,40 @@ public class ArilyHttpApiHostModule : AbpModule
         ConfigureSwaggerServices(context, configuration);
 
         context.Services.AddHttpClient();
-        context.Services.AddHostedService<ElasticsearchSetupService>();
-        context.Services.AddAllElasticApm();
+
+        // Elasticsearch / Elastic APM: mặc định TẮT, bật bằng App:Elasticsearch:Enabled / App:ElasticApm:Enabled
+        if (configuration.GetValue<bool>("App:Elasticsearch:Enabled"))
+        {
+            context.Services.AddHostedService<ElasticsearchSetupService>();
+        }
+
+        if (configuration.GetValue<bool>("App:ElasticApm:Enabled"))
+        {
+            context.Services.AddAllElasticApm();
+        }
+
+        WarnMissingProductionSettings(configuration);
+    }
+
+    // Ngoài Development: cảnh báo rõ khi thiếu cấu hình bắt buộc qua biến môi trường.
+    private static void WarnMissingProductionSettings(IConfiguration configuration)
+    {
+        var env = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production";
+        if (string.Equals(env, "Development", StringComparison.OrdinalIgnoreCase)) return;
+
+        var required = new[]
+        {
+            "App:SelfUrl", "App:CorsOrigins", "AuthServer:Authority",
+            "ConnectionStrings:Default", "Redis:Configuration", "StringEncryption:DefaultPassPhrase"
+        };
+        foreach (var key in required)
+        {
+            if (string.IsNullOrWhiteSpace(configuration[key]))
+            {
+                Log.Warning("Thiếu cấu hình {Key} (biến môi trường {EnvVar}). Cần đặt trước khi chạy ngoài Development.",
+                    key, key.Replace(":", "__"));
+            }
+        }
     }
 
     private static void ConfigureRedis(ServiceConfigurationContext context, IConfiguration configuration)

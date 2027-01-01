@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/Logs/
+**/node_modules/
+**/appsettings.secrets.json
+**/appsettings.Development.json
+.git/
+.env
+.env.*
+!.env.example
+mobile/
+docs/
+*.md

@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using OpenIddict.Abstractions;
 using Volo.Abp;
 using Volo.Abp.Authorization.Permissions;
@@ -30,6 +32,8 @@ public class OpenIddictDataSeedContributor : IDataSeedContributor, ITransientDep
     private readonly IOpenIddictScopeManager _scopeManager;
     private readonly IPermissionDataSeeder _permissionDataSeeder;
     private readonly IStringLocalizer<OpenIddictResponse> L;
+
+    public ILogger<OpenIddictDataSeedContributor> Logger { get; set; } = NullLogger<OpenIddictDataSeedContributor>.Instance;
 
     public OpenIddictDataSeedContributor(
         IConfiguration configuration,
@@ -127,6 +131,15 @@ public class OpenIddictDataSeedContributor : IDataSeedContributor, ITransientDep
         if (!swaggerClientId.IsNullOrWhiteSpace())
         {
             var swaggerRootUrl = configurationSection["Arily_Swagger:RootUrl"]?.TrimEnd('/');
+
+            // RootUrl rỗng → redirect URI "/swagger/..." không tuyệt đối, CreateApplicationAsync sẽ ném InvalidRedirectUri.
+            // Bỏ qua client Swagger thay vì làm hỏng cả lượt seed (đặt OpenIddict__Applications__Arily_Swagger__RootUrl để tạo).
+            if (swaggerRootUrl.IsNullOrWhiteSpace())
+            {
+                Logger.LogWarning(
+                    "Bỏ qua tạo client {ClientId}: thiếu OpenIddict:Applications:Arily_Swagger:RootUrl.", swaggerClientId);
+                return;
+            }
 
             await CreateApplicationAsync(
                 name: swaggerClientId!,

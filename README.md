@@ -22,28 +22,30 @@ dotnet tool install --global dotnet-ef
 
 ## Khởi động nhanh
 
-### 1. Chạy infrastructure (Docker)
+### 1. Chạy infrastructure (Docker, chỉ dùng local)
 
 ```bash
-docker compose up -d
+docker compose up -d                                  # Postgres, Redis, MinIO
+docker compose --profile observability up -d          # thêm Elasticsearch, Kibana, APM (tuỳ chọn)
+docker compose --profile kafka up -d                  # thêm Zookeeper, Kafka, Kafka UI (tuỳ chọn)
 ```
 
-Các services được khởi động:
+> Các mật khẩu dưới đây là **giá trị mặc định chỉ dùng local** (`docker-compose.yml` dùng `${VAR:-mặc định}`, ghi đè được bằng biến môi trường). Không dùng cho môi trường thật; production xem mục [Chạy production bằng docker compose](#chạy-production-bằng-docker-compose).
 
-| Service | URL / Port | Thông tin |
+| Service | URL / Port | Thông tin (chỉ local) |
 |---------|-----------|-----------|
 | PostgreSQL | `localhost:5432` | DB: `Arily`, User: `root`, Pass: `myPassword` |
 | Redis | `localhost:6379` | — |
-| Elasticsearch | `localhost:9200` | — |
-| Kibana | `localhost:5601` | UI cho Elasticsearch |
-| Kafka | `localhost:9092` | — |
-| Kafka UI | `localhost:8080` | UI quản lý Kafka topics |
+| Elasticsearch | `localhost:9200` | profile `observability` |
+| Kibana | `localhost:5601` | UI cho Elasticsearch, profile `observability` |
+| Kafka | `localhost:9092` | profile `kafka` |
+| Kafka UI | `localhost:8080` | UI quản lý Kafka topics, profile `kafka` |
 | MinIO | `localhost:9000` / `9001` | User: `arily_minio`, Pass: `arily_minio_secret` |
 
 ### 2. Chạy migration & seed data
 
 ```bash
-dotnet run --project src/Arily.DbMigrator
+DOTNET_ENVIRONMENT=Development dotnet run --project src/Arily.DbMigrator
 ```
 
 > Log bình thường khi chạy lần đầu: EF Core sẽ báo lỗi `__EFMigrationsHistory` không tồn tại rồi tự tạo — không phải lỗi thật. Chờ đến dòng `Successfully completed all database migrations.`
@@ -57,7 +59,47 @@ dotnet run --project src/Arily.HttpApi.Host
 API chạy tại: `https://localhost:44379`
 Swagger UI: `https://localhost:44379/swagger`
 
-Tài khoản mặc định: `admin` / `1q2w3E*`
+Tài khoản mặc định (chỉ khi chạy Development): `admin` / `1q2w3E*`
+
+---
+
+## Chạy production bằng docker compose
+
+1. Tạo file `.env` từ mẫu rồi điền giá trị thật. **Không commit `.env`** (đã có trong `.gitignore`/`.dockerignore`).
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Các cấu hình bắt buộc. `docker-compose.prod.yml` dựng chúng từ `.env`; thiếu biến nào thì compose báo lỗi và dừng.
+
+   | Cấu hình trong app | Lấy từ biến `.env` |
+   |---|---|
+   | `ConnectionStrings__Default` | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` |
+   | `Redis__Configuration` | `REDIS_PASSWORD` |
+   | `StringEncryption__DefaultPassPhrase` | `STRING_ENCRYPTION_PASSPHRASE` |
+   | `ARILY_ADMIN_PASSWORD` (mật khẩu admin seed) | `ARILY_ADMIN_PASSWORD` |
+   | `OpenIddict__Applications__Arily_Swagger__RootUrl`, `App__SelfUrl` | `APP_SELF_URL` |
+   | `App__CorsOrigins` (nhiều origin cách nhau bằng dấu phẩy) | `APP_CORS_ORIGINS` |
+   | `AuthServer__Authority` | `AUTH_AUTHORITY` |
+   | `ARILY_PII_ENC_KEY`, `ARILY_PII_INDEX_KEY` (khoá PII, `openssl rand -base64 32`) | cùng tên |
+   | `Arily__Pii__HmacKey` (khoá HMAC PII, `openssl rand -base64 32`, khác 2 khoá ENC/INDEX) | `ARILY_PII_HMAC_KEY` |
+   | MinIO | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` |
+
+   - Thiếu `ARILY_ADMIN_PASSWORD` thì admin được tạo với mật khẩu ngẫu nhiên, không bao giờ là `1q2w3E*`.
+   - Thiếu `RootUrl` của Swagger thì migrator bỏ qua client `Arily_Swagger`.
+   - Khoá PII (kể cả `ARILY_PII_HMAC_KEY`) và `STRING_ENCRYPTION_PASSPHRASE` phải giữ cố định sau khi đã có dữ liệu.
+
+3. Chạy migrator trước, rồi mới chạy api:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env up -d --build postgres redis minio
+   docker compose -f docker-compose.prod.yml --env-file .env run --rm migrator   # phải exit 0
+   docker compose -f docker-compose.prod.yml --env-file .env up -d api
+   ```
+
+   - `api` phụ thuộc `migrator` (`service_completed_successfully`), nên `up -d api` sẽ chạy lại migrator một lần nữa. Migrator idempotent nên việc này không ảnh hưởng.
+   - Postgres và Redis không publish cổng ra host. Chỉ `api` publish cổng `${API_PORT:-8080}`, cần đặt sau reverse proxy có HTTPS.
 
 ---
 
@@ -127,8 +169,9 @@ Arily.SalesOrders      → .Create / .Edit / .Delete
 
 Dùng **OpenIddict** (OAuth2 / JWT).
 
-Tài khoản mặc định sau khi seed:
+Tài khoản mặc định sau khi seed (chỉ Development):
 - Admin: `admin` / `1q2w3E*`
+- Ngoài Development: mật khẩu admin lấy từ `ARILY_ADMIN_PASSWORD`.
 
 Swagger UI hỗ trợ đăng nhập OAuth2 trực tiếp.
 
