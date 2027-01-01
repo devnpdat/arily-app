@@ -70,6 +70,43 @@ public class FarmerPaymentTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Same_ClientRequestId_Same_Content_Should_Return_Existing()
+    {
+        var (farmerId, _) = await CreateFarmerWithTicketAsync("DUP1");
+        var input = NewPayment(farmerId, 500_000);
+        input.ClientRequestId = "pay-dup-1";
+
+        var first = await _paymentAppService.CreateAsync(input);
+        var second = await _paymentAppService.CreateAsync(input);
+
+        second.Id.ShouldBe(first.Id);
+        (await GetRowsAsync(farmerId)).Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Same_ClientRequestId_Different_Content_Should_Conflict()
+    {
+        var (farmerId, _) = await CreateFarmerWithTicketAsync("DUP2");
+        var (otherFarmerId, _) = await CreateFarmerWithTicketAsync("DUP2B");
+        var input = NewPayment(farmerId, 500_000);
+        input.ClientRequestId = "pay-dup-2";
+        await _paymentAppService.CreateAsync(input);
+
+        var otherAmount = NewPayment(farmerId, 600_000);
+        otherAmount.ClientRequestId = "pay-dup-2";
+        var ex1 = await Should.ThrowAsync<BusinessException>(() => _paymentAppService.CreateAsync(otherAmount));
+        ex1.Code.ShouldBe(ArilyDomainErrorCodes.FarmerPaymentClientRequestConflict);
+
+        var otherFarmer = NewPayment(otherFarmerId, 500_000);
+        otherFarmer.ClientRequestId = "pay-dup-2";
+        var ex2 = await Should.ThrowAsync<BusinessException>(() => _paymentAppService.CreateAsync(otherFarmer));
+        ex2.Code.ShouldBe(ArilyDomainErrorCodes.FarmerPaymentClientRequestConflict);
+
+        (await GetRowsAsync(farmerId)).Count.ShouldBe(2);
+        (await GetRowsAsync(otherFarmerId)).Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Payment_With_Non_Positive_Amount_Should_Throw_BusinessException()
     {
         var (farmerId, _) = await CreateFarmerWithTicketAsync("C");

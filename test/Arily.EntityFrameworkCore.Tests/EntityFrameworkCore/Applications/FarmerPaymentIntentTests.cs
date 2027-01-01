@@ -221,6 +221,56 @@ public class FarmerPaymentIntentTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Delete_Payment_Created_By_VietQr_Should_Be_Blocked_And_Ledger_Unchanged()
+    {
+        var farmerId = await CreateFarmerWithDebtAsync("DQR");
+        await _accountService.CreateAsync(NewAccount(farmerId));
+        var intent = await _intentService.CreateAsync(NewIntent(farmerId, 1_000_000, "req-dqr"));
+        var confirmed = await _intentService.ConfirmAsync(intent.Id, new ConfirmFarmerPaymentIntentDto { BankReference = "FT1" });
+        var before = await GetRowsAsync(farmerId);
+
+        var paymentService = GetRequiredService<Arily.Finance.FarmerPayments.IFarmerPaymentAppService>();
+        var ex = await Should.ThrowAsync<BusinessException>(() => paymentService.DeleteAsync(confirmed.FarmerPaymentId!.Value));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.FarmerPaymentLinkedToPaymentIntent);
+
+        var after = await GetRowsAsync(farmerId);
+        after.Count.ShouldBe(before.Count);
+        after.Last().RunningBalance.ShouldBe(225_000);
+        (await WithUnitOfWorkAsync(() => _paymentRepository.FindAsync(confirmed.FarmerPaymentId!.Value))).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task Confirm_With_PaidAt_In_Future_Should_Throw()
+    {
+        var farmerId = await CreateFarmerWithDebtAsync("PAF");
+        await _accountService.CreateAsync(NewAccount(farmerId));
+        var intent = await _intentService.CreateAsync(NewIntent(farmerId, 500_000, "req-paf"));
+
+        var ex = await Should.ThrowAsync<BusinessException>(() => _intentService.ConfirmAsync(intent.Id,
+            new ConfirmFarmerPaymentIntentDto { PaidAt = DateTime.UtcNow.AddMinutes(30) }));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.PaymentIntentPaidAtOutOfRange);
+        (await GetRowsAsync(farmerId)).Count.ShouldBe(1);
+
+        // Lệch đồng hồ trong 5 phút vẫn cho.
+        var ok = await _intentService.ConfirmAsync(intent.Id,
+            new ConfirmFarmerPaymentIntentDto { PaidAt = DateTime.UtcNow.AddMinutes(2) });
+        ok.Status.ShouldBe(PaymentIntentStatus.Confirmed);
+    }
+
+    [Fact]
+    public async Task Confirm_With_PaidAt_Before_Intent_Created_Should_Throw()
+    {
+        var farmerId = await CreateFarmerWithDebtAsync("PAB");
+        await _accountService.CreateAsync(NewAccount(farmerId));
+        var intent = await _intentService.CreateAsync(NewIntent(farmerId, 500_000, "req-pab"));
+
+        var ex = await Should.ThrowAsync<BusinessException>(() => _intentService.ConfirmAsync(intent.Id,
+            new ConfirmFarmerPaymentIntentDto { PaidAt = DateTime.UtcNow.AddDays(-1) }));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.PaymentIntentPaidAtOutOfRange);
+        (await GetRowsAsync(farmerId)).Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Confirm_Repeated_With_Different_Input_Should_Still_Post_Ledger_Once()
     {
         var farmerId = await CreateFarmerWithDebtAsync("C2");

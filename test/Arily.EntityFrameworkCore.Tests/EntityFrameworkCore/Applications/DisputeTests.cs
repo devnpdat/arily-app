@@ -123,6 +123,18 @@ public class DisputeTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Same_ClientRequestId_For_Other_Farmer_Should_Not_Return_Other_Dispute()
+    {
+        var requestId = Guid.NewGuid();
+        var fa = await CreateFarmerWithTicketAsync("CRA");
+        var fb = await CreateFarmerWithTicketAsync("CRB");
+        await CreateOnBehalfAsync(fa, requestId);
+
+        var ex = await Should.ThrowAsync<BusinessException>(() => CreateOnBehalfAsync(fb, requestId));
+        ex.Code.ShouldBe(ArilyDomainErrorCodes.DisputeClientRequestConflict);
+    }
+
+    [Fact]
     public async Task Create_With_Subject_Of_Another_Farmer_Should_Throw_NotFound()
     {
         var a = await CreateFarmerWithTicketAsync("C3");

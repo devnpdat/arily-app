@@ -20,6 +20,9 @@ public static class ArilyDomainErrorCodes
     public const string FarmerPaymentOrderNotFound = "Arily:FarmerPayment:OrderNotFound";
     public const string FarmerPaymentOrderFarmerMismatch = "Arily:FarmerPayment:OrderFarmerMismatch";
     public const string FarmerPaymentNoteTooLong = "Arily:FarmerPayment:NoteTooLong";
+    public const string FarmerPaymentLinkedToPaymentIntent = "Arily:FarmerPayment:LinkedToPaymentIntent";
+    public const string FarmerPaymentLedgerEntryNotFound = "Arily:FarmerPayment:LedgerEntryNotFound";
+    public const string FarmerPaymentClientRequestConflict = "Arily:FarmerPayment:ClientRequestConflict";
     public const string QualityPercentOutOfRange = "Arily:Quality:PercentOutOfRange";
     public const string QualityPayableMustBePositive = "Arily:Quality:PayableMustBePositive";
     public const string QualityOverThresholdNeedsConfirm = "Arily:Quality:OverThresholdNeedsConfirm";
@@ -53,6 +56,7 @@ public static class ArilyDomainErrorCodes
     public const string DisputeNoteRequired = "Arily:Dispute:NoteRequired";
     public const string DisputeSubjectNotFound = "Arily:Dispute:SubjectNotFound";
     public const string DisputeNumberGenerationFailed = "Arily:Dispute:NumberGenerationFailed";
+    public const string DisputeClientRequestConflict = "Arily:Dispute:ClientRequestConflict";
     public const string ConsentNoCurrentPolicy = "Arily:Consent:NoCurrentPolicy";
     public const string ConsentEvidenceTooLong = "Arily:Consent:EvidenceTooLong";
     public const string ConsentNotFound = "Arily:Consent:NotFound";
@@ -75,6 +79,7 @@ public static class ArilyDomainErrorCodes
     public const string PaymentIntentBankReferenceTooLong = "Arily:PaymentIntent:BankReferenceTooLong";
     public const string PaymentIntentClientRequestConflict = "Arily:PaymentIntent:ClientRequestConflict";
     public const string PaymentIntentBankAccountChangedBeforeConfirm = "Arily:PaymentIntent:BankAccountChangedBeforeConfirm";
+    public const string PaymentIntentPaidAtOutOfRange = "Arily:PaymentIntent:PaidAtOutOfRange";
     public const string VietQrInvalidInput = "Arily:VietQr:InvalidInput";
     public const string FarmerLinkNoConsent = "Arily:FarmerLink:NoConsent";
     public const string FarmerLinkInvalidValidDays = "Arily:FarmerLink:InvalidValidDays";
@@ -241,6 +246,7 @@ public static class ArilyDomainErrorCodes
     public const string SyncPullTakeInvalid = "Arily:Sync:PullTakeInvalid";
     public const string SyncNotAllowed = "Arily:Sync:NotAllowed";
     public const string SyncItemFailed = "Arily:Sync:ItemFailed";
+    public const string SyncClientRequestConflict = "Arily:Sync:ClientRequestConflict";
     // Bảng kê thu mua không hoá đơn (P2-02)
     public const string PurchaseStatementNotFound = "Arily:PurchaseStatement:NotFound";
     public const string PurchaseStatementLocked = "Arily:PurchaseStatement:Locked";

@@ -6,6 +6,8 @@ using Arily.Collection;
 using Arily.Crm;
 using Arily.Enums;
 using Arily.Finance.FarmerPayments;
+using Arily.Permissions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
@@ -21,27 +23,32 @@ public class FarmerPaymentAppService : ArilyAppService, IFarmerPaymentAppService
     private readonly IRepository<PurchaseOrder, Guid> _orderRepository;
     private readonly FarmerDebtLedgerManager _debtLedgerManager;
     private readonly IConfiguration _configuration;
+    private readonly IRepository<FarmerPaymentIntent, Guid> _intentRepository;
 
     public FarmerPaymentAppService(
         IRepository<FarmerPayment, Guid> paymentRepository,
         IRepository<Farmer, Guid> farmerRepository,
         IRepository<PurchaseOrder, Guid> orderRepository,
         FarmerDebtLedgerManager debtLedgerManager,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IRepository<FarmerPaymentIntent, Guid> intentRepository)
     {
         _configuration = configuration;
+        _intentRepository = intentRepository;
         _orderRepository = orderRepository;
         _paymentRepository = paymentRepository;
         _farmerRepository = farmerRepository;
         _debtLedgerManager = debtLedgerManager;
     }
 
+    [Authorize(ArilyPermissions.FarmerPayments.Default)]
     public async Task<FarmerPaymentDto> GetAsync(Guid id)
     {
         var payment = await _paymentRepository.GetAsync(id);
         return ObjectMapper.Map<FarmerPayment, FarmerPaymentDto>(payment);
     }
 
+    [Authorize(ArilyPermissions.FarmerPayments.Default)]
     public async Task<PagedResultDto<FarmerPaymentDto>> GetListAsync(GetFarmerPaymentListInput input)
     {
         var query = (await _paymentRepository.GetQueryableAsync())
@@ -61,6 +68,7 @@ public class FarmerPaymentAppService : ArilyAppService, IFarmerPaymentAppService
             ObjectMapper.Map<List<FarmerPayment>, List<FarmerPaymentDto>>(items));
     }
 
+    [Authorize(ArilyPermissions.FarmerPayments.Create)]
     public async Task<FarmerPaymentDto> CreateAsync(CreateFarmerPaymentDto input)
     {
         var farmer = await _farmerRepository.FindAsync(input.FarmerId);
@@ -91,7 +99,10 @@ public class FarmerPaymentAppService : ArilyAppService, IFarmerPaymentAppService
             var existing = await AsyncExecuter.FirstOrDefaultAsync(
                 query.Where(x => x.ClientRequestId == input.ClientRequestId));
             if (existing != null)
+            {
+                EnsureSameRequest(existing, input);
                 return ObjectMapper.Map<FarmerPayment, FarmerPaymentDto>(existing);
+            }
         }
 
         // Đơn Completed vẫn cho trả nốt nợ; đơn Cancelled thì chặn.
@@ -143,6 +154,7 @@ public class FarmerPaymentAppService : ArilyAppService, IFarmerPaymentAppService
         return dto;
     }
 
+    [Authorize(ArilyPermissions.FarmerPayments.Delete)]
     public async Task DeleteAsync(Guid id)
     {
         var paymentQuery = await _paymentRepository.GetQueryableAsync();
@@ -150,6 +162,11 @@ public class FarmerPaymentAppService : ArilyAppService, IFarmerPaymentAppService
             paymentQuery.Where(x => x.Id == id).Select(x => new { x.FarmerId }));
         if (info == null)
             throw new Volo.Abp.Domain.Entities.EntityNotFoundException(typeof(FarmerPayment), id);
+
+        // Phiếu sinh từ VietQR ghi sổ theo ref PQR-..., xoá ở đây sẽ đảo sai/lệch sổ -> chặn.
+        var intentQuery = await _intentRepository.GetQueryableAsync();
+        if (await AsyncExecuter.AnyAsync(intentQuery.Where(x => x.FarmerPaymentId == id)))
+            throw new BusinessException(ArilyDomainErrorCodes.FarmerPaymentLinkedToPaymentIntent);
 
         // Khoá nông dân TRƯỚC khi đọc để kiểm tra khoá chứng từ không chạy chen với Complete/Cancel.
         await _debtLedgerManager.AcquireFarmerLockAsync(info.FarmerId);
@@ -165,10 +182,23 @@ public class FarmerPaymentAppService : ArilyAppService, IFarmerPaymentAppService
 
         await _paymentRepository.DeleteAsync(payment);
 
-        await _debtLedgerManager.ReverseAsync(
+        var reversal = await _debtLedgerManager.ReverseAsync(
             payment.FarmerId,
             FarmerDebtLedgerType.Payment,
             $"PAY-{payment.Id:N}",
             "Xoá phiếu thanh toán");
+
+        // Phiếu thường luôn ghi sổ lúc tạo; không có dòng gốc = sổ lệch -> rollback thay vì xoá im lặng.
+        if (reversal == null)
+            throw new BusinessException(ArilyDomainErrorCodes.FarmerPaymentLedgerEntryNotFound);
+    }
+
+    private static void EnsureSameRequest(FarmerPayment existing, CreateFarmerPaymentDto input)
+    {
+        if (existing.FarmerId != input.FarmerId
+            || existing.Amount != VndMoney.Round(input.Amount)
+            || existing.PurchaseOrderId != input.PurchaseOrderId
+            || existing.PaymentMethod != input.PaymentMethod)
+            throw new BusinessException(ArilyDomainErrorCodes.FarmerPaymentClientRequestConflict);
     }
 }

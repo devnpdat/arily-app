@@ -225,6 +225,9 @@ public class FarmerPaymentIntentAppService : ArilyAppService, IFarmerPaymentInte
         }
 
         var paidAt = input.PaidAt ?? now;
+        // Giờ nhận tiền phải nằm trong [lúc tạo lệnh, bây giờ + 5 phút lệch đồng hồ].
+        if (paidAt < intent.CreationTime || paidAt > now.AddMinutes(5))
+            throw new BusinessException(ArilyDomainErrorCodes.PaymentIntentPaidAtOutOfRange);
         var refNo = $"PQR-{intent.Id:N}";
 
         var payment = new FarmerPayment(

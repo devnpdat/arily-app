@@ -88,9 +88,15 @@ public class DisputeManager : DomainService
     {
         await _debtLedgerManager.AcquireFarmerLockAsync(farmerId);
 
-        var byRequest = await FindByClientRequestIdAsync(clientRequestId);
+        var byRequest = await FindByClientRequestIdAsync(farmerId, clientRequestId);
         if (byRequest != null)
             return byRequest;
+
+        // Cùng requestId nhưng của nông dân khác: không trả về khiếu nại người khác, và báo xung đột
+        // thay vì để unique index UX_Disputes_ClientRequestId nổ 500 lúc insert.
+        var requestQuery = await _disputeRepository.GetQueryableAsync();
+        if (await AsyncExecuter.AnyAsync(requestQuery.Where(x => x.ClientRequestId == clientRequestId)))
+            throw new BusinessException(ArilyDomainErrorCodes.DisputeClientRequestConflict);
 
         var purchaseOrderId = await ResolveSubjectAsync(farmerId, subjectType, subjectId);
 
@@ -287,10 +293,11 @@ public class DisputeManager : DomainService
         return await _disputeRepository.GetAsync(disputeId);
     }
 
-    private async Task<Dispute?> FindByClientRequestIdAsync(Guid clientRequestId)
+    private async Task<Dispute?> FindByClientRequestIdAsync(Guid farmerId, Guid clientRequestId)
     {
         var query = await _disputeRepository.GetQueryableAsync();
-        return await AsyncExecuter.FirstOrDefaultAsync(query.Where(x => x.ClientRequestId == clientRequestId));
+        return await AsyncExecuter.FirstOrDefaultAsync(
+            query.Where(x => x.FarmerId == farmerId && x.ClientRequestId == clientRequestId));
     }
 
     private async Task<Dispute?> FindActiveAsync(Guid farmerId, DisputeSubjectType subjectType, Guid subjectId)

@@ -528,6 +528,26 @@ public class SyncAppServiceTests : ArilyEntityFrameworkCoreTestBase
     }
 
     [Fact]
+    public async Task Push_FarmerPayment_Same_RequestId_Different_Amount_Should_Be_Rejected()
+    {
+        var farmerId = await CreateFarmerAsync("F-SYNC-PAYC");
+        var rid = NewRid();
+
+        var first = await _sync.PushAsync(new SyncPushInput { Items = new List<SyncPushItemDto> { PaymentItem(rid, farmerId, 700_000) } });
+        var second = await _sync.PushAsync(new SyncPushInput { Items = new List<SyncPushItemDto> { PaymentItem(rid, farmerId, 900_000) } });
+
+        first.Results[0].Status.ShouldBe(SyncPushStatus.Created, first.Results[0].ErrorCode);
+        second.Results[0].Status.ShouldBe(SyncPushStatus.Rejected);
+        second.Results[0].ErrorCode.ShouldBe(ArilyDomainErrorCodes.SyncClientRequestConflict);
+        second.Results[0].ServerId.ShouldBeNull();
+
+        var count = await WithUnitOfWorkAsync(async () =>
+            await GetRequiredService<Volo.Abp.Linq.IAsyncQueryableExecuter>().CountAsync(
+                (await _paymentRepository.GetQueryableAsync()).Where(x => x.ClientRequestId == rid)));
+        count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Push_FarmerPayment_Cash_Over_Threshold_Should_Flag()
     {
         var farmerId = await CreateFarmerAsync("F-SYNC-PAY2");

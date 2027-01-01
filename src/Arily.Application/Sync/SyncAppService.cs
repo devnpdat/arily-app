@@ -141,12 +141,26 @@ public class SyncAppService : ArilyAppService, ISyncAppService
         }
         catch (Exception ex)
         {
-            // Cùng ClientRequestId đến song song: unique index chặn bản thứ hai → coi là Duplicate.
-            if (IsValidItem(item))
+            // Cùng ClientRequestId đến song song: unique index chặn bản thứ hai → coi là Duplicate
+            // nếu nội dung khớp; khác nội dung (hoặc chính lỗi xung đột) → Rejected.
+            if (IsValidItem(item) && !IsConflict(ex))
             {
                 var existingId = await TryFindExistingIdAsync(item!);
                 if (existingId != null)
                 {
+                    bool same;
+                    try
+                    {
+                        same = await IsSameContentAsync(item!, existingId.Value);
+                    }
+                    catch (BusinessException payloadEx)
+                    {
+                        return Reject(result, payloadEx);
+                    }
+
+                    if (!same)
+                        return Reject(result, new BusinessException(ArilyDomainErrorCodes.SyncClientRequestConflict));
+
                     Duplicate(result, existingId.Value);
                     await TryFillDuplicateCashFlagAsync(item!, result);
                     return result;
@@ -179,6 +193,8 @@ public class SyncAppService : ArilyAppService, ISyncAppService
         var existingId = await TryFindExistingIdAsync(item);
         if (existingId != null)
         {
+            if (!await IsSameContentAsync(item, existingId.Value))
+                throw new BusinessException(ArilyDomainErrorCodes.SyncClientRequestConflict);
             Duplicate(result, existingId.Value);
             await TryFillDuplicateCashFlagAsync(item, result);
             return;
@@ -275,6 +291,50 @@ public class SyncAppService : ArilyAppService, ISyncAppService
             .Where(x => x.ClientRequestId == requestId)
             .Select(x => (Guid?)x.Id);
         return await AsyncExecuter.FirstOrDefaultAsync(advanceQuery);
+    }
+
+    private static bool IsConflict(Exception ex) =>
+        ex is BusinessException be
+        && (be.Code == ArilyDomainErrorCodes.SyncClientRequestConflict
+            || be.Code == ArilyDomainErrorCodes.FarmerPaymentClientRequestConflict);
+
+    /// <summary>
+    /// So nội dung chính của bản gửi lặp với bản ghi đã có cùng ClientRequestId: app dùng lại requestId
+    /// cho chứng từ khác thì phải báo lỗi, không được coi là Duplicate (mất chứng từ mà app tưởng đã lên).
+    /// </summary>
+    private async Task<bool> IsSameContentAsync(SyncPushItemDto item, Guid existingId)
+    {
+        if (item.Type == SyncItemTypes.WeighingTicket)
+        {
+            var dto = ReadPayload<CreateWeighingTicketDto>(item);
+            var ticket = await _weighingTicketRepository.GetAsync(existingId);
+            return ticket.PurchaseOrderId == dto.PurchaseOrderId
+                   && string.Equals(ticket.TicketNo, dto.TicketNo, StringComparison.Ordinal);
+        }
+
+        if (item.Type == SyncItemTypes.FarmerPayment)
+        {
+            var dto = ReadPayload<CreateFarmerPaymentDto>(item);
+            var payment = await _farmerPaymentRepository.GetAsync(existingId);
+            return payment.FarmerId == dto.FarmerId
+                   && payment.Amount == VndMoney.Round(dto.Amount)
+                   && payment.PurchaseOrderId == dto.PurchaseOrderId
+                   && payment.PaymentMethod == dto.PaymentMethod;
+        }
+
+        if (item.Type == SyncItemTypes.Farmer)
+        {
+            // SĐT lưu mã hoá nên chỉ so họ tên.
+            var dto = ReadPayload<CreateUpdateFarmerDto>(item);
+            var farmer = await _farmerRepository.GetAsync(existingId);
+            return string.Equals(farmer.FullName?.Trim(), dto.FullName?.Trim(), StringComparison.Ordinal);
+        }
+
+        var advanceDto = ReadPayload<CreatePurchaseAdvanceDto>(item);
+        var advance = await _purchaseAdvanceRepository.GetAsync(existingId);
+        return advance.FarmerId == advanceDto.FarmerId
+               && advance.PurchaseOrderId == advanceDto.PurchaseOrderId
+               && advance.Amount == VndMoney.Round(advanceDto.Amount);
     }
 
     /// <summary>Bản gửi lặp của tạm ứng: trả lại cờ tiền mặt như lần tạo đầu để app không mất cảnh báo khi mất mạng giữa chừng.</summary>
